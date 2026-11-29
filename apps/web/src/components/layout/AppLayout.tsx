@@ -68,25 +68,54 @@ export const AppLayout: React.FC = () => {
   useEffect(() => {
     if (!isAuthenticated) return;
     const configured = Number(schoolProfile?.sessionTimeoutMins);
-    const minutes = configured && configured >= 60 ? configured : 480;
+    const minutes = configured && configured >= 30 ? configured : 90;
     const timeoutMs = minutes * 60 * 1000;
-    let lastActivityAt = Date.now();
+    const ACTIVITY_KEY = 'campusone_last_activity_at';
 
+    let lastActivityAt = Date.now();
+    try {
+      const saved = Number(localStorage.getItem(ACTIVITY_KEY));
+      if (saved && Date.now() - saved < timeoutMs) {
+        lastActivityAt = saved;
+      } else {
+        localStorage.setItem(ACTIVITY_KEY, String(lastActivityAt));
+      }
+    } catch {}
+
+    let lastSavedAt = Date.now();
     const recordActivity = () => {
-      lastActivityAt = Date.now();
+      const now = Date.now();
+      lastActivityAt = now;
+      if (now - lastSavedAt > 15000) {
+        lastSavedAt = now;
+        try {
+          localStorage.setItem(ACTIVITY_KEY, String(now));
+        } catch {}
+      }
     };
 
     const interval = window.setInterval(() => {
-      if (Date.now() - lastActivityAt >= timeoutMs) {
+      let latest = lastActivityAt;
+      try {
+        const stored = Number(localStorage.getItem(ACTIVITY_KEY));
+        if (stored && stored > latest) latest = stored;
+      } catch {}
+      if (Date.now() - latest >= timeoutMs) {
         void signOutRef.current();
       }
-    }, 60000);
+    }, 30000);
 
     const onVisibilityChange = () => {
       if (!document.hidden) {
-        // Keep session alive when user actively returns to the tab within the timeout window
-        if (Date.now() - lastActivityAt < timeoutMs) {
-          lastActivityAt = Date.now();
+        let latest = lastActivityAt;
+        try {
+          const stored = Number(localStorage.getItem(ACTIVITY_KEY));
+          if (stored && stored > latest) latest = stored;
+        } catch {}
+        if (Date.now() - latest >= timeoutMs) {
+          void signOutRef.current();
+        } else {
+          recordActivity();
         }
       }
     };

@@ -345,7 +345,7 @@ const DEFAULT_SCHOOL_PROFILE: SchoolProfile = {
   caWeightPct: 30,
   examWeightPct: 70,
   twoFactorEnforced: true,
-  sessionTimeoutMins: 480,
+  sessionTimeoutMins: 90,
   admissionsOpen: true,
   admissionBatch: 'Merit List (Batch 1)',
   applicationFeeKobo: 1000000, // N10,000
@@ -2164,6 +2164,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       sessionStorage.removeItem('campusone_impersonated_role');
       localStorage.setItem('campusone_auth_role', role);
+      localStorage.setItem('campusone_last_activity_at', String(Date.now()));
     } catch (e) {}
     recordAudit('USER_LOGIN', 'USER_SESSION', role, { role }, {
       userId: `usr-${role.toLowerCase()}-01`,

@@ -1791,52 +1791,64 @@ export const AdminView: React.FC = () => {
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border border-slate-200 rounded-[4px] bg-slate-50">
-                  <div>
-                    <span className="font-bold text-slate-900 block text-xs">Auto Session Timeout</span>
-                    <p className="text-slate-500 text-[11px]">
-                      Automatic logoff after{' '}
-                      {(schoolProfile?.sessionTimeoutMins && schoolProfile.sessionTimeoutMins >= 30
+                  {(() => {
+                    const effectiveMins =
+                      schoolProfile?.sessionTimeoutMins && schoolProfile.sessionTimeoutMins >= 30
                         ? schoolProfile.sessionTimeoutMins
-                        : 120) >= 60
-                        ? `${Math.round(
-                            (schoolProfile?.sessionTimeoutMins && schoolProfile.sessionTimeoutMins >= 30
-                              ? schoolProfile.sessionTimeoutMins
-                              : 120) / 60
-                          )} hour(s)`
-                        : `${schoolProfile?.sessionTimeoutMins || 120} minutes`}{' '}
-                      of inactivity
-                    </p>
-                  </div>
-                  <div className="w-40 shrink-0">
-                    <Select
-                      value={String(
-                        schoolProfile?.sessionTimeoutMins && schoolProfile.sessionTimeoutMins >= 30
-                          ? schoolProfile.sessionTimeoutMins
-                          : 120
-                      )}
-                      onChange={async (val) => {
-                        const mins = parseInt(val, 10) || 120;
-                        await updateSchoolProfile({ sessionTimeoutMins: mins });
-                        recordAudit('SESSION_TIMEOUT_UPDATED', 'SECURITY_POLICY', 'default', {
-                          sessionTimeoutMins: mins,
-                        });
-                        showToast({
-                          type: 'success',
-                          title: 'Session Timeout Updated',
-                          message: `Dashboard idle timeout set to ${
-                            mins >= 60 ? `${mins / 60} hour(s)` : `${mins} minutes`
-                          }.`,
-                        });
-                      }}
-                      options={[
-                        { value: '30', label: '30 Minutes' },
-                        { value: '60', label: '1 Hour' },
-                        { value: '120', label: '2 Hours' },
-                        { value: '240', label: '4 Hours' },
-                        { value: '480', label: '8 Hours' },
-                      ]}
-                    />
-                  </div>
+                        : 90;
+                    const hrs = Math.floor(effectiveMins / 60);
+                    const rem = effectiveMins % 60;
+                    const durationLabel =
+                      hrs > 0 && rem > 0
+                        ? `${hrs} hour${hrs > 1 ? 's' : ''} ${rem} minutes`
+                        : hrs > 0
+                        ? `${hrs} hour${hrs > 1 ? 's' : ''}`
+                        : `${effectiveMins} minutes`;
+
+                    return (
+                      <>
+                        <div>
+                          <span className="font-bold text-slate-900 block text-xs">Auto Session Timeout</span>
+                          <p className="text-slate-500 text-[11px]">
+                            Automatic logoff after {durationLabel} of inactivity
+                          </p>
+                        </div>
+                        <div className="w-44 shrink-0">
+                          <Select
+                            value={String(effectiveMins)}
+                            onChange={async (val) => {
+                              const mins = parseInt(val, 10) || 90;
+                              await updateSchoolProfile({ sessionTimeoutMins: mins });
+                              recordAudit('SESSION_TIMEOUT_UPDATED', 'SECURITY_POLICY', 'default', {
+                                sessionTimeoutMins: mins,
+                              });
+                              const h = Math.floor(mins / 60);
+                              const m = mins % 60;
+                              const label =
+                                h > 0 && m > 0
+                                  ? `${h}h ${m}m`
+                                  : h > 0
+                                  ? `${h} hour${h > 1 ? 's' : ''}`
+                                  : `${mins} minutes`;
+                              showToast({
+                                type: 'success',
+                                title: 'Session Timeout Updated',
+                                message: `Dashboard idle timeout set to ${label}.`,
+                              });
+                            }}
+                            options={[
+                              { value: '30', label: '30 Minutes' },
+                              { value: '60', label: '1 Hour' },
+                              { value: '90', label: '1 Hour 30 Minutes' },
+                              { value: '120', label: '2 Hours' },
+                              { value: '240', label: '4 Hours' },
+                              { value: '480', label: '8 Hours' },
+                            ]}
+                          />
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             </Card>

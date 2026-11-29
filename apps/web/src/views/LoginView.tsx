@@ -51,7 +51,7 @@ export const LoginView: React.FC = () => {
     const { data: profile } = await supabase
       .from('profiles')
       .select('role, full_name')
-      .eq('email', email.trim())
+      .ilike('email', email.trim())
       .maybeSingle();
 
     if (!profile?.role) {
