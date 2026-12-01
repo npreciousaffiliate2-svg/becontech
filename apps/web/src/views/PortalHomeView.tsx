@@ -16,20 +16,8 @@ export const PortalHomeView: React.FC = () => {
   const [showBanner, setShowBanner] = useState(true);
   const [isNoticeModalOpen, setIsNoticeModalOpen] = useState(false);
 
-  // Use live school departments when configured; keep Bethsaida's accredited health catalog for flagship tenant;
-  // for newly onboarded schools with no departments added yet, show school-type-tailored tracks.
+  // Strictly show ONLY this school's own configured departments (never fabricate or leak other schools' departments).
   const catalogDepartments = React.useMemo(() => {
-    if (isBethsaida) {
-      return ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({
-        code: d.code,
-        name: d.name,
-        programmes: ACCREDITED_HEALTH_PROGRAMMES.filter((p) => p.departmentCode === d.code).map((p) => ({
-          code: p.code,
-          name: p.name,
-          regulatoryBody: p.regulatoryBody,
-        })),
-      }));
-    }
     if (departments.length > 0) {
       return departments
         .filter((d) => !d.isArchived)
@@ -43,63 +31,18 @@ export const PortalHomeView: React.FC = () => {
           })),
         }));
     }
-    if (institutionProfile.type === 'SECONDARY_SCHOOL') {
-      return [
-        {
-          code: 'PRIMARY',
-          name: 'Primary School (Primary 1 – 6)',
-          programmes: [
-            { code: 'LOWER-PRI', name: 'Lower Primary (Primary 1 – 3)', regulatoryBody: 'Basic Education Curriculum' },
-            { code: 'UPPER-PRI', name: 'Upper Primary (Primary 4 – 6)', regulatoryBody: 'Common Entrance Preparation' },
-          ],
-        },
-        {
-          code: 'JSS',
-          name: 'Junior Secondary School (JSS 1 – 3)',
-          programmes: [
-            { code: 'JSS-GEN', name: 'Junior Secondary General Studies (JSS 1 – JSS 3)', regulatoryBody: 'BECE Accredited' },
-          ],
-        },
-        {
-          code: 'SSS',
-          name: 'Senior Secondary School (SS 1 – 3)',
-          programmes: [
-            { code: 'SSS-SCI', name: 'Science Track (SS 1 – SS 3)', regulatoryBody: 'WAEC / NECO' },
-            { code: 'SSS-COM', name: 'Commercial & Business Track (SS 1 – SS 3)', regulatoryBody: 'WAEC / NECO' },
-            { code: 'SSS-ART', name: 'Arts & Humanities Track (SS 1 – SS 3)', regulatoryBody: 'WAEC / NECO' },
-          ],
-        },
-      ];
+    if (isBethsaida) {
+      return ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({
+        code: d.code,
+        name: d.name,
+        programmes: ACCREDITED_HEALTH_PROGRAMMES.filter((p) => p.departmentCode === d.code).map((p) => ({
+          code: p.code,
+          name: p.name,
+          regulatoryBody: p.regulatoryBody,
+        })),
+      }));
     }
-    if (institutionProfile.type === 'POLYTECHNIC') {
-      return [
-        {
-          code: 'ENG',
-          name: 'School of Engineering & Applied Sciences',
-          programmes: [
-            { code: 'ND-ENG', name: 'National Diploma (ND) Programmes', regulatoryBody: 'NBTE Accredited' },
-            { code: 'HND-ENG', name: 'Higher National Diploma (HND) Programmes', regulatoryBody: 'NBTE Accredited' },
-          ],
-        },
-        {
-          code: 'MGT',
-          name: 'School of Business & Management Studies',
-          programmes: [
-            { code: 'ND-MGT', name: 'National Diploma (ND) Business & Accounting', regulatoryBody: 'NBTE Accredited' },
-            { code: 'HND-MGT', name: 'Higher National Diploma (HND) Management', regulatoryBody: 'NBTE Accredited' },
-          ],
-        },
-      ];
-    }
-    return [
-      {
-        code: 'GEN',
-        name: 'Academic Faculties & Programmes',
-        programmes: [
-          { code: 'UG-FULL', name: 'Full-Time Accredited Programmes', regulatoryBody: institutionProfile.label },
-        ],
-      },
-    ];
+    return [];
   }, [isBethsaida, departments, institutionProfile]);
 
   const [selectedDeptCode, setSelectedDeptCode] = useState(
@@ -192,6 +135,25 @@ export const PortalHomeView: React.FC = () => {
             {institutionProfile.type === 'SECONDARY_SCHOOL' ? 'Our Schools & Classes' : 'Our Programmes'}
           </h2>
 
+          {catalogDepartments.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-[4px] p-8 sm:p-10 text-center space-y-4">
+              <p className="text-sm font-semibold text-slate-900">
+                No departments or programmes published yet
+              </p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                {institutionName} has not published its academic programmes yet. Administrators can add departments and programmes from the School Admin Dashboard.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-4 pt-2 text-xs font-semibold">
+                <Link to="/login" style={{ color: primaryColor }} className="hover:underline">
+                  Student &amp; Staff Login
+                </Link>
+                <span className="text-slate-300">|</span>
+                <Link to="/check-admission" style={{ color: primaryColor }} className="hover:underline">
+                  Check Admission Status
+                </Link>
+              </div>
+            </div>
+          ) : (
           <div className="bg-white border border-slate-200 rounded-[4px] grid grid-cols-1 md:grid-cols-12 overflow-hidden">
             {/* Department Tabs */}
             <div className="md:col-span-4 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 divide-y divide-slate-200/70">
@@ -273,6 +235,7 @@ export const PortalHomeView: React.FC = () => {
               </div>
             </div>
           </div>
+          )}
         </div>
       </main>
 

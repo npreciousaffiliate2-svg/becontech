@@ -36,22 +36,8 @@ export const ApplyView: React.FC = () => {
     .replace(/\s*Academic Session\s*/i, '')
     .trim();
 
-  // Dynamic department & programme catalog tailored per institution
+  // Strictly use ONLY this school's configured departments & programmes (zero fabricated tracks)
   const { deptCatalog, progCatalog } = React.useMemo(() => {
-    if (isBethsaida) {
-      return {
-        deptCatalog: ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({ code: d.code, name: d.name })),
-        progCatalog: ACCREDITED_HEALTH_PROGRAMMES.map((p) => ({
-          code: p.code,
-          name: p.name,
-          departmentCode: p.departmentCode,
-          departmentName: p.departmentName,
-          regulatoryBody: p.regulatoryBody,
-          duration: p.duration,
-          credentialAwarded: p.credentialAwarded,
-        })),
-      };
-    }
     if (departments.length > 0) {
       const activeDepts = departments.filter((d) => !d.isArchived);
       const depts = activeDepts.map((d) => ({ code: d.code, name: d.name }));
@@ -71,37 +57,21 @@ export const ApplyView: React.FC = () => {
       );
       return { deptCatalog: depts, progCatalog: progs };
     }
-    if (institutionProfile.type === 'SECONDARY_SCHOOL') {
+    if (isBethsaida) {
       return {
-        deptCatalog: [
-          { code: 'PRI', name: 'Primary School' },
-          { code: 'JSS', name: 'Junior Secondary School' },
-          { code: 'SSS', name: 'Senior Secondary School' },
-        ],
-        progCatalog: [
-          { code: 'PRI-1', name: 'Primary 1 – Primary 3 (Lower Primary)', departmentCode: 'PRI', departmentName: 'Primary School', regulatoryBody: 'Ministry of Education', duration: '3 Academic Years', credentialAwarded: 'First School Leaving Certificate' },
-          { code: 'PRI-4', name: 'Primary 4 – Primary 6 (Upper Primary)', departmentCode: 'PRI', departmentName: 'Primary School', regulatoryBody: 'Ministry of Education', duration: '3 Academic Years', credentialAwarded: 'First School Leaving Certificate' },
-          { code: 'JSS-1', name: 'JSS 1 – JSS 3 (Junior Secondary)', departmentCode: 'JSS', departmentName: 'Junior Secondary School', regulatoryBody: 'BECE', duration: '3 Academic Years', credentialAwarded: 'Basic Education Certificate' },
-          { code: 'SSS-SCI', name: 'SS 1 – SS 3 (Science Track)', departmentCode: 'SSS', departmentName: 'Senior Secondary School', regulatoryBody: 'WAEC / NECO', duration: '3 Academic Years', credentialAwarded: 'SSCE' },
-          { code: 'SSS-COM', name: 'SS 1 – SS 3 (Commercial Track)', departmentCode: 'SSS', departmentName: 'Senior Secondary School', regulatoryBody: 'WAEC / NECO', duration: '3 Academic Years', credentialAwarded: 'SSCE' },
-          { code: 'SSS-ART', name: 'SS 1 – SS 3 (Arts & Humanities)', departmentCode: 'SSS', departmentName: 'Senior Secondary School', regulatoryBody: 'WAEC / NECO', duration: '3 Academic Years', credentialAwarded: 'SSCE' },
-        ],
+        deptCatalog: ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({ code: d.code, name: d.name })),
+        progCatalog: ACCREDITED_HEALTH_PROGRAMMES.map((p) => ({
+          code: p.code,
+          name: p.name,
+          departmentCode: p.departmentCode,
+          departmentName: p.departmentName,
+          regulatoryBody: p.regulatoryBody,
+          duration: p.duration,
+          credentialAwarded: p.credentialAwarded,
+        })),
       };
     }
-    return {
-      deptCatalog: [{ code: 'GEN', name: 'General Academic Programmes' }],
-      progCatalog: [
-        {
-          code: 'GEN-1',
-          name: institutionProfile.type === 'POLYTECHNIC' ? 'National Diploma (ND) Full-Time' : 'Undergraduate Degree Programme',
-          departmentCode: 'GEN',
-          departmentName: 'General Academic Programmes',
-          regulatoryBody: institutionProfile.type === 'POLYTECHNIC' ? 'NBTE' : 'NUC',
-          duration: institutionProfile.type === 'POLYTECHNIC' ? '2 Years (4 Semesters)' : '4 Years',
-          credentialAwarded: institutionProfile.type === 'POLYTECHNIC' ? 'National Diploma (ND)' : 'Bachelor Degree',
-        },
-      ],
-    };
+    return { deptCatalog: [], progCatalog: [] };
   }, [isBethsaida, departments, institutionProfile]);
 
   const draftKey = isBethsaida

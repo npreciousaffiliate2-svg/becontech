@@ -130,8 +130,44 @@ export const AdmissionsView: React.FC = () => {
     admitCandidate,
     enrollCandidate,
     schoolProfile,
+    institutionProfile,
+    activeCollegeId,
     departments,
   } = useApp();
+
+  const { tenantDepartments, tenantProgrammes } = React.useMemo(() => {
+    const activeDepts = (departments || []).filter((d) => !d.isArchived);
+    if (activeDepts.length > 0) {
+      return {
+        tenantDepartments: activeDepts.map((d) => ({ code: d.code, name: d.name })),
+        tenantProgrammes: activeDepts.flatMap((d) =>
+          (d.programmes && d.programmes.length > 0
+            ? d.programmes
+            : [{ name: d.name, duration: 'Full-Time', students: 0 }]
+          ).map((p, idx) => ({
+            code: `${d.code}-${idx + 1}`,
+            name: p.name,
+            departmentCode: d.code,
+            departmentName: d.name,
+            regulatoryBody: d.regulatoryBody || institutionProfile.label,
+          }))
+        ),
+      };
+    }
+    if (activeCollegeId === 'bethsaida') {
+      return {
+        tenantDepartments: ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({ code: d.code, name: d.name })),
+        tenantProgrammes: ACCREDITED_HEALTH_PROGRAMMES.map((p) => ({
+          code: p.code,
+          name: p.name,
+          departmentCode: p.departmentCode,
+          departmentName: p.departmentName,
+          regulatoryBody: p.regulatoryBody,
+        })),
+      };
+    }
+    return { tenantDepartments: [], tenantProgrammes: [] };
+  }, [departments, activeCollegeId, institutionProfile]);
   const { showToast } = useToast();
   const { tab: routeTab } = useParams();
   const navigate = useNavigate();
@@ -350,10 +386,10 @@ export const AdmissionsView: React.FC = () => {
     const nextSerial = candidates.length + 142;
     const appNumber = `APP/2026/0${nextSerial}`;
 
-    const matchedProg = ACCREDITED_HEALTH_PROGRAMMES.find((p) => p.code === newAppForm.programmeCode) || ACCREDITED_HEALTH_PROGRAMMES[0];
-    const deptName = matchedProg.departmentName;
-    const regBoard = matchedProg.regulatoryBody;
-    const progName = matchedProg.name;
+    const matchedProg = tenantProgrammes.find((p) => p.code === newAppForm.programmeCode) || tenantProgrammes[0];
+    const deptName = matchedProg?.departmentName || 'Unassigned';
+    const regBoard = matchedProg?.regulatoryBody || institutionProfile.label;
+    const progName = matchedProg?.name || newAppForm.programmeCode || 'General Programme';
     const score = parseInt(newAppForm.cbtScore) || (schoolProfile?.minimumCutoffScore || 70);
 
     const newCandidate = addCandidate({
@@ -366,7 +402,7 @@ export const AdmissionsView: React.FC = () => {
       gender: newAppForm.gender as 'Female' | 'Male',
       stateOfOrigin: newAppForm.stateOfOrigin,
       lga: newAppForm.lga || 'Ibadan North',
-      programmeCode: matchedProg.code,
+      programmeCode: matchedProg?.code || newAppForm.programmeCode || 'GEN',
       programme: progName,
       department: deptName,
       regulatoryBody: regBoard,
@@ -407,8 +443,8 @@ export const AdmissionsView: React.FC = () => {
     const matchesDept =
       selectedDeptFilter === 'ALL' ||
       c.department === selectedDeptFilter ||
-      ACCREDITED_HEALTH_PROGRAMMES.find((p) => p.code === c.programmeCode)?.departmentCode === selectedDeptFilter ||
-      ACCREDITED_HEALTH_PROGRAMMES.find((p) => p.code === c.programmeCode)?.departmentName === selectedDeptFilter;
+      tenantProgrammes.find((p) => p.code === c.programmeCode)?.departmentCode === selectedDeptFilter ||
+      tenantProgrammes.find((p) => p.code === c.programmeCode)?.departmentName === selectedDeptFilter;
     const matchesProg =
       selectedProgrammeFilter === 'ALL' || c.programmeCode === selectedProgrammeFilter;
     const matchesStatus =
@@ -698,7 +734,7 @@ export const AdmissionsView: React.FC = () => {
                 <Select
                   options={[
                     { value: 'ALL', label: 'All Departments' },
-                    ...ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({ value: d.code, label: d.name })),
+                    ...tenantDepartments.map((d) => ({ value: d.code, label: d.name })),
                   ]}
                   value={selectedDeptFilter}
                   onChange={(val) => {
@@ -713,7 +749,7 @@ export const AdmissionsView: React.FC = () => {
                 <Select
                   options={[
                     { value: 'ALL', label: 'All Programmes' },
-                    ...ACCREDITED_HEALTH_PROGRAMMES.filter((p) => selectedDeptFilter === 'ALL' || p.departmentCode === selectedDeptFilter).map((p) => ({
+                    ...tenantProgrammes.filter((p) => selectedDeptFilter === 'ALL' || p.departmentCode === selectedDeptFilter).map((p) => ({
                       value: p.code,
                       label: `${p.code} - ${p.name}`,
                     })),
@@ -1540,31 +1576,31 @@ export const AdmissionsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
               label="Academic Department"
-              options={ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({
+              options={tenantDepartments.map((d) => ({
                 value: d.code,
                 label: d.name,
               }))}
-              value={newAppForm.departmentCode || 'CHD'}
+              value={newAppForm.departmentCode || tenantDepartments[0]?.code || ''}
               onChange={(val) => {
-                const matching = ACCREDITED_HEALTH_PROGRAMMES.filter((p) => p.departmentCode === val);
+                const matching = tenantProgrammes.filter((p) => p.departmentCode === val);
                 setNewAppForm({
                   ...newAppForm,
                   departmentCode: val,
-                  programmeCode: matching[0]?.code || 'CHEW',
+                  programmeCode: matching[0]?.code || '',
                 });
               }}
             />
             <Select
-              label="Applied Health Programme"
-              options={ACCREDITED_HEALTH_PROGRAMMES.filter(
-                (p) => p.departmentCode === (newAppForm.departmentCode || 'CHD')
+              label="Applied Programme"
+              options={tenantProgrammes.filter(
+                (p) => p.departmentCode === (newAppForm.departmentCode || tenantDepartments[0]?.code || '')
               ).map((p) => ({
                 value: p.code,
-                label: `${p.name} — [${p.regulatoryBody}] (${p.duration})`,
+                label: `${p.name}${p.regulatoryBody ? ` — [${p.regulatoryBody}]` : ''}`,
               }))}
               value={newAppForm.programmeCode}
               onChange={(val) => {
-                const p = ACCREDITED_HEALTH_PROGRAMMES.find((item) => item.code === val);
+                const p = tenantProgrammes.find((item) => item.code === val);
                 setNewAppForm({
                   ...newAppForm,
                   programmeCode: val,
@@ -1902,17 +1938,18 @@ export const AdmissionsView: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Select
                 label="Academic Department"
-                options={ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({
+                options={tenantDepartments.map((d) => ({
                   value: d.code,
                   label: d.name,
                 }))}
                 value={
-                  ACCREDITED_HEALTH_PROGRAMMES.find((p) => p.code === editingCandidate.programmeCode)?.departmentCode ||
-                  ACCREDITED_COLLEGE_DEPARTMENTS.find((d) => d.name === editingCandidate.department)?.code ||
-                  'CHD'
+                  tenantProgrammes.find((p) => p.code === editingCandidate.programmeCode)?.departmentCode ||
+                  tenantDepartments.find((d) => d.name === editingCandidate.department)?.code ||
+                  tenantDepartments[0]?.code ||
+                  ''
                 }
                 onChange={(val) => {
-                  const matching = ACCREDITED_HEALTH_PROGRAMMES.filter((p) => p.departmentCode === val);
+                  const matching = tenantProgrammes.filter((p) => p.departmentCode === val);
                   const first = matching[0];
                   setEditingCandidate({
                     ...editingCandidate,
@@ -1924,20 +1961,21 @@ export const AdmissionsView: React.FC = () => {
                 }}
               />
               <Select
-                label="Applied Health Programme"
-                options={ACCREDITED_HEALTH_PROGRAMMES.filter((p) => {
+                label="Applied Programme"
+                options={tenantProgrammes.filter((p) => {
                   const currentDeptCode =
-                    ACCREDITED_HEALTH_PROGRAMMES.find((item) => item.code === editingCandidate.programmeCode)?.departmentCode ||
-                    ACCREDITED_COLLEGE_DEPARTMENTS.find((d) => d.name === editingCandidate.department)?.code ||
-                    'CHD';
+                    tenantProgrammes.find((item) => item.code === editingCandidate.programmeCode)?.departmentCode ||
+                    tenantDepartments.find((d) => d.name === editingCandidate.department)?.code ||
+                    tenantDepartments[0]?.code ||
+                    '';
                   return p.departmentCode === currentDeptCode;
                 }).map((p) => ({
                   value: p.code,
-                  label: `${p.name} — [${p.regulatoryBody}] (${p.duration})`,
+                  label: `${p.name}${p.regulatoryBody ? ` — [${p.regulatoryBody}]` : ''}`,
                 }))}
-                value={editingCandidate.programmeCode || 'CHEW'}
+                value={editingCandidate.programmeCode || ''}
                 onChange={(val) => {
-                  const p = ACCREDITED_HEALTH_PROGRAMMES.find((item) => item.code === val);
+                  const p = tenantProgrammes.find((item) => item.code === val);
                   setEditingCandidate({
                     ...editingCandidate,
                     programmeCode: val,

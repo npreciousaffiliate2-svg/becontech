@@ -24,7 +24,20 @@ interface PublicStatusResult {
 
 export const AdmissionStatusView: React.FC = () => {
   const navigate = useNavigate();
-  const { schoolProfile, candidates } = useApp();
+  const { schoolProfile, candidates, departments, activeCollegeId } = useApp();
+  const departmentOptions = React.useMemo(() => {
+    const activeDepts = (departments || []).filter((d) => !d.isArchived);
+    if (activeDepts.length > 0) {
+      return activeDepts.map((d) => ({ value: d.name, label: d.name }));
+    }
+    if (activeCollegeId === 'bethsaida') {
+      return ACCREDITED_COLLEGE_DEPARTMENTS.map((dept) => ({
+        value: dept.name,
+        label: dept.name,
+      }));
+    }
+    return [];
+  }, [departments, activeCollegeId]);
   const [selectedDepartment, setSelectedDepartment] = useState('ALL');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -108,11 +121,8 @@ export const AdmissionStatusView: React.FC = () => {
                   value={selectedDepartment}
                   onChange={setSelectedDepartment}
                   options={[
-                    { value: 'ALL', label: 'All Accredited Departments' },
-                    ...ACCREDITED_COLLEGE_DEPARTMENTS.map((dept) => ({
-                      value: dept.name,
-                      label: dept.name,
-                    })),
+                    { value: 'ALL', label: 'All Departments' },
+                    ...departmentOptions,
                   ]}
                 />
               </div>
