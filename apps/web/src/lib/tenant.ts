@@ -12,6 +12,7 @@ export interface ResolvedTenantInfo {
   logoUrl: string | null;
   activeSession: string;
   activeSemester: string;
+  isActive?: boolean;
 }
 
 const TENANT_STORAGE_KEY = 'campusone_active_college_id';
@@ -76,8 +77,10 @@ export function applyTenantBrandColors(primaryColor?: string | null, sidebarColo
 
 export async function resolveTenantFromHost(): Promise<ResolvedTenantInfo | null> {
   if (typeof window === 'undefined') return null;
-  const host = window.location.hostname || 'localhost';
-  const querySlug = readQuerySchoolSlug();
+  const host = (window.location.hostname || 'localhost').toLowerCase();
+  const isSharedPreviewHost =
+    host === 'localhost' || host === '127.0.0.1' || host.endsWith('.vercel.app');
+  const querySlug = readQuerySchoolSlug() || (isSharedPreviewHost ? getActiveCollegeId() : null);
   try {
     const { data, error } = await supabase.rpc('resolve_tenant_by_host', {
       p_host: host,
