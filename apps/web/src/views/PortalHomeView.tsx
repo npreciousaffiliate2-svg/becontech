@@ -7,28 +7,126 @@ import { useApp } from '../context/AppContext.tsx';
 import { PortalShell } from '../components/layout/PortalShell.tsx';
 
 export const PortalHomeView: React.FC = () => {
-  const { schoolProfile } = useApp();
+  const { schoolProfile, institutionProfile, activeCollegeId, departments } = useApp();
+
+  const isBethsaida = activeCollegeId === 'bethsaida';
+  const primaryColor = schoolProfile?.primaryColor || '#0F7640';
+  const sidebarColor = schoolProfile?.sidebarColor || '#093322';
 
   const [showBanner, setShowBanner] = useState(true);
   const [isNoticeModalOpen, setIsNoticeModalOpen] = useState(false);
+
+  // Use live school departments when configured; keep Bethsaida's accredited health catalog for flagship tenant;
+  // for newly onboarded schools with no departments added yet, show school-type-tailored tracks.
+  const catalogDepartments = React.useMemo(() => {
+    if (isBethsaida) {
+      return ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({
+        code: d.code,
+        name: d.name,
+        programmes: ACCREDITED_HEALTH_PROGRAMMES.filter((p) => p.departmentCode === d.code).map((p) => ({
+          code: p.code,
+          name: p.name,
+          regulatoryBody: p.regulatoryBody,
+        })),
+      }));
+    }
+    if (departments.length > 0) {
+      return departments
+        .filter((d) => !d.isArchived)
+        .map((d) => ({
+          code: d.code,
+          name: d.name,
+          programmes: (d.programmes || []).map((p, idx) => ({
+            code: `${d.code}-${idx}`,
+            name: p.name,
+            regulatoryBody: d.regulatoryBody || p.duration || institutionProfile.label,
+          })),
+        }));
+    }
+    if (institutionProfile.type === 'SECONDARY_SCHOOL') {
+      return [
+        {
+          code: 'PRIMARY',
+          name: 'Primary School (Primary 1 – 6)',
+          programmes: [
+            { code: 'LOWER-PRI', name: 'Lower Primary (Primary 1 – 3)', regulatoryBody: 'Basic Education Curriculum' },
+            { code: 'UPPER-PRI', name: 'Upper Primary (Primary 4 – 6)', regulatoryBody: 'Common Entrance Preparation' },
+          ],
+        },
+        {
+          code: 'JSS',
+          name: 'Junior Secondary School (JSS 1 – 3)',
+          programmes: [
+            { code: 'JSS-GEN', name: 'Junior Secondary General Studies (JSS 1 – JSS 3)', regulatoryBody: 'BECE Accredited' },
+          ],
+        },
+        {
+          code: 'SSS',
+          name: 'Senior Secondary School (SS 1 – 3)',
+          programmes: [
+            { code: 'SSS-SCI', name: 'Science Track (SS 1 – SS 3)', regulatoryBody: 'WAEC / NECO' },
+            { code: 'SSS-COM', name: 'Commercial & Business Track (SS 1 – SS 3)', regulatoryBody: 'WAEC / NECO' },
+            { code: 'SSS-ART', name: 'Arts & Humanities Track (SS 1 – SS 3)', regulatoryBody: 'WAEC / NECO' },
+          ],
+        },
+      ];
+    }
+    if (institutionProfile.type === 'POLYTECHNIC') {
+      return [
+        {
+          code: 'ENG',
+          name: 'School of Engineering & Applied Sciences',
+          programmes: [
+            { code: 'ND-ENG', name: 'National Diploma (ND) Programmes', regulatoryBody: 'NBTE Accredited' },
+            { code: 'HND-ENG', name: 'Higher National Diploma (HND) Programmes', regulatoryBody: 'NBTE Accredited' },
+          ],
+        },
+        {
+          code: 'MGT',
+          name: 'School of Business & Management Studies',
+          programmes: [
+            { code: 'ND-MGT', name: 'National Diploma (ND) Business & Accounting', regulatoryBody: 'NBTE Accredited' },
+            { code: 'HND-MGT', name: 'Higher National Diploma (HND) Management', regulatoryBody: 'NBTE Accredited' },
+          ],
+        },
+      ];
+    }
+    return [
+      {
+        code: 'GEN',
+        name: 'Academic Faculties & Programmes',
+        programmes: [
+          { code: 'UG-FULL', name: 'Full-Time Accredited Programmes', regulatoryBody: institutionProfile.label },
+        ],
+      },
+    ];
+  }, [isBethsaida, departments, institutionProfile]);
+
   const [selectedDeptCode, setSelectedDeptCode] = useState(
-    ACCREDITED_COLLEGE_DEPARTMENTS[0]?.code || 'CHD'
+    catalogDepartments[0]?.code || 'GEN'
   );
 
   const institutionName =
     schoolProfile?.institutionName?.replace(' Ltd', '') ||
-    'Bethsaida College of Health Technology';
+    (isBethsaida ? 'Bethsaida College of Health Technology' : 'Official School Portal');
   const sessionYear = (schoolProfile?.activeSession || '2026/2027')
     .replace(/\s*Academic Session\s*/i, '')
     .trim();
 
   const activeDepartment =
-    ACCREDITED_COLLEGE_DEPARTMENTS.find((d) => d.code === selectedDeptCode) ||
-    ACCREDITED_COLLEGE_DEPARTMENTS[0];
+    catalogDepartments.find((d) => d.code === selectedDeptCode) ||
+    catalogDepartments[0];
 
-  const departmentProgrammes = ACCREDITED_HEALTH_PROGRAMMES.filter(
-    (p) => p.departmentCode === activeDepartment?.code
-  );
+  const departmentProgrammes = activeDepartment?.programmes || [];
+
+  const heroSubtitle =
+    institutionProfile.type === 'SECONDARY_SCHOOL'
+      ? `Explore Primary and Secondary classes, apply for ${sessionYear} admission, and access student & parent services.`
+      : institutionProfile.type === 'POLYTECHNIC'
+      ? `Explore accredited ND & HND programmes, apply for ${sessionYear} admission, and access student services.`
+      : institutionProfile.type === 'UNIVERSITY'
+      ? `Explore accredited undergraduate programmes, apply for ${sessionYear} admission, and access student services.`
+      : `Explore accredited health technology programmes, apply for ${sessionYear} admission, and access student services.`;
 
   return (
     <PortalShell onOpenNotices={() => setIsNoticeModalOpen(true)}>
@@ -61,21 +159,28 @@ export const PortalHomeView: React.FC = () => {
         </div>
       )}
 
-      {/* Clean Institutional Hero with Campus Photography */}
-      <section className="relative bg-[#093322] text-white py-16 sm:py-24 px-4 sm:px-6 overflow-hidden">
+      {/* Clean Institutional Hero with School Theme */}
+      <section
+        style={{ backgroundColor: sidebarColor }}
+        className="relative text-white py-16 sm:py-24 px-4 sm:px-6 overflow-hidden"
+      >
         <img
           src="/portal-hero.jpg"
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-35"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-25"
         />
-        <div className="absolute inset-0 bg-[#093322]/75" aria-hidden="true" />
+        <div
+          style={{ backgroundColor: sidebarColor, opacity: 0.78 }}
+          className="absolute inset-0"
+          aria-hidden="true"
+        />
         <div className="relative z-10 max-w-3xl mx-auto text-center space-y-3">
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight leading-snug">
             Welcome to {institutionName} Portal
           </h1>
-          <p className="text-sm text-emerald-50/90 max-w-xl mx-auto leading-relaxed">
-            Explore accredited health technology programmes, apply for {sessionYear} admission, and access student services.
+          <p className="text-sm text-white/90 max-w-xl mx-auto leading-relaxed">
+            {heroSubtitle}
           </p>
         </div>
       </section>
@@ -84,22 +189,23 @@ export const PortalHomeView: React.FC = () => {
       <main className="flex-1 bg-slate-50 py-12 px-4 sm:px-6">
         <div className="max-w-5xl mx-auto space-y-6">
           <h2 className="text-xl font-bold text-slate-900 text-center">
-            Our Programmes
+            {institutionProfile.type === 'SECONDARY_SCHOOL' ? 'Our Schools & Classes' : 'Our Programmes'}
           </h2>
 
           <div className="bg-white border border-slate-200 rounded-[4px] grid grid-cols-1 md:grid-cols-12 overflow-hidden">
             {/* Department Tabs */}
             <div className="md:col-span-4 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 divide-y divide-slate-200/70">
-              {ACCREDITED_COLLEGE_DEPARTMENTS.map((dept) => {
+              {catalogDepartments.map((dept) => {
                 const isActive = dept.code === activeDepartment?.code;
                 return (
                   <button
                     key={dept.code}
                     type="button"
                     onClick={() => setSelectedDeptCode(dept.code)}
+                    style={isActive ? { borderLeftColor: primaryColor } : undefined}
                     className={`w-full text-left px-5 py-3.5 text-xs font-semibold transition-colors border-l-[3px] ${
                       isActive
-                        ? 'bg-white text-slate-900 border-l-[#0F7640]'
+                        ? 'bg-white text-slate-900'
                         : 'text-slate-600 border-l-transparent hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
@@ -116,7 +222,7 @@ export const PortalHomeView: React.FC = () => {
                   {activeDepartment?.name}
                 </h3>
                 <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                  Applications are invited from suitably qualified candidates for admission into the following accredited programmes for the {sessionYear} academic session:
+                  Applications are invited from suitably qualified candidates for admission for the {sessionYear} academic session:
                 </p>
               </div>
 
@@ -124,31 +230,44 @@ export const PortalHomeView: React.FC = () => {
                 {departmentProgrammes.map((prog) => (
                   <li key={prog.code}>
                     <span className="font-semibold">{prog.name}</span>
-                    <span className="text-slate-500"> ({prog.regulatoryBody})</span>
+                    {prog.regulatoryBody && (
+                      <span className="text-slate-500"> ({prog.regulatoryBody})</span>
+                    )}
                   </li>
                 ))}
               </ul>
 
               <div className="space-y-2 text-xs text-slate-600">
                 <p className="font-semibold text-slate-800">Entry Requirements</p>
-                <ul className="list-disc list-inside space-y-1 leading-relaxed">
-                  <li>
-                    Five (5) O&apos;Level credits in English Language, Mathematics, Biology, Chemistry, and Physics (WAEC, NECO, or NABTEB) in not more than two sittings.
-                  </li>
-                  <li>
-                    Minimum score of {schoolProfile?.minimumCutoffScore || 50}% in the College Entrance CBT Screening Exercise.
-                  </li>
-                </ul>
+                {institutionProfile.type === 'SECONDARY_SCHOOL' ? (
+                  <ul className="list-disc list-inside space-y-1 leading-relaxed">
+                    <li>
+                      Recent school report card or transfer certificate from previous class/school.
+                    </li>
+                    <li>
+                      Minimum score of {schoolProfile?.minimumCutoffScore || 50}% in the School Entrance Assessment.
+                    </li>
+                  </ul>
+                ) : (
+                  <ul className="list-disc list-inside space-y-1 leading-relaxed">
+                    <li>
+                      Five (5) O&apos;Level credits including English Language and Mathematics (WAEC, NECO, or NABTEB) in not more than two sittings.
+                    </li>
+                    <li>
+                      Minimum score of {schoolProfile?.minimumCutoffScore || 50}% in the Entrance CBT Screening Exercise.
+                    </li>
+                  </ul>
+                )}
               </div>
 
               <div className="pt-2 flex flex-col items-start gap-2 text-xs font-semibold">
-                <Link to="/apply" className="text-[#0F7640] hover:underline">
+                <Link to="/apply" style={{ color: primaryColor }} className="hover:underline">
                   Online Application Form
                 </Link>
-                <Link to="/check-admission" className="text-[#0F7640] hover:underline">
+                <Link to="/check-admission" style={{ color: primaryColor }} className="hover:underline">
                   Check Admission Status
                 </Link>
-                <Link to="/login" className="text-[#0F7640] hover:underline">
+                <Link to="/login" style={{ color: primaryColor }} className="hover:underline">
                   Returning Student &amp; Staff Login
                 </Link>
               </div>

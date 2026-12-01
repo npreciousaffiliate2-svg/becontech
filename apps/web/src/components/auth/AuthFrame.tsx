@@ -7,28 +7,94 @@ export const AUTH_SECURITY_LINE =
   'Official institutional portal. Your account and personal records are kept safe and private.';
 
 export const AuthFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { schoolProfile } = useApp();
+  const { schoolProfile, institutionProfile, activeCollegeId } = useApp();
+  const isBethsaida = activeCollegeId === 'bethsaida';
+  const primaryColor = schoolProfile?.primaryColor || '#0F7640';
+  const sidebarColor = schoolProfile?.sidebarColor || '#093322';
+  const logoSrc = schoolProfile?.logoUrl || (isBethsaida ? '/BeonTech-Logo.png' : '');
+  const acronym = (schoolProfile?.institutionAcronym || activeCollegeId || 'SCH').slice(0, 6).toUpperCase();
+  const instName = schoolProfile?.institutionName?.replace(' Ltd', '') || 'Official School Portal';
+
+  const copyByType = {
+    HEALTH_COLLEGE: {
+      headline: 'Welcome to Your Official College Portal.',
+      subtitle:
+        'Everything you need for admissions, course registration, school fee payments, exam results, and hospital clinical postings in one easy-to-use place.',
+      b1Title: 'Admissions & Course Registration',
+      b1Desc: 'Apply for admission online, register your semester courses, and download lecture notes with ease.',
+      b2Title: 'Results, Practice Tests & Clinical Postings',
+      b2Desc: 'View your semester grades, take practice tests for your board exams, and check your hospital posting schedule.',
+      b3Title: 'School Fees & Instant Receipts',
+      b3Desc: 'Pay your tuition and hostel fees online and print your official college receipt right away.',
+    },
+    POLYTECHNIC: {
+      headline: `Welcome to ${acronym} Digital Portal.`,
+      subtitle:
+        'Manage ND/HND admissions, semester course registration, tuition payments, SIWES placements, and academic transcripts in one unified portal.',
+      b1Title: 'Admissions & ND/HND Registration',
+      b1Desc: 'Submit applications, register semester courses, and access department lecture materials anytime.',
+      b2Title: 'Results, CBT & SIWES Logbooks',
+      b2Desc: 'Track your 4.00 CGPA broadsheet results, take CBT assessments, and manage SIWES industrial training clearance.',
+      b3Title: 'Tuition Payments & Verified Receipts',
+      b3Desc: 'Pay school and hostel fees online with instant verifiable digital receipts.',
+    },
+    UNIVERSITY: {
+      headline: `Welcome to ${acronym} Academic Portal.`,
+      subtitle:
+        'Your official gateway for undergraduate admissions, course registration, 5.00 CGPA transcripts, e-learning, and bursary payments.',
+      b1Title: 'Admissions & Course Registration',
+      b1Desc: 'Register semester courses, download courseware, and view lecture timetables from any device.',
+      b2Title: 'Grades, Transcripts & CBT',
+      b2Desc: 'Access approved semester results, track your cumulative GPA, and take online assessments.',
+      b3Title: 'Bursary Ledger & Instant Receipts',
+      b3Desc: 'Pay tuition, acceptance, and accommodation fees securely and print official receipts immediately.',
+    },
+    SECONDARY_SCHOOL: {
+      headline: `Welcome to ${instName} Portal.`,
+      subtitle:
+        'Connecting students, parents, and teachers for admissions, termly report cards, daily attendance, e-learning, and school fee payments.',
+      b1Title: 'Admissions & Student Records',
+      b1Desc: 'Apply online, check entrance assessment status, and access class timetables and study notes.',
+      b2Title: 'Termly Report Cards & CBT Practice',
+      b2Desc: 'View First, Second, and Third Term performance reports, attendance records, and practice tests.',
+      b3Title: 'School Fees & Parent Receipts',
+      b3Desc: 'Pay termly school fees securely online and download verified bursary receipts anytime.',
+    },
+  }[institutionProfile.type];
+
   return (
     <div className="min-h-screen w-full flex bg-white font-sans">
       <div
         style={{
-          background: 'linear-gradient(180deg, #093322 0%, #052015 100%)',
+          background:
+            sidebarColor !== '#093322'
+              ? `linear-gradient(180deg, ${sidebarColor} 0%, #050a14 100%)`
+              : 'linear-gradient(180deg, #093322 0%, #052015 100%)',
         }}
         className="hidden lg:flex w-1/2 relative items-center justify-center p-12 overflow-hidden select-none"
       >
         <div className="max-w-md flex flex-col justify-between h-full relative z-10 py-8">
           <Link to="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity">
-            <img
-              src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
-              alt="School crest"
-              className="w-10 h-10 rounded-[4px] bg-white object-contain p-1 shadow-md shrink-0"
-            />
+            {logoSrc ? (
+              <img
+                src={logoSrc}
+                alt="School crest"
+                className="w-10 h-10 rounded-[4px] bg-white object-contain p-1 shadow-md shrink-0"
+              />
+            ) : (
+              <div
+                className="w-10 h-10 rounded-[4px] bg-white flex items-center justify-center text-xs font-extrabold shadow-md shrink-0"
+                style={{ color: primaryColor }}
+              >
+                {acronym.slice(0, 4)}
+              </div>
+            )}
             <div>
               <span className="text-xl font-extrabold tracking-wider text-white uppercase block leading-none font-sans">
-                {schoolProfile?.institutionAcronym || 'CampusOne'}
+                {acronym}
               </span>
-              <span className="text-[11px] text-emerald-200 block mt-1 font-sans">
-                {schoolProfile?.institutionName?.replace(' Ltd', '') || 'Bethsaida College of Health Technology'}
+              <span className="text-[11px] text-white/80 block mt-1 font-sans">
+                {instName}
               </span>
             </div>
           </Link>
@@ -36,10 +102,10 @@ export const AuthFrame: React.FC<{ children: React.ReactNode }> = ({ children })
           <div className="flex flex-col gap-6 my-auto">
             <div className="flex flex-col gap-2.5">
               <h2 className="text-3xl font-extrabold tracking-tight text-white leading-tight">
-                Welcome to Your Official College Portal.
+                {copyByType.headline}
               </h2>
-              <p className="text-sm text-emerald-100/85 leading-relaxed font-normal">
-                Everything you need for admissions, course registration, school fee payments, exam results, and hospital clinical postings in one easy-to-use place.
+              <p className="text-sm text-white/80 leading-relaxed font-normal">
+                {copyByType.subtitle}
               </p>
             </div>
 
@@ -49,9 +115,9 @@ export const AuthFrame: React.FC<{ children: React.ReactNode }> = ({ children })
                   <ShieldCheck className="w-4 h-4 text-[#13A348]" />
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-bold text-white">Admissions &amp; Course Registration</span>
-                  <span className="text-emerald-100/75 leading-relaxed">
-                    Apply for admission online, register your semester courses, and download lecture notes with ease.
+                  <span className="font-bold text-white">{copyByType.b1Title}</span>
+                  <span className="text-white/75 leading-relaxed">
+                    {copyByType.b1Desc}
                   </span>
                 </div>
               </div>
@@ -61,29 +127,29 @@ export const AuthFrame: React.FC<{ children: React.ReactNode }> = ({ children })
                   <FileCheck className="w-4 h-4 text-[#FEC10A]" />
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-bold text-white">Results, Practice Tests &amp; Postings</span>
-                  <span className="text-emerald-100/75 leading-relaxed">
-                    View your semester grades, take practice tests for your board exams, and check your hospital posting schedule.
+                  <span className="font-bold text-white">{copyByType.b2Title}</span>
+                  <span className="text-white/75 leading-relaxed">
+                    {copyByType.b2Desc}
                   </span>
                 </div>
               </div>
 
               <div className="flex gap-3">
                 <div className="w-8 h-8 rounded-[4px] bg-white/10 border border-white/20 flex items-center justify-center text-white shrink-0">
-                  <LockKeyhole className="w-4 h-4 text-emerald-400" />
+                  <LockKeyhole className="w-4 h-4 text-emerald-300" />
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-bold text-white">School Fees &amp; Instant Receipts</span>
-                  <span className="text-emerald-100/75 leading-relaxed">
-                    Pay your tuition and hostel fees online and print your official college receipt right away.
+                  <span className="font-bold text-white">{copyByType.b3Title}</span>
+                  <span className="text-white/75 leading-relaxed">
+                    {copyByType.b3Desc}
                   </span>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/10 pt-4 text-xs text-emerald-100/70">
-            <span>{schoolProfile?.officialPhone || '+234 907 578 9045'}</span>
+          <div className="flex items-center justify-between border-t border-white/10 pt-4 text-xs text-white/70">
+            <span>{schoolProfile?.officialPhone || (isBethsaida ? '+234 907 578 9045' : schoolProfile?.officialEmail || instName)}</span>
             <span className="text-white font-medium">
               Academic Session:{' '}
               {(schoolProfile?.activeSession || '2026/2027')

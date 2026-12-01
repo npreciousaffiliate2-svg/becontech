@@ -23,15 +23,90 @@ const OLEVEL_YEARS = getOlevelExamYears(26);
 
 export const ApplyView: React.FC = () => {
   const navigate = useNavigate();
-  const { loginAs, schoolProfile, candidates, addCandidate } = useApp();
+  const { loginAs, schoolProfile, institutionProfile, activeCollegeId, departments, candidates, addCandidate } = useApp();
   const { showToast } = useToast();
 
+  const isBethsaida = activeCollegeId === 'bethsaida';
+  const primaryColor = schoolProfile?.primaryColor || '#0F7640';
+  const sidebarColor = schoolProfile?.sidebarColor || '#093322';
   const institutionName =
     schoolProfile?.institutionName?.replace(' Ltd', '') ||
-    'Bethsaida College of Health Technology';
+    (isBethsaida ? 'Bethsaida College of Health Technology' : 'Official School Portal');
   const sessionYear = (schoolProfile?.activeSession || '2026/2027')
     .replace(/\s*Academic Session\s*/i, '')
     .trim();
+
+  // Dynamic department & programme catalog tailored per institution
+  const { deptCatalog, progCatalog } = React.useMemo(() => {
+    if (isBethsaida) {
+      return {
+        deptCatalog: ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({ code: d.code, name: d.name })),
+        progCatalog: ACCREDITED_HEALTH_PROGRAMMES.map((p) => ({
+          code: p.code,
+          name: p.name,
+          departmentCode: p.departmentCode,
+          departmentName: p.departmentName,
+          regulatoryBody: p.regulatoryBody,
+          duration: p.duration,
+          credentialAwarded: p.credentialAwarded,
+        })),
+      };
+    }
+    if (departments.length > 0) {
+      const activeDepts = departments.filter((d) => !d.isArchived);
+      const depts = activeDepts.map((d) => ({ code: d.code, name: d.name }));
+      const progs = activeDepts.flatMap((d) =>
+        (d.programmes && d.programmes.length > 0
+          ? d.programmes
+          : [{ name: d.name, duration: 'Full-Time', students: 0 }]
+        ).map((p, idx) => ({
+          code: `${d.code}-${idx + 1}`,
+          name: p.name,
+          departmentCode: d.code,
+          departmentName: d.name,
+          regulatoryBody: d.regulatoryBody || institutionProfile.label,
+          duration: p.duration || 'Full-Time',
+          credentialAwarded: institutionProfile.label,
+        }))
+      );
+      return { deptCatalog: depts, progCatalog: progs };
+    }
+    if (institutionProfile.type === 'SECONDARY_SCHOOL') {
+      return {
+        deptCatalog: [
+          { code: 'PRI', name: 'Primary School' },
+          { code: 'JSS', name: 'Junior Secondary School' },
+          { code: 'SSS', name: 'Senior Secondary School' },
+        ],
+        progCatalog: [
+          { code: 'PRI-1', name: 'Primary 1 – Primary 3 (Lower Primary)', departmentCode: 'PRI', departmentName: 'Primary School', regulatoryBody: 'Ministry of Education', duration: '3 Academic Years', credentialAwarded: 'First School Leaving Certificate' },
+          { code: 'PRI-4', name: 'Primary 4 – Primary 6 (Upper Primary)', departmentCode: 'PRI', departmentName: 'Primary School', regulatoryBody: 'Ministry of Education', duration: '3 Academic Years', credentialAwarded: 'First School Leaving Certificate' },
+          { code: 'JSS-1', name: 'JSS 1 – JSS 3 (Junior Secondary)', departmentCode: 'JSS', departmentName: 'Junior Secondary School', regulatoryBody: 'BECE', duration: '3 Academic Years', credentialAwarded: 'Basic Education Certificate' },
+          { code: 'SSS-SCI', name: 'SS 1 – SS 3 (Science Track)', departmentCode: 'SSS', departmentName: 'Senior Secondary School', regulatoryBody: 'WAEC / NECO', duration: '3 Academic Years', credentialAwarded: 'SSCE' },
+          { code: 'SSS-COM', name: 'SS 1 – SS 3 (Commercial Track)', departmentCode: 'SSS', departmentName: 'Senior Secondary School', regulatoryBody: 'WAEC / NECO', duration: '3 Academic Years', credentialAwarded: 'SSCE' },
+          { code: 'SSS-ART', name: 'SS 1 – SS 3 (Arts & Humanities)', departmentCode: 'SSS', departmentName: 'Senior Secondary School', regulatoryBody: 'WAEC / NECO', duration: '3 Academic Years', credentialAwarded: 'SSCE' },
+        ],
+      };
+    }
+    return {
+      deptCatalog: [{ code: 'GEN', name: 'General Academic Programmes' }],
+      progCatalog: [
+        {
+          code: 'GEN-1',
+          name: institutionProfile.type === 'POLYTECHNIC' ? 'National Diploma (ND) Full-Time' : 'Undergraduate Degree Programme',
+          departmentCode: 'GEN',
+          departmentName: 'General Academic Programmes',
+          regulatoryBody: institutionProfile.type === 'POLYTECHNIC' ? 'NBTE' : 'NUC',
+          duration: institutionProfile.type === 'POLYTECHNIC' ? '2 Years (4 Semesters)' : '4 Years',
+          credentialAwarded: institutionProfile.type === 'POLYTECHNIC' ? 'National Diploma (ND)' : 'Bachelor Degree',
+        },
+      ],
+    };
+  }, [isBethsaida, departments, institutionProfile]);
+
+  const draftKey = isBethsaida
+    ? 'campusone_applicant_form_draft'
+    : `campusone_applicant_form_draft_${activeCollegeId}`;
 
   useEffect(() => {
     document.title = `Online Application — ${institutionName}`;
@@ -40,7 +115,7 @@ export const ApplyView: React.FC = () => {
   // Load persisted applicant form draft (excluding password) so refreshes never clear progress
   const loadDraft = () => {
     try {
-      const raw = sessionStorage.getItem('campusone_applicant_form_draft');
+      const raw = sessionStorage.getItem(draftKey);
       return raw ? JSON.parse(raw) : {};
     } catch {
       return {};
@@ -54,8 +129,12 @@ export const ApplyView: React.FC = () => {
   const [gender, setGender] = useState<'Female' | 'Male'>(initialDraft.gender || 'Female');
   const [stateOfOrigin, setStateOfOrigin] = useState<string>(initialDraft.stateOfOrigin || 'Oyo');
   const [lga, setLga] = useState<string>(initialDraft.lga || 'Ibadan North');
-  const [selectedDeptCode, setSelectedDeptCode] = useState<string>(initialDraft.selectedDeptCode || 'CHD');
-  const [programme, setProgramme] = useState<string>(initialDraft.programme || 'CHEW');
+  const [selectedDeptCode, setSelectedDeptCode] = useState<string>(
+    initialDraft.selectedDeptCode || deptCatalog[0]?.code || 'GEN'
+  );
+  const [programme, setProgramme] = useState<string>(
+    initialDraft.programme || progCatalog[0]?.code || 'GEN-1'
+  );
   const [olevelBody, setOlevelBody] = useState<string>(normalizeOlevelExamBody(initialDraft.olevelBody));
   const [olevelYear, setOlevelYear] = useState<string>(
     initialDraft.olevelYear || String(new Date().getFullYear() - 1)
@@ -160,7 +239,7 @@ export const ApplyView: React.FC = () => {
   useEffect(() => {
     try {
       sessionStorage.setItem(
-        'campusone_applicant_form_draft',
+        draftKey,
         JSON.stringify({
           fullName,
           regEmail,
@@ -342,8 +421,8 @@ export const ApplyView: React.FC = () => {
     const nextSerial = (candidates?.length || 10) + 142;
     let finalAppNumber = `APP/${new Date().getFullYear()}/0${nextSerial}`;
     const matchedProg =
-      ACCREDITED_HEALTH_PROGRAMMES.find((p) => p.code === programme) ||
-      ACCREDITED_HEALTH_PROGRAMMES[0];
+      progCatalog.find((p) => p.code === programme) ||
+      progCatalog[0];
 
     const olevelSubjectsPayload = [
       { subject: 'English Language', grade: englishGrade },
@@ -445,7 +524,7 @@ export const ApplyView: React.FC = () => {
       if (data?.user && data?.session) {
         await supabase.from('profiles').upsert({
           id: data.user.id,
-          college_id: 'bethsaida',
+          college_id: activeCollegeId,
           email: regEmail.trim(),
           full_name: fullName.trim(),
           role: 'STU',
@@ -459,7 +538,7 @@ export const ApplyView: React.FC = () => {
     }
 
     try {
-      sessionStorage.removeItem('campusone_applicant_form_draft');
+      sessionStorage.removeItem(draftKey);
     } catch {}
 
     setIsLoading(false);
@@ -467,26 +546,35 @@ export const ApplyView: React.FC = () => {
   };
 
   const selectedProgrammeMeta =
-    ACCREDITED_HEALTH_PROGRAMMES.find((p) => p.code === programme) ||
-    ACCREDITED_HEALTH_PROGRAMMES[0];
+    progCatalog.find((p) => p.code === programme) ||
+    progCatalog[0];
 
   return (
     <PortalShell>
       {/* Unified Institutional Hero Banner (matches PortalHomeView) */}
-      <section className="relative bg-[#093322] text-white py-12 sm:py-16 px-4 sm:px-6 overflow-hidden">
+      <section
+        style={{ backgroundColor: sidebarColor }}
+        className="relative text-white py-12 sm:py-16 px-4 sm:px-6 overflow-hidden"
+      >
         <img
           src="/portal-hero.jpg"
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-35"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-25"
         />
-        <div className="absolute inset-0 bg-[#093322]/75" aria-hidden="true" />
+        <div
+          style={{ backgroundColor: sidebarColor, opacity: 0.78 }}
+          className="absolute inset-0"
+          aria-hidden="true"
+        />
         <div className="relative z-10 max-w-3xl mx-auto text-center space-y-2.5">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug">
             {sessionYear} Online Admission Application
           </h1>
-          <p className="text-sm text-emerald-50/90 max-w-xl mx-auto leading-relaxed">
-            Submit your application for an accredited health technology programme at {institutionName}.
+          <p className="text-sm text-white/90 max-w-xl mx-auto leading-relaxed">
+            {institutionProfile.type === 'SECONDARY_SCHOOL'
+              ? `Submit your admission application to ${institutionName}.`
+              : `Submit your application for an accredited programme at ${institutionName}.`}
           </p>
         </div>
       </section>
@@ -638,43 +726,49 @@ export const ApplyView: React.FC = () => {
           {/* Section 2: Programme Selection */}
           <section className="bg-white border border-slate-200 rounded-[4px] shadow-sm overflow-hidden">
             <div className="px-6 py-4 bg-slate-50/70 border-b border-slate-200">
-              <h2 className="text-sm font-bold text-slate-900">2. Academic Department &amp; Programme Choice</h2>
+              <h2 className="text-sm font-bold text-slate-900">
+                {institutionProfile.type === 'SECONDARY_SCHOOL'
+                  ? '2. School Section & Class Choice'
+                  : '2. Academic Department & Programme Choice'}
+              </h2>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Choose the department and accredited health programme you are applying for.
+                {institutionProfile.type === 'SECONDARY_SCHOOL'
+                  ? 'Choose the school section and class level you are applying for.'
+                  : 'Choose the department and accredited programme you are applying for.'}
               </p>
             </div>
 
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Select
-                  label="Academic Department"
+                  label={institutionProfile.type === 'SECONDARY_SCHOOL' ? 'School Section' : 'Academic Department'}
                   value={selectedDeptCode}
                   onChange={(val) => {
                     setSelectedDeptCode(val);
-                    const matching = ACCREDITED_HEALTH_PROGRAMMES.filter((p) => p.departmentCode === val);
+                    const matching = progCatalog.filter((p) => p.departmentCode === val);
                     if (matching.length > 0) {
                       setProgramme(matching[0].code);
                     }
                   }}
-                  options={ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({
+                  options={deptCatalog.map((d) => ({
                     value: d.code,
                     label: d.name,
                   }))}
                 />
                 <Select
-                  label="Intended Health Programme"
+                  label={institutionProfile.type === 'SECONDARY_SCHOOL' ? 'Class / Track Applying For' : 'Intended Programme'}
                   value={programme}
                   onChange={(val) => {
                     setProgramme(val);
-                    const p = ACCREDITED_HEALTH_PROGRAMMES.find((item) => item.code === val);
+                    const p = progCatalog.find((item) => item.code === val);
                     if (p) setSelectedDeptCode(p.departmentCode);
                   }}
-                  options={ACCREDITED_HEALTH_PROGRAMMES.filter(
-                    (p) => p.departmentCode === selectedDeptCode
-                  ).map((p) => ({
-                    value: p.code,
-                    label: p.name,
-                  }))}
+                  options={progCatalog
+                    .filter((p) => p.departmentCode === selectedDeptCode)
+                    .map((p) => ({
+                      value: p.code,
+                      label: p.name,
+                    }))}
                 />
               </div>
 
