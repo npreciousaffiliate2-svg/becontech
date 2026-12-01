@@ -1,0 +1,359 @@
+import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+};
+
+const VALID_INSTITUTION_TYPES = new Set([
+  'HEALTH_COLLEGE',
+  'POLYTECHNIC',
+  'UNIVERSITY',
+  'SECONDARY_SCHOOL',
+]);
+
+const DEFAULT_PERIOD_BY_TYPE: Record<string, string> = {
+  HEALTH_COLLEGE: 'Harmattan Semester',
+  POLYTECHNIC: 'First Semester',
+  UNIVERSITY: 'First Semester',
+  SECONDARY_SCHOOL: 'First Term',
+};
+
+const LEVELS_BY_TYPE: Record<string, string[]> = {
+  HEALTH_COLLEGE: ['100 Level', '200 Level', '300 Level', '400 Level'],
+  POLYTECHNIC: ['ND 1', 'ND 2', 'HND 1', 'HND 2'],
+  UNIVERSITY: ['100 Level', '200 Level', '300 Level', '400 Level', '500 Level'],
+  SECONDARY_SCHOOL: [
+    'Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6',
+    'JSS 1', 'JSS 2', 'JSS 3', 'SS 1', 'SS 2', 'SS 3',
+  ],
+};
+
+const PERIODS_BY_TYPE: Record<string, string[]> = {
+  HEALTH_COLLEGE: ['Harmattan Semester', 'Rain Semester'],
+  POLYTECHNIC: ['First Semester', 'Second Semester'],
+  UNIVERSITY: ['First Semester', 'Second Semester'],
+  SECONDARY_SCHOOL: ['First Term', 'Second Term', 'Third Term'],
+};
+
+function jsonResponse(payload: unknown, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+  });
+}
+
+function sanitizeSlug(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
+/**
+ * Verifies caller against public.platform_owners ONLY.
+ * No school SADMIN, PROVOST, or school user can ever call this Edge Function.
+ */
+async function verifyPlatformOwner(req: Request, supabaseUrl: string, serviceRoleKey: string) {
+  const authHeader = req.headers.get('authorization') || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) return { ok: false, status: 401, error: 'Missing Authorization bearer token.' };
+
+  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: { apikey: serviceRoleKey, Authorization: `Bearer ${token}` },
+  });
+  if (!userRes.ok) return { ok: false, status: 401, error: 'Invalid or expired session token.' };
+  const authUser = await userRes.json();
+  const callerEmail = String(authUser?.email || '').trim().toLowerCase();
+  if (!callerEmail) return { ok: false, status: 401, error: 'Authenticated user has no email.' };
+
+  const ownerRes = await fetch(
+    `${supabaseUrl}/rest/v1/platform_owners?email=ilike.${encodeURIComponent(callerEmail)}&select=id,email,full_name,role,status&limit=1`,
+    {
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        Accept: 'application/json',
+      },
+    }
+  );
+  if (!ownerRes.ok) return { ok: false, status: 403, error: 'Could not verify Platform Owner permissions.' };
+  const owners: any[] = await ownerRes.json();
+  const owner = owners[0];
+  if (!owner || owner.status !== 'ACTIVE') {
+    return { ok: false, status: 403, error: 'Access strictly restricted to CampusOne Platform Owners.' };
+  }
+  return { ok: true, owner };
+}
+
+serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: CORS_HEADERS });
+  }
+
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') || 'https://fkurdkmokuvifgzrdlvm.supabase.co').replace(/\/$/, '');
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  if (!serviceRoleKey) {
+    return jsonResponse({ success: false, error: { code: 'MISSING_KEY', message: 'SUPABASE_SERVICE_ROLE_KEY not set.' } }, 503);
+  }
+
+  const authCheck = await verifyPlatformOwner(req, supabaseUrl, serviceRoleKey);
+  if (!authCheck.ok) {
+    return jsonResponse({ success: false, error: { code: 'FORBIDDEN', message: authCheck.error } }, authCheck.status || 403);
+  }
+
+  const restHeaders = {
+    apikey: serviceRoleKey,
+    Authorization: `Bearer ${serviceRoleKey}`,
+    Accept: 'application/json',
+  };
+
+  // ─── GET: 360-degree cross-institution snapshot for CampusOne HQ ───
+  if (req.method === 'GET') {
+    const [tenRes, stuRes, profRes, tickRes, audRes, recRes] = await Promise.all([
+      fetch(
+        `${supabaseUrl}/rest/v1/tenant_settings?select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,updated_at&order=updated_at.desc`,
+        { headers: restHeaders }
+      ),
+      fetch(`${supabaseUrl}/rest/v1/students?select=id,college_id`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/profiles?select=id,college_id,email,full_name,role,status,created_at&order=created_at.desc&limit=300`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/support_tickets?select=id,ticket_number,college_id,user_name,user_role,subject,priority,status,created_at&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/audit_logs?select=id,college_id,actor_id,actor_role,action,entity_type,entity_id,timestamp&order=timestamp.desc&limit=120`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/official_receipts?select=college_id,amount_kobo`, { headers: restHeaders }).catch(() => null),
+    ]);
+
+    if (!tenRes.ok) {
+      return jsonResponse({ success: false, error: { code: 'FETCH_FAILED', message: 'Could not load institutions.' } }, 502);
+    }
+
+    const tenants: any[] = await tenRes.json();
+    const students: any[] = stuRes && stuRes.ok ? await stuRes.json() : [];
+    const profiles: any[] = profRes && profRes.ok ? await profRes.json() : [];
+    const tickets: any[] = tickRes && tickRes.ok ? await tickRes.json() : [];
+    const audits: any[] = audRes && audRes.ok ? await audRes.json() : [];
+    const receipts: any[] = recRes && recRes.ok ? await recRes.json() : [];
+
+    const enrichedSchools = tenants.map((t) => {
+      const cid = String(t.college_id);
+      const schoolReceipts = receipts.filter((r) => String(r?.college_id || 'bethsaida') === cid);
+      return {
+        ...t,
+        student_count: students.filter((s) => String(s?.college_id || 'bethsaida') === cid).length,
+        user_count: profiles.filter((p) => String(p?.college_id || 'bethsaida') === cid && p?.status !== 'EXITED').length,
+        open_ticket_count: tickets.filter(
+          (tk) => String(tk?.college_id || 'bethsaida') === cid && tk?.status !== 'RESOLVED' && tk?.status !== 'CLOSED'
+        ).length,
+        revenue_kobo: schoolReceipts.reduce((sum, r) => sum + Number(r?.amount_kobo || 0), 0),
+      };
+    });
+
+    const summary = {
+      totalSchools: enrichedSchools.length,
+      activeSchools: enrichedSchools.filter((s) => s.is_active !== false).length,
+      totalStudents: students.length,
+      totalUsers: profiles.filter((p) => p?.status !== 'EXITED').length,
+      openTickets: tickets.filter((tk) => tk?.status !== 'RESOLVED' && tk?.status !== 'CLOSED').length,
+      totalRevenueKobo: receipts.reduce((sum, r) => sum + Number(r?.amount_kobo || 0), 0),
+    };
+
+    return jsonResponse({
+      success: true,
+      data: {
+        owner: authCheck.owner,
+        summary,
+        schools: enrichedSchools,
+        users: profiles,
+        tickets,
+        audits,
+      },
+    });
+  }
+
+  let body: Record<string, any> = {};
+  try {
+    body = await req.json();
+  } catch {
+    return jsonResponse({ success: false, error: { code: 'INVALID_JSON', message: 'Invalid JSON body.' } }, 400);
+  }
+
+  // ─── POST: Provision a brand-new independent school + its own School SADMIN ───
+  if (req.method === 'POST') {
+    const institutionName = String(body.institutionName || '').trim();
+    const institutionAcronym = String(body.institutionAcronym || '').trim().toUpperCase();
+    const institutionType = String(body.institutionType || 'HEALTH_COLLEGE').trim().toUpperCase();
+    const slug = sanitizeSlug(String(body.slug || body.subdomain || institutionAcronym || institutionName));
+    const customDomain = String(body.customDomain || '').trim().toLowerCase() || null;
+    const primaryColor = String(body.primaryColor || '#0F7640').trim();
+    const sidebarColor = String(body.sidebarColor || '#093322').trim();
+    const activeSession = String(body.activeSession || '2026/2027').trim();
+    const activeSemester =
+      String(body.activeSemester || '').trim() ||
+      DEFAULT_PERIOD_BY_TYPE[institutionType] ||
+      'First Semester';
+    const officialEmail = String(body.officialEmail || body.adminEmail || '').trim().toLowerCase();
+    const officialPhone = String(body.officialPhone || '').trim() || 'Not provided yet';
+    const campusAddress = String(body.campusAddress || '').trim() || 'Campus address to be updated in School Settings';
+    const shortAcronym = institutionAcronym || slug.toUpperCase().slice(0, 6);
+
+    const adminEmail = String(body.adminEmail || '').trim().toLowerCase();
+    const adminName = String(body.adminName || '').trim();
+    const adminPassword = String(body.adminPassword || '');
+
+    if (!institutionName || !slug) {
+      return jsonResponse({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Institution name and school slug are required.' } }, 400);
+    }
+    if (!VALID_INSTITUTION_TYPES.has(institutionType)) {
+      return jsonResponse({ success: false, error: { code: 'INVALID_TYPE', message: `Unsupported institution type: ${institutionType}` } }, 400);
+    }
+    if (!adminEmail || !adminEmail.includes('@') || !adminName || adminPassword.length < 8) {
+      return jsonResponse({ success: false, error: { code: 'ADMIN_REQUIRED', message: 'School Super Admin name, valid email, and password (min 8 chars) are required.' } }, 400);
+    }
+
+    const dupRes = await fetch(
+      `${supabaseUrl}/rest/v1/tenant_settings?college_id=eq.${encodeURIComponent(slug)}&select=college_id&limit=1`,
+      { headers: restHeaders }
+    );
+    const existing = dupRes.ok ? await dupRes.json() : [];
+    if (Array.isArray(existing) && existing.length > 0) {
+      return jsonResponse({ success: false, error: { code: 'SLUG_EXISTS', message: `A school with slug "${slug}" already exists.` } }, 409);
+    }
+
+    // 1. Insert parent row into public.colleges
+    const insertCollegeRes = await fetch(`${supabaseUrl}/rest/v1/colleges`, {
+      method: 'POST',
+      headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        id: slug,
+        name: institutionName,
+        short_name: shortAcronym,
+        domain: customDomain || `${slug}.campusone.ng`,
+        active_session: activeSession,
+        active_semester: activeSemester,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    if (!insertCollegeRes.ok) {
+      const errText = await insertCollegeRes.text();
+      return jsonResponse({ success: false, error: { code: 'COLLEGE_CREATE_FAILED', message: errText || 'Failed to register school.' } }, 500);
+    }
+
+    // 2. Insert isolated tenant_settings row
+    const insertTenantRes = await fetch(`${supabaseUrl}/rest/v1/tenant_settings`, {
+      method: 'POST',
+      headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+      body: JSON.stringify({
+        id: `tenant-${slug}`,
+        college_id: slug,
+        institution_name: institutionName,
+        institution_acronym: shortAcronym,
+        institution_code: shortAcronym,
+        institution_type: institutionType,
+        subdomain: slug,
+        custom_domain: customDomain,
+        primary_color: primaryColor,
+        sidebar_color: sidebarColor,
+        campus_address: campusAddress,
+        official_email: officialEmail || adminEmail,
+        official_phone: officialPhone,
+        active_session: activeSession,
+        active_semester: activeSemester,
+        academic_levels: LEVELS_BY_TYPE[institutionType] || LEVELS_BY_TYPE.HEALTH_COLLEGE,
+        academic_semesters: PERIODS_BY_TYPE[institutionType] || PERIODS_BY_TYPE.HEALTH_COLLEGE,
+        session_timeout_mins: 90,
+        is_active: true,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    if (!insertTenantRes.ok) {
+      const errText = await insertTenantRes.text();
+      return jsonResponse({ success: false, error: { code: 'TENANT_CREATE_FAILED', message: errText || 'Failed to create school settings.' } }, 500);
+    }
+
+    const createdTenants = await insertTenantRes.json();
+    const createdTenant = Array.isArray(createdTenants) ? createdTenants[0] : createdTenants;
+
+    // 3. Provision that school's own independent School Super Admin (role = SADMIN, strictly scoped to slug by RLS)
+    const createAuthRes = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
+      method: 'POST',
+      headers: { ...restHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: adminEmail,
+        password: adminPassword,
+        email_confirm: true,
+        user_metadata: { full_name: adminName, role: 'SADMIN', college_id: slug },
+      }),
+    });
+    const authCreated = await createAuthRes.json();
+    let warning: string | undefined;
+    if (createAuthRes.ok && authCreated?.id) {
+      await fetch(`${supabaseUrl}/rest/v1/profiles`, {
+        method: 'POST',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          id: authCreated.id,
+          auth_user_id: authCreated.id,
+          college_id: slug,
+          email: adminEmail,
+          full_name: adminName,
+          role: 'SADMIN',
+          status: 'ACTIVE',
+        }),
+      });
+    } else {
+      warning = authCreated?.msg || authCreated?.message || 'School created, but admin email may already exist in Auth.';
+    }
+
+    // 4. Audit log
+    await fetch(`${supabaseUrl}/rest/v1/audit_logs`, {
+      method: 'POST',
+      headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        id: `aud-hq-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        college_id: slug,
+        actor_id: authCheck.owner.email,
+        actor_role: 'PLATFORM_OWNER',
+        action: 'SCHOOL_PROVISIONED',
+        entity_type: 'SCHOOL_TENANT',
+        entity_id: slug,
+        after_snapshot: { institutionName, institutionType, subdomain: slug, customDomain, adminEmail },
+        timestamp: new Date().toISOString(),
+      }),
+    }).catch(() => undefined);
+
+    return jsonResponse({ success: true, data: createdTenant, warning }, 201);
+  }
+
+  // ─── PATCH: Activate / Pause school or update custom domain ───
+  if (req.method === 'PATCH') {
+    const collegeId = sanitizeSlug(String(body.collegeId || body.college_id || ''));
+    if (!collegeId) {
+      return jsonResponse({ success: false, error: { code: 'COLLEGE_ID_REQUIRED', message: 'collegeId is required.' } }, 400);
+    }
+    if (collegeId === 'bethsaida' && body.isActive === false) {
+      return jsonResponse({ success: false, error: { code: 'PROTECTED_TENANT', message: 'Flagship tenant cannot be paused.' } }, 400);
+    }
+    const patch: Record<string, any> = { updated_at: new Date().toISOString() };
+    if (typeof body.isActive === 'boolean') patch.is_active = body.isActive;
+    if (typeof body.institutionName === 'string' && body.institutionName.trim()) patch.institution_name = body.institutionName.trim();
+    if (body.customDomain !== undefined) patch.custom_domain = String(body.customDomain || '').trim().toLowerCase() || null;
+
+    const updateRes = await fetch(
+      `${supabaseUrl}/rest/v1/tenant_settings?college_id=eq.${encodeURIComponent(collegeId)}`,
+      {
+        method: 'PATCH',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify(patch),
+      }
+    );
+    if (!updateRes.ok) {
+      return jsonResponse({ success: false, error: { code: 'UPDATE_FAILED', message: 'Could not update school.' } }, 500);
+    }
+    const updated = await updateRes.json();
+    return jsonResponse({ success: true, data: Array.isArray(updated) ? updated[0] : updated });
+  }
+
+  return jsonResponse({ success: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'Use GET, POST, or PATCH.' } }, 405);
+});

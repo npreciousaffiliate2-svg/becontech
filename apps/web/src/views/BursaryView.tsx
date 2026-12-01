@@ -648,10 +648,12 @@ export const BursaryView: React.FC = () => {
     }
 
     let paystackKey = '';
+    const activeCid = session?.collegeId || 'bethsaida';
+    const gwKey = (base: string) => (activeCid === 'bethsaida' ? base : `${base}_${activeCid}`);
     try {
-      const localPk = localStorage.getItem('campusone_paystack_public_key');
-      const localGwRaw = localStorage.getItem('campusone_gateway_payment_paystack');
-      const envKey = (import.meta as any).env?.VITE_PAYSTACK_PUBLIC_KEY;
+      const localPk = localStorage.getItem(gwKey('campusone_paystack_public_key'));
+      const localGwRaw = localStorage.getItem(gwKey('campusone_gateway_payment_paystack'));
+      const envKey = activeCid === 'bethsaida' ? (import.meta as any).env?.VITE_PAYSTACK_PUBLIC_KEY : '';
       if (localPk && !localPk.startsWith('sk_')) {
         paystackKey = localPk;
       } else if (localGwRaw) {
@@ -669,6 +671,7 @@ export const BursaryView: React.FC = () => {
         const { data: gateway } = await supabase
           .from('public_payment_gateways')
           .select('public_key, is_enabled')
+          .eq('college_id', activeCid)
           .eq('gateway_type', 'payment_paystack')
           .maybeSingle();
         if (gateway?.is_enabled && gateway.public_key && !gateway.public_key.startsWith('sk_')) {

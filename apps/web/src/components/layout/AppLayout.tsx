@@ -42,9 +42,9 @@ export const AppLayout: React.FC = () => {
       document.head.appendChild(link);
     }
 
-    // Set browser title bar text
+    // Set browser title bar text (100% white-labeled to the active school)
     if (schoolProfile?.institutionName) {
-      document.title = `CampusOne — ${schoolProfile.institutionName}`;
+      document.title = `${schoolProfile.institutionName.replace(' Ltd', '')} — Official Portal`;
     }
   }, [schoolProfile?.logoUrl, schoolProfile?.institutionName]);
 

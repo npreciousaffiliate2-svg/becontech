@@ -4,10 +4,18 @@ import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { Button, Input, useToast } from '@campusone/ui';
 import { AuthFrame, AUTH_SECURITY_LINE } from '../components/auth/AuthFrame.tsx';
 import { supabase } from '../lib/supabase.ts';
+import { useApp } from '../context/AppContext.tsx';
 
 export const ForgotPasswordView: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { schoolProfile, activeCollegeId } = useApp();
+  const isBethsaida = activeCollegeId === 'bethsaida';
+  const primaryColor = schoolProfile?.primaryColor || '#0F7640';
+  const sidebarColor = schoolProfile?.sidebarColor || '#093322';
+  const logoSrc = schoolProfile?.logoUrl || (isBethsaida ? '/BeonTech-Logo.png' : '');
+  const acronym = (schoolProfile?.institutionAcronym || activeCollegeId || 'PORTAL').toUpperCase();
+
   const [email, setEmail] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -16,7 +24,7 @@ export const ForgotPasswordView: React.FC = () => {
     e.preventDefault();
     setIsLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${window.location.origin}/login${isBethsaida ? '' : `?school=${encodeURIComponent(activeCollegeId)}`}`,
     });
     setIsLoading(false);
     if (error) {
@@ -33,20 +41,32 @@ export const ForgotPasswordView: React.FC = () => {
   return (
     <AuthFrame>
       <div className="flex lg:hidden items-center gap-2 mb-4">
-        <img
-          src="/BeonTech-Logo.png"
-          alt="BeonTech Platform Logo"
-          className="w-8 h-8 rounded-[4px] object-contain"
-        />
-        <span className="text-sm font-extrabold uppercase tracking-wider text-[#093322] font-sans">
-          CampusOne
+        {logoSrc ? (
+          <img
+            src={logoSrc}
+            alt="School Crest"
+            className="w-8 h-8 rounded-[4px] object-contain"
+          />
+        ) : (
+          <div
+            className="w-8 h-8 rounded-[4px] flex items-center justify-center text-white text-[10px] font-extrabold shrink-0"
+            style={{ backgroundColor: primaryColor }}
+          >
+            {acronym.slice(0, 4)}
+          </div>
+        )}
+        <span
+          style={{ color: sidebarColor }}
+          className="text-sm font-extrabold uppercase tracking-wider font-sans"
+        >
+          {acronym}
         </span>
       </div>
 
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Reset your password</h1>
         <p className="text-xs text-slate-500 mt-1">
-          Enter your registered college email address and we will send you a password reset link.
+          Enter your registered institutional email address and we will send you a password reset link.
         </p>
       </div>
 
@@ -74,17 +94,18 @@ export const ForgotPasswordView: React.FC = () => {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="College Email Address"
+            label="Institutional Email Address"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@bethsaida.edu.ng"
+            placeholder={isBethsaida ? 'name@bethsaida.edu.ng' : `name@${activeCollegeId}.edu.ng`}
             required
           />
           <Button
             type="submit"
             isLoading={isLoading}
-            className="w-full h-10 text-sm bg-[#0F7640] hover:bg-[#093322]"
+            style={{ backgroundColor: primaryColor, borderColor: primaryColor }}
+            className="w-full h-10 text-sm text-white hover:opacity-95"
           >
             Send Password Reset Link
           </Button>

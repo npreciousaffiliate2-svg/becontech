@@ -1,5 +1,19 @@
+import { getActiveCollegeId } from './tenant.ts';
+
 const USEONEID_API_BASE = 'https://useoneid.com/api/v1';
 const DEFAULT_CLIENT_ID = 'cid_bf27f8dd65c77b0eec105349';
+
+let tenantClientIdOverride: string | null = null;
+let tenantUseOneIdEnabled = true;
+
+export function setTenantUseOneIdConfig(clientId?: string | null, isEnabled = true) {
+  tenantClientIdOverride = clientId && clientId.trim() ? clientId.trim() : null;
+  tenantUseOneIdEnabled = isEnabled;
+}
+
+export function isTenantUseOneIdEnabled(): boolean {
+  return tenantUseOneIdEnabled;
+}
 
 export interface UseOneIDUser {
   id: string;
@@ -34,11 +48,15 @@ export interface LookupResult {
  */
 export const useOneIdService = {
   getClientId(): string {
-    return (
-      (import.meta.env.VITE_USEONEID_CLIENT_ID as string) ||
-      (import.meta.env.NEXT_PUBLIC_USEONEID_CLIENT_ID as string) ||
-      DEFAULT_CLIENT_ID
-    );
+    if (tenantClientIdOverride) return tenantClientIdOverride;
+    if (getActiveCollegeId() === 'bethsaida') {
+      return (
+        (import.meta.env.VITE_USEONEID_CLIENT_ID as string) ||
+        (import.meta.env.NEXT_PUBLIC_USEONEID_CLIENT_ID as string) ||
+        DEFAULT_CLIENT_ID
+      );
+    }
+    return '';
   },
 
   getAuthBaseUrl(): string {

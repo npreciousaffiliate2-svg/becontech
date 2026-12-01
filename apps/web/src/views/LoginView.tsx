@@ -9,8 +9,15 @@ import { type RoleCode } from '@campusone/contracts';
 
 export const LoginView: React.FC = () => {
   const navigate = useNavigate();
-  const { loginAs, schoolProfile } = useApp();
+  const { loginAs, schoolProfile, activeCollegeId } = useApp();
   const { showToast } = useToast();
+
+  const isBethsaida = activeCollegeId === 'bethsaida';
+  const primaryColor = schoolProfile?.primaryColor || '#0F7640';
+  const sidebarColor = schoolProfile?.sidebarColor || '#093322';
+  const logoSrc = schoolProfile?.logoUrl || (isBethsaida ? '/BeonTech-Logo.png' : '');
+  const acronym = (schoolProfile?.institutionAcronym || activeCollegeId || 'PORTAL').toUpperCase();
+  const instName = schoolProfile?.institutionName?.replace(' Ltd', '') || 'School Portal';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,12 +26,14 @@ export const LoginView: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    document.title = `Sign In — ${schoolProfile?.institutionName?.replace(' Ltd', '') || 'CampusOne'}`;
-    const iconLinks = document.querySelectorAll("link[rel*='icon']");
-    iconLinks.forEach((link) => {
-      (link as HTMLLinkElement).href = '/BeonTech-Logo.png';
-    });
-  }, [schoolProfile?.institutionName]);
+    document.title = `Sign In — ${instName}`;
+    if (logoSrc) {
+      const iconLinks = document.querySelectorAll("link[rel*='icon']");
+      iconLinks.forEach((link) => {
+        (link as HTMLLinkElement).href = logoSrc;
+      });
+    }
+  }, [instName, logoSrc]);
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,23 +102,35 @@ export const LoginView: React.FC = () => {
     <AuthFrame>
       {/* Mobile Crest Logo */}
       <Link to="/" className="flex lg:hidden items-center gap-2 mb-6 hover:opacity-90 transition-opacity">
-        <img
-          src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
-          alt="College Crest"
-          className="w-8 h-8 rounded-[4px] object-contain"
-        />
-        <span className="text-sm font-extrabold uppercase tracking-wider text-[#093322] font-sans">
-          {schoolProfile?.institutionAcronym || 'CampusOne'}
+        {logoSrc ? (
+          <img
+            src={logoSrc}
+            alt="School Crest"
+            className="w-8 h-8 rounded-[4px] object-contain"
+          />
+        ) : (
+          <div
+            className="w-8 h-8 rounded-[4px] flex items-center justify-center text-white text-[10px] font-extrabold shrink-0"
+            style={{ backgroundColor: primaryColor }}
+          >
+            {acronym.slice(0, 4)}
+          </div>
+        )}
+        <span
+          style={{ color: sidebarColor }}
+          className="text-sm font-extrabold uppercase tracking-wider font-sans"
+        >
+          {acronym}
         </span>
       </Link>
 
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-          Sign in to CampusOne
+          Sign in to {acronym} Portal
         </h1>
         <p className="text-xs text-slate-500 mt-1">
-          Sign in with your registered email address and password.
+          Sign in with your registered institutional email address and password.
         </p>
       </div>
 
@@ -119,14 +140,18 @@ export const LoginView: React.FC = () => {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="student@becohtech.edu.ng"
+          placeholder={isBethsaida ? 'student@becohtech.edu.ng' : `name@${activeCollegeId}.edu.ng`}
           required
         />
 
         <div>
           <div className="flex items-center justify-between mb-1">
             <label className="text-xs font-semibold text-slate-700">Password</label>
-            <Link to="/forgot-password" className="text-[11px] font-semibold text-[#0F7640] hover:underline">
+            <Link
+              to="/forgot-password"
+              style={{ color: primaryColor }}
+              className="text-[11px] font-semibold hover:underline"
+            >
               Forgot Password?
             </Link>
           </div>
@@ -137,7 +162,7 @@ export const LoginView: React.FC = () => {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               required
-              className="w-full h-9 px-3 pr-9 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640] focus:border-[#0F7640]"
+              className="w-full h-9 px-3 pr-9 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-slate-400 focus:border-slate-500"
             />
             <button
               type="button"
@@ -161,9 +186,10 @@ export const LoginView: React.FC = () => {
         <Button
           type="submit"
           isLoading={isLoading}
-          className="w-full h-10 text-sm bg-[#0F7640] hover:bg-[#093322]"
+          style={{ backgroundColor: primaryColor, borderColor: primaryColor }}
+          className="w-full h-10 text-sm text-white hover:opacity-95"
         >
-          Sign In to CampusOne
+          Sign In
         </Button>
 
         <div className="pt-2 text-center text-xs text-slate-400">

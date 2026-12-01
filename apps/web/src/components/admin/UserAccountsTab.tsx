@@ -35,7 +35,7 @@ const ROLE_OPTIONS = [
 ];
 
 export const UserAccountsTab: React.FC = () => {
-  const { departments, isDense, isSuperAdmin } = useApp();
+  const { departments, isDense, isSuperAdmin, activeCollegeId } = useApp();
   const { showToast } = useToast();
 
   const [users, setUsers] = useState<ManagedUserRow[]>([]);
@@ -71,7 +71,7 @@ export const UserAccountsTab: React.FC = () => {
     try {
       const authHeader = await getBearerHeader();
       if (authHeader) {
-        const res = await fetch('/api/admin/users', {
+        const res = await fetch(`/api/admin/users?collegeId=${encodeURIComponent(activeCollegeId)}`, {
           headers: { ...authHeader, Accept: 'application/json' },
         });
         if (res.ok) {
@@ -87,6 +87,7 @@ export const UserAccountsTab: React.FC = () => {
       const { data } = await supabase
         .from('profiles')
         .select('id, email, full_name, role, department_code, matric_number, phone, status, offboarded_at, offboard_reason, created_at')
+        .eq('college_id', activeCollegeId)
         .order('created_at', { ascending: false });
       if (Array.isArray(data)) {
         setUsers(data as ManagedUserRow[]);
@@ -96,7 +97,7 @@ export const UserAccountsTab: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeCollegeId]);
 
   useEffect(() => {
     void loadUsers();
@@ -126,7 +127,7 @@ export const UserAccountsTab: React.FC = () => {
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify(createForm),
+        body: JSON.stringify({ ...createForm, collegeId: activeCollegeId }),
       });
       const json = await res.json();
       if (!res.ok || !json?.success) {
