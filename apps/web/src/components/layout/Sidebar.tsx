@@ -315,6 +315,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           icon: <ShieldAlert size={19} />,
           subItems: [
             { name: 'Activity History', path: '/settings/audit' },
+            { name: 'User Accounts', path: '/settings/users' },
             { name: 'User Permissions', path: '/settings/permissions' },
             { name: 'School Settings', path: '/settings/school' },
             { name: 'Security & 2FA', path: '/settings/security' },

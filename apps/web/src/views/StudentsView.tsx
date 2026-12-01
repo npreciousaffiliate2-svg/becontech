@@ -92,7 +92,7 @@ const Barcode: React.FC<{ value: string; className?: string }> = ({ className = 
 };
 
 export const StudentsView: React.FC = () => {
-  const { isDense, recordAudit, schoolProfile, departments, candidates, session, persona, resolveAvatarUrl, registerPersonAvatar } = useApp();
+  const { isDense, recordAudit, schoolProfile, departments, candidates, receipts, session, persona, resolveAvatarUrl, registerPersonAvatar } = useApp();
   const isStudent = session.activeRole === 'STU' || session.activeRole === 'SPON';
   const studentMatric = persona?.matricNumber || 'CHE/2026/0014';
   const { showToast } = useToast();
@@ -1333,18 +1333,47 @@ export const StudentsView: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Card Actions */}
-                  <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="w-full"
-                      leftIcon={<Printer className="w-3.5 h-3.5" />}
-                      onClick={() => setSelectedIdCard(s)}
-                    >
-                      Preview &amp; Print Duplex Card
-                    </Button>
-                  </div>
+                  {/* Card Actions & ID Card Fee Status */}
+                  {(() => {
+                    const idFeePaid = receipts.some(
+                      (r) =>
+                        r.category === 'student_id_card' &&
+                        (r.matricNumber === s.matricNumber ||
+                          r.studentName?.toLowerCase() === s.fullName?.toLowerCase())
+                    );
+                    const idFeeNaira = Math.round((schoolProfile?.studentIdCardFeeKobo || 500000) / 100);
+                    return (
+                      <div className="pt-2 space-y-2 border-t border-slate-100">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-slate-500 font-medium">ID Card Fee:</span>
+                          <Badge variant={idFeePaid ? 'success' : 'warning'} size="sm">
+                            {idFeePaid ? 'PAID' : `UNPAID (₦${idFeeNaira.toLocaleString()})`}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {isStudent && !idFeePaid && (
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              className="w-full bg-[#0F7640] hover:bg-[#093322]"
+                              onClick={() => navigate('/bursary?pay=student_id_card')}
+                            >
+                              Pay ID Card Fee
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="w-full"
+                            leftIcon={<Printer className="w-3.5 h-3.5" />}
+                            onClick={() => setSelectedIdCard(s)}
+                          >
+                            Preview &amp; Print Duplex Card
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}

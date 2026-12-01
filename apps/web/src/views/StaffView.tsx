@@ -45,6 +45,7 @@ import { formatNaira } from '@campusone/contracts';
 import { printInstitutionalDocument } from '../utils/documentExport.ts';
 import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/common/PersonAvatar.tsx';
 import { StateLgaSelect } from '../components/common/StateLgaSelect.tsx';
+import { supabase } from '../lib/supabase.ts';
 
 /* ─── TYPES ─── */
 type StaffTab = 'directory' | 'payroll' | 'leave' | 'licensing';
@@ -77,6 +78,9 @@ interface StaffMember {
   avatarUrl?: string;
   stateOfOrigin?: string;
   lga?: string;
+  employmentStatus?: 'ACTIVE' | 'EXITED';
+  exitedAt?: string;
+  exitReason?: string;
 }
 
 interface LeaveRecord {
@@ -600,6 +604,60 @@ export const StaffView: React.FC = () => {
           <Button
             size="sm"
             variant="ghost"
+            onClick={async () => {
+              const isExited = s.employmentStatus === 'EXITED';
+              const nextStatus: 'ACTIVE' | 'EXITED' = isExited ? 'ACTIVE' : 'EXITED';
+              setStaffMembers((prev) =>
+                prev.map((item) =>
+                  item.id === s.id
+                    ? {
+                        ...item,
+                        employmentStatus: nextStatus,
+                        exitedAt: nextStatus === 'EXITED' ? new Date().toISOString().split('T')[0] : undefined,
+                      }
+                    : item
+                )
+              );
+              try {
+                const { data: authData } = await supabase.auth.getSession();
+                const token = authData.session?.access_token;
+                if (token && s.email) {
+                  await fetch('/api/admin/users', {
+                    method: 'PATCH',
+                    headers: {
+                      Authorization: `Bearer ${token}`,
+                      'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                      email: s.email,
+                      status: nextStatus,
+                      reason: nextStatus === 'EXITED' ? 'Offboarded from Staff Directory' : 'Reactivated from Staff Directory',
+                    }),
+                  });
+                }
+              } catch {}
+              recordAudit(
+                nextStatus === 'EXITED' ? 'STAFF_OFFBOARDED' : 'STAFF_REACTIVATED',
+                'HRM_STAFF',
+                s.staffId,
+                { email: s.email, status: nextStatus }
+              );
+              showToast({
+                type: nextStatus === 'EXITED' ? 'warning' : 'success',
+                title: nextStatus === 'EXITED' ? 'Staff Offboarded' : 'Staff Reactivated',
+                message:
+                  nextStatus === 'EXITED'
+                    ? `${s.fullName} marked EXITED, removed from active payroll, and portal login revoked.`
+                    : `${s.fullName} restored to ACTIVE status and portal access re-enabled.`,
+              });
+            }}
+            className={s.employmentStatus === 'EXITED' ? 'text-[#0F7640] hover:bg-emerald-50' : 'text-amber-700 hover:bg-amber-50'}
+          >
+            {s.employmentStatus === 'EXITED' ? 'Reactivate' : 'Offboard'}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={() => {
               setDeleteStaffTarget(s);
               setIsDeleteStaffOpen(true);
@@ -1031,7 +1089,7 @@ export const StaffView: React.FC = () => {
         <Card>
           <Table
             columns={payrollColumns}
-            data={filteredPayroll}
+            data={filteredPayroll.filter((s) => s.employmentStatus !== 'EXITED')}
             keyExtractor={(s) => s.id}
             isDense={isDense}
             searchValue={payrollSearch}

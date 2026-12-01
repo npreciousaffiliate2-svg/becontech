@@ -52,6 +52,10 @@ export interface SchoolProfile {
   minimumCutoffScore: number;
   onlineCbtEnabled: boolean;
   physicalCbtEnabled: boolean;
+  installmentsEnabled: boolean;
+  minInstallmentPercent: number;
+  maxInstallments: number;
+  studentIdCardFeeKobo: number;
   // Maintenance System Configuration
   maintenanceMode?: boolean;
   maintenanceTitle?: string;
@@ -353,6 +357,10 @@ const DEFAULT_SCHOOL_PROFILE: SchoolProfile = {
   minimumCutoffScore: 50,
   onlineCbtEnabled: true,
   physicalCbtEnabled: true,
+  installmentsEnabled: true,
+  minInstallmentPercent: 50,
+  maxInstallments: 2,
+  studentIdCardFeeKobo: 500000,
   maintenanceMode: false,
   maintenanceTitle: 'Scheduled System Maintenance',
   maintenanceMessage:
@@ -1166,6 +1174,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         minimumCutoffScore: t.minimum_cutoff_score ?? prev.minimumCutoffScore,
         onlineCbtEnabled: t.online_cbt_enabled ?? prev.onlineCbtEnabled,
         physicalCbtEnabled: t.physical_cbt_enabled ?? prev.physicalCbtEnabled,
+        installmentsEnabled: t.installments_enabled ?? prev.installmentsEnabled,
+        minInstallmentPercent: Number(t.min_installment_percent) || prev.minInstallmentPercent,
+        maxInstallments: Number(t.max_installments) || prev.maxInstallments,
+        studentIdCardFeeKobo: Number(t.student_id_card_fee_kobo) || prev.studentIdCardFeeKobo,
         logoUrl: t.logo_url || prev.logoUrl,
         maintenanceMode: t.maintenance_mode ?? prev.maintenanceMode ?? false,
         maintenanceTitle: t.maintenance_title || prev.maintenanceTitle || 'Scheduled System Maintenance',
@@ -1398,11 +1410,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const { data: profile, error } = await supabase
           .from('profiles')
-          .select('role')
+          .select('role, status')
           .ilike('email', email)
           .maybeSingle();
 
         if (!active) return;
+
+        if (!error && (profile?.status === 'SUSPENDED' || profile?.status === 'EXITED')) {
+          await supabase.auth.signOut();
+          setAuthenticatedRole(null);
+          try {
+            localStorage.removeItem('campusone_auth_role');
+          } catch {}
+          window.clearTimeout(safetyTimer);
+          setAuthReady(true);
+          return;
+        }
 
         if (!error && profile?.role) {
           const verifiedRole = profile.role as RoleCode;
@@ -1571,6 +1594,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updates.minimumCutoffScore !== undefined) payload.minimum_cutoff_score = updates.minimumCutoffScore;
       if (updates.onlineCbtEnabled !== undefined) payload.online_cbt_enabled = updates.onlineCbtEnabled;
       if (updates.physicalCbtEnabled !== undefined) payload.physical_cbt_enabled = updates.physicalCbtEnabled;
+      if (updates.installmentsEnabled !== undefined) payload.installments_enabled = updates.installmentsEnabled;
+      if (updates.minInstallmentPercent !== undefined) payload.min_installment_percent = updates.minInstallmentPercent;
+      if (updates.maxInstallments !== undefined) payload.max_installments = updates.maxInstallments;
+      if (updates.studentIdCardFeeKobo !== undefined) payload.student_id_card_fee_kobo = updates.studentIdCardFeeKobo;
       if (updates.logoUrl !== undefined) payload.logo_url = updates.logoUrl;
       if (updates.maintenanceMode !== undefined) payload.maintenance_mode = updates.maintenanceMode;
       if (updates.maintenanceTitle !== undefined) payload.maintenance_title = updates.maintenanceTitle;

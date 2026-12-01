@@ -6,6 +6,7 @@ export type FeeCategory =
   | 'hostel'
   | 'exam'
   | 'application'
+  | 'student_id_card'
   | 'other';
 
 export type PaymentMethod = 'paystack' | 'flutterwave' | 'remita' | 'bank_transfer_direct';

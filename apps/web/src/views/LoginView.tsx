@@ -50,7 +50,7 @@ export const LoginView: React.FC = () => {
 
     const { data: profile } = await supabase
       .from('profiles')
-      .select('role, full_name')
+      .select('role, full_name, status')
       .ilike('email', email.trim())
       .maybeSingle();
 
@@ -61,6 +61,20 @@ export const LoginView: React.FC = () => {
         type: 'danger',
         title: 'No college profile',
         message: 'This account is not linked to a CampusOne role. Ask the super administrator.',
+      });
+      return;
+    }
+
+    if (profile.status === 'SUSPENDED' || profile.status === 'EXITED') {
+      await supabase.auth.signOut();
+      setIsLoading(false);
+      showToast({
+        type: 'danger',
+        title: 'Account Deactivated',
+        message:
+          profile.status === 'EXITED'
+            ? 'This staff account has been offboarded. Contact the Registrar or Super Administrator.'
+            : 'This account has been suspended by the institution.',
       });
       return;
     }

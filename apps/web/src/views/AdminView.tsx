@@ -44,6 +44,7 @@ import { AuditEventRecord } from '@campusone/contracts';
 import { supabase } from '../lib/supabase.ts';
 import { optimizeImage } from '../utils/imageOptimizer.ts';
 import { exportToCsv } from '../utils/documentExport.ts';
+import { UserAccountsTab } from '../components/admin/UserAccountsTab.tsx';
 
 /* ─── TYPE DEFINITIONS ─── */
 export interface UserRoleItem {
@@ -105,11 +106,15 @@ export const AdminView: React.FC = () => {
     ? 'tenant'
     : routeTab === 'gateways'
     ? 'security'
-    : routeTab || 'audit') as 'audit' | 'rbac' | 'tenant' | 'security';
+    : routeTab === 'users'
+    ? 'users'
+    : routeTab || 'audit') as 'audit' | 'users' | 'rbac' | 'tenant' | 'security';
 
   const handleTabChange = (id: string) => {
     if (id === 'audit') {
       navigate('/settings');
+    } else if (id === 'users') {
+      navigate('/settings/users');
     } else if (id === 'rbac') {
       navigate('/settings/permissions');
     } else if (id === 'tenant') {
@@ -820,6 +825,7 @@ export const AdminView: React.FC = () => {
       <Tabs
         tabs={[
           { id: 'audit', label: 'Activity History' },
+          { id: 'users', label: 'User Accounts' },
           { id: 'rbac', label: 'Staff Roles & Permissions' },
           { id: 'tenant', label: 'School Information' },
           { id: 'security', label: 'Payment & Email Setup' },
@@ -827,6 +833,9 @@ export const AdminView: React.FC = () => {
         activeTab={activeTab}
         onChange={handleTabChange}
       />
+
+      {/* ─── TAB: USER ACCOUNTS (PROVISIONING & OFFBOARDING) ─── */}
+      {activeTab === 'users' && <UserAccountsTab />}
 
       {/* ─── TAB 1: ACTIVITY HISTORY (CRYPTOGRAPHIC AUDIT TRAIL) ─── */}
       {activeTab === 'audit' && (
