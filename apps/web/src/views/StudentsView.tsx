@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
+import { supabase } from '../lib/supabase.ts';
 import {
   Card,
   Button,
@@ -11,6 +12,7 @@ import {
   Tabs,
   Input,
   Select,
+  Checkbox,
   DatePicker,
   useToast,
 } from '@campusone/ui';
@@ -467,14 +469,25 @@ export const StudentsView: React.FC = () => {
     });
   };
 
+  const [createStudentLogin, setCreateStudentLogin] = useState(true);
+  const [newStudentPassword, setNewStudentPassword] = useState('');
+
   // Handle New Student Registration
-  const handleAddNewStudent = (e: React.FormEvent) => {
+  const handleAddNewStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newStudentForm.fullName || !newStudentForm.email || !newStudentForm.phone) {
       showToast({
         type: 'danger',
         title: 'Missing Required Fields',
         message: 'Please provide student name, official college email, and phone.',
+      });
+      return;
+    }
+    if (createStudentLogin && newStudentPassword.length < 8) {
+      showToast({
+        type: 'warning',
+        title: 'Password Required',
+        message: 'Enter a temporary portal password of at least 8 characters (or uncheck Create Portal Login).',
       });
       return;
     }
@@ -525,11 +538,55 @@ export const StudentsView: React.FC = () => {
       registerPersonAvatar([newStudent.fullName, newStudent.email, newStudent.matricNumber], newStudent.avatarUrl);
     }
     setStudents((prev) => [newStudent, ...prev]);
+
+    let loginCreated = false;
+    let loginError = '';
+    if (createStudentLogin) {
+      try {
+        const { data: authData } = await supabase.auth.getSession();
+        const token = authData.session?.access_token;
+        if (!token) {
+          loginError = 'No active admin session token.';
+        } else {
+          const res = await fetch('/api/admin/users', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              fullName: newStudent.fullName,
+              email: newStudent.email,
+              password: newStudentPassword,
+              role: 'STU',
+              departmentCode: newStudent.departmentCode,
+              matricNumber: newStudent.matricNumber,
+              phone: newStudent.phone,
+            }),
+          });
+          const json = await res.json();
+          if (res.ok && json?.success) {
+            loginCreated = true;
+          } else {
+            loginError = json?.error?.message || 'Portal login could not be created.';
+          }
+        }
+      } catch (err: any) {
+        loginError = err?.message || 'Could not reach user provisioning API.';
+      }
+    }
+
+    setNewStudentPassword('');
     setIsNewStudentOpen(false);
     showToast({
-      type: 'success',
-      title: 'Trainee Enrolled',
-      message: `${newStudent.fullName} registered with matriculation number ${newStudent.matricNumber}.`,
+      type: createStudentLogin && !loginCreated ? 'warning' : 'success',
+      title: loginCreated ? 'Trainee Enrolled & Login Created' : 'Trainee Enrolled',
+      message: loginCreated
+        ? `${newStudent.fullName} (${newStudent.matricNumber}) can now sign in at /login with ${newStudent.email}.`
+        : createStudentLogin
+        ? `${newStudent.fullName} enrolled (${newStudent.matricNumber}), but login failed: ${loginError}`
+        : `${newStudent.fullName} registered with matriculation number ${newStudent.matricNumber}.`,
     });
   };
 
@@ -2354,6 +2411,25 @@ export const StudentsView: React.FC = () => {
               value={newStudentForm.hepatitisBStatus}
               onChange={(val) => setNewStudentForm({ ...newStudentForm, hepatitisBStatus: val })}
             />
+          </div>
+
+          {/* 1-Step Student Portal Login Provisioning */}
+          <div className="p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-[4px] space-y-3">
+            <Checkbox
+              checked={createStudentLogin}
+              onChange={(checked) => setCreateStudentLogin(checked)}
+              label="Also create student portal login account (student can sign in immediately at /login)"
+            />
+            {createStudentLogin && (
+              <Input
+                label="Temporary Portal Password (min 8 chars)"
+                type="password"
+                value={newStudentPassword}
+                onChange={(e) => setNewStudentPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                required
+              />
+            )}
           </div>
         </form>
       </Modal>

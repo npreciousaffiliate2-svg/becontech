@@ -10,6 +10,7 @@ import {
   Modal,
   Input,
   Select,
+  Checkbox,
   DatePicker,
   useToast,
   Tabs,
@@ -164,6 +165,10 @@ export const StaffView: React.FC = () => {
   const [newStaffAvatarUrl, setNewStaffAvatarUrl] = useState('');
   const [newStaffState, setNewStaffState] = useState('Oyo');
   const [newStaffLga, setNewStaffLga] = useState('Ibadan North');
+  const [createStaffLogin, setCreateStaffLogin] = useState(true);
+  const [newStaffRole, setNewStaffRole] = useState('LECT');
+  const [newStaffPassword, setNewStaffPassword] = useState('');
+  const [isProvisioningStaff, setIsProvisioningStaff] = useState(false);
 
   /* ─── DATA: STAFF MEMBERS ─── */
   const [staffMembers, setStaffMembers] = useSharedRecords<StaffMember>('staff.members', [
@@ -398,12 +403,21 @@ export const StaffView: React.FC = () => {
     setIsLeaveModalOpen(false);
   };
 
-  const handleAddStaff = () => {
+  const handleAddStaff = async () => {
     if (!newStaffName.trim() || !newStaffEmail.trim()) {
       showToast({ type: 'warning', title: 'Validation Error', message: 'Staff name and official email are required.' });
       return;
     }
+    if (createStaffLogin && newStaffPassword.length < 8) {
+      showToast({
+        type: 'warning',
+        title: 'Password Required',
+        message: 'Enter a temporary portal password of at least 8 characters (or uncheck Create Portal Login).',
+      });
+      return;
+    }
 
+    setIsProvisioningStaff(true);
     const newStaff: StaffMember = {
       id: `stf-0${staffMembers.length + 1}`,
       staffId: `${schoolProfile?.institutionAcronym || 'BCHT'}/ACAD/00${staffMembers.length + 1}`,
@@ -429,6 +443,7 @@ export const StaffView: React.FC = () => {
       avatarUrl: newStaffAvatarUrl || undefined,
       stateOfOrigin: newStaffState,
       lga: newStaffLga,
+      employmentStatus: 'ACTIVE',
     };
 
     if (newStaff.avatarUrl) {
@@ -436,15 +451,59 @@ export const StaffView: React.FC = () => {
     }
     setStaffMembers((prev) => [newStaff, ...prev]);
     recordAudit('NEW_STAFF_EMPLOYED', 'HRM_DIRECTORY', newStaff.staffId);
+
+    let loginCreated = false;
+    let loginError = '';
+    if (createStaffLogin) {
+      try {
+        const { data: authData } = await supabase.auth.getSession();
+        const token = authData.session?.access_token;
+        if (!token) {
+          loginError = 'No active admin session token.';
+        } else {
+          const res = await fetch('/api/admin/users', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              fullName: newStaff.fullName,
+              email: newStaff.email,
+              password: newStaffPassword,
+              role: newStaffRole,
+              departmentCode: newStaff.departmentCode,
+              phone: newStaff.phone,
+            }),
+          });
+          const json = await res.json();
+          if (res.ok && json?.success) {
+            loginCreated = true;
+          } else {
+            loginError = json?.error?.message || 'Portal login could not be created.';
+          }
+        }
+      } catch (err: any) {
+        loginError = err?.message || 'Could not reach user provisioning API.';
+      }
+    }
+
+    setIsProvisioningStaff(false);
     showToast({
-      type: 'success',
-      title: 'Staff Profile Registered',
-      message: `${newStaff.fullName} added to faculty registry with Staff ID ${newStaff.staffId}.`,
+      type: createStaffLogin && !loginCreated ? 'warning' : 'success',
+      title: loginCreated ? 'Staff & Portal Login Created' : 'Staff Profile Registered',
+      message: loginCreated
+        ? `${newStaff.fullName} (${newStaff.staffId}) can now sign in at /login with ${newStaff.email}.`
+        : createStaffLogin
+        ? `${newStaff.fullName} added to directory, but login failed: ${loginError}`
+        : `${newStaff.fullName} added to faculty registry with Staff ID ${newStaff.staffId}.`,
     });
     setIsAddStaffModalOpen(false);
     setNewStaffName('');
     setNewStaffEmail('');
     setNewStaffPhone('');
+    setNewStaffPassword('');
     setNewStaffAvatarUrl('');
   };
 
@@ -1628,11 +1687,48 @@ export const StaffView: React.FC = () => {
             onLgaChange={setNewStaffLga}
           />
 
+          {/* 1-Step Portal Login Account Provisioning */}
+          <div className="p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-[4px] space-y-3">
+            <Checkbox
+              checked={createStaffLogin}
+              onChange={(checked) => setCreateStaffLogin(checked)}
+              label="Also create portal login account (staff can sign in immediately at /login)"
+            />
+            {createStaffLogin && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <Select
+                  label="Portal Access Role"
+                  value={newStaffRole}
+                  onChange={setNewStaffRole}
+                  options={[
+                    { value: 'LECT', label: 'Lecturer / Faculty (LECT)' },
+                    { value: 'HOD', label: 'Head of Department (HOD)' },
+                    { value: 'BURSAR', label: 'Bursar / Finance (BURSAR)' },
+                    { value: 'ADMOFF', label: 'Admissions Officer (ADMOFF)' },
+                    { value: 'REGISTRAR', label: 'Registrar (REGISTRAR)' },
+                    { value: 'CLINIC', label: 'Clinical Coordinator (CLINIC)' },
+                    { value: 'EXAMOFF', label: 'Exams Officer (EXAMOFF)' },
+                    { value: 'ICT', label: 'ICT Admin (ICT)' },
+                    { value: 'LIB', label: 'Librarian (LIB)' },
+                    { value: 'PROVOST', label: 'Provost (PROVOST)' },
+                  ]}
+                />
+                <Input
+                  label="Temporary Password (min 8 chars)"
+                  type="password"
+                  value={newStaffPassword}
+                  onChange={(e) => setNewStaffPassword(e.target.value)}
+                  placeholder="At least 8 characters"
+                />
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
             <Button variant="secondary" onClick={() => setIsAddStaffModalOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleAddStaff} className="bg-[#0F7640] hover:bg-[#093322]">
+            <Button onClick={handleAddStaff} isLoading={isProvisioningStaff} className="bg-[#0F7640] hover:bg-[#093322]">
               Register Staff Member
             </Button>
           </div>
