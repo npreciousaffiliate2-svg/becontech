@@ -113,7 +113,7 @@ serve(async (req: Request) => {
 
   // ─── GET: 360-degree cross-institution snapshot for CampusOne HQ ───
   if (req.method === 'GET') {
-    const [tenRes, stuRes, profRes, tickRes, audRes, recRes, teamRes, planRes, subRes, invRes, intRes, annRes, intEvRes, appRecRes] = await Promise.all([
+    const [tenRes, stuRes, profRes, tickRes, audRes, recRes, teamRes, planRes, subRes, invRes, intRes, annRes, intEvRes, appRecRes, leadRes] = await Promise.all([
       fetch(
         `${supabaseUrl}/rest/v1/tenant_settings?select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,enabled_modules,max_students,dns_verified,dns_checked_at,updated_at&order=updated_at.desc`,
         { headers: restHeaders }
@@ -131,6 +131,7 @@ serve(async (req: Request) => {
       fetch(`${supabaseUrl}/rest/v1/platform_announcements?select=*&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/integration_events?select=*&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/app_records?select=college_id,kind`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/onboarding_leads?select=*&order=created_at.desc&limit=150`, { headers: restHeaders }).catch(() => null),
     ]);
 
     if (!tenRes.ok) {
@@ -151,6 +152,7 @@ serve(async (req: Request) => {
     const announcements: any[] = annRes && annRes.ok ? await annRes.json() : [];
     const integrationEvents: any[] = intEvRes && intEvRes.ok ? await intEvRes.json() : [];
     const appRecords: any[] = appRecRes && appRecRes.ok ? await appRecRes.json() : [];
+    const leads: any[] = leadRes && leadRes.ok ? await leadRes.json() : [];
 
     const enrichedSchools = tenants.map((t) => {
       const cid = String(t.college_id);
@@ -207,6 +209,7 @@ serve(async (req: Request) => {
         invoices,
         announcements,
         integrationEvents,
+        leads,
       },
     });
   }
@@ -227,7 +230,9 @@ serve(async (req: Request) => {
       const memberEmail = String(body.email || '').trim().toLowerCase();
       const memberName = String(body.fullName || '').trim();
       const memberPassword = String(body.password || '');
-      const memberRole = String(body.role || 'SUPPORT').toUpperCase() === 'OWNER' ? 'OWNER' : 'SUPPORT';
+      const allowedRoles = ['OWNER', 'BILLING', 'ONBOARDING', 'SUPPORT', 'ANALYST'];
+      const requestedRole = String(body.role || 'SUPPORT').toUpperCase();
+      const memberRole = allowedRoles.includes(requestedRole) ? requestedRole : 'SUPPORT';
       if (!memberEmail || !memberEmail.includes('@') || !memberName || memberPassword.length < 8) {
         return jsonResponse({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Name, valid email, and password (min 8 chars) are required.' } }, 400);
       }
@@ -328,6 +333,35 @@ serve(async (req: Request) => {
       });
       if (!res.ok) {
         return jsonResponse({ success: false, error: { code: 'PLAN_SAVE_FAILED', message: await res.text() } }, 500);
+      }
+      const saved = await res.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved }, 201);
+    }
+
+    if (body.action === 'CREATE_LEAD') {
+      const schoolName = String(body.schoolName || '').trim();
+      const contactName = String(body.contactName || '').trim();
+      const contactEmail = String(body.contactEmail || '').trim().toLowerCase();
+      if (!schoolName || !contactName || !contactEmail) {
+        return jsonResponse({ success: false, error: { code: 'VALIDATION_ERROR', message: 'School name, contact name, and email are required.' } }, 400);
+      }
+      const res = await fetch(`${supabaseUrl}/rest/v1/onboarding_leads`, {
+        method: 'POST',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({
+          id: `lead-${Date.now()}`,
+          school_name: schoolName,
+          institution_type: String(body.institutionType || 'UNIVERSITY').toUpperCase(),
+          contact_name: contactName,
+          contact_email: contactEmail,
+          contact_phone: String(body.contactPhone || '').trim() || null,
+          estimated_students: Math.max(50, Number(body.estimatedStudents || 300)),
+          stage: 'NEW',
+          notes: String(body.notes || '').trim() || null,
+        }),
+      });
+      if (!res.ok) {
+        return jsonResponse({ success: false, error: { code: 'LEAD_CREATE_FAILED', message: await res.text() } }, 500);
       }
       const saved = await res.json();
       return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved }, 201);
@@ -557,6 +591,30 @@ serve(async (req: Request) => {
         return jsonResponse({ success: false, error: { code: 'TEAM_UPDATE_FAILED', message: 'Could not update team member.' } }, 500);
       }
       const saved = await updRes.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved });
+    }
+
+    if (body.action === 'UPDATE_LEAD_STAGE') {
+      const leadId = String(body.leadId || '').trim();
+      const stage = ['NEW', 'DEMO_SCHEDULED', 'TRIAL', 'CONVERTED', 'LOST'].includes(String(body.stage || '').toUpperCase())
+        ? String(body.stage).toUpperCase()
+        : 'NEW';
+      if (!leadId) {
+        return jsonResponse({ success: false, error: { code: 'LEAD_ID_REQUIRED', message: 'leadId is required.' } }, 400);
+      }
+      const res = await fetch(`${supabaseUrl}/rest/v1/onboarding_leads?id=eq.${encodeURIComponent(leadId)}`, {
+        method: 'PATCH',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({
+          stage,
+          converted_college_id: body.convertedCollegeId || undefined,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      if (!res.ok) {
+        return jsonResponse({ success: false, error: { code: 'LEAD_UPDATE_FAILED', message: await res.text() } }, 500);
+      }
+      const saved = await res.json();
       return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved });
     }
 

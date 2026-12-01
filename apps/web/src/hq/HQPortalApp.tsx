@@ -40,6 +40,8 @@ import {
   User,
   Megaphone,
   Activity,
+  Rocket,
+  Download,
 } from 'lucide-react';
 import {
   INSTITUTION_PROFILES,
@@ -58,12 +60,15 @@ import {
   toggleHQTeamMember,
   type HQSnapshot,
   type HQSchool,
+  type HQTeamRole,
+  type HQLead,
 } from './hqApi.ts';
 import { HQBillingSection } from './HQBillingSection.tsx';
 import { HQDomainsAndFeaturesSection } from './HQDomainsAndFeaturesSection.tsx';
 import { HQSchoolInspectorModal } from './HQSchoolInspectorModal.tsx';
 import { HQAnnouncementsSection } from './HQAnnouncementsSection.tsx';
 import { HQHealthAndUsageSection } from './HQHealthAndUsageSection.tsx';
+import { HQOnboardingPipelineSection } from './HQOnboardingPipelineSection.tsx';
 
 const SCHOOL_PORTAL_BASE_URL =
   typeof window !== 'undefined' ? window.location.origin : 'https://onecampusos.vercel.app';
@@ -71,6 +76,7 @@ const SCHOOL_PORTAL_BASE_URL =
 type HQRoute =
   | 'overview'
   | 'schools'
+  | 'pipeline'
   | 'billing'
   | 'domains'
   | 'health'
@@ -200,7 +206,7 @@ const HQShell: React.FC = () => {
     fullName: '',
     email: '',
     password: '',
-    role: 'SUPPORT' as 'OWNER' | 'SUPPORT',
+    role: 'SUPPORT' as HQTeamRole,
   });
 
   // Table Filters
@@ -597,6 +603,7 @@ const HQShell: React.FC = () => {
       items: [
         { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={19} /> },
         { id: 'schools', label: 'Institutions', icon: <Building2 size={19} />, badge: schools.length },
+        { id: 'pipeline', label: 'Onboarding Pipeline', icon: <Rocket size={19} />, badge: (snapshot?.leads || []).filter((l) => l.stage !== 'CONVERTED' && l.stage !== 'LOST').length },
         { id: 'billing', label: 'Subscriptions & Billing', icon: <CreditCard size={19} /> },
         { id: 'domains', label: 'Domains & Features', icon: <Globe size={19} /> },
       ],
@@ -1102,6 +1109,29 @@ const HQShell: React.FC = () => {
             </Card>
           )}
 
+          {/* ─── ONBOARDING PIPELINE & LAUNCH READINESS ─── */}
+          {activeRoute === 'pipeline' && (
+            <HQOnboardingPipelineSection
+              schools={schools}
+              leads={snapshot?.leads || []}
+              onRefresh={loadSnapshot}
+              onConvertLead={(lead: HQLead) => {
+                const words = lead.school_name.trim().split(/\s+/);
+                const acronym = words.map((w) => w[0] || '').join('').slice(0, 4).toUpperCase();
+                setForm((prev) => ({
+                  ...prev,
+                  institutionName: lead.school_name,
+                  institutionAcronym: acronym || 'SCH',
+                  institutionType: (lead.institution_type as InstitutionType) || 'UNIVERSITY',
+                  slug: slugify(lead.school_name),
+                  adminName: lead.contact_name,
+                  adminEmail: lead.contact_email,
+                }));
+                setShowProvisionModal(true);
+              }}
+            />
+          )}
+
           {/* ─── SUBSCRIPTIONS, PLANS & BILLING ─── */}
           {activeRoute === 'billing' && (
             <HQBillingSection
@@ -1236,8 +1266,40 @@ const HQShell: React.FC = () => {
                 onSearchChange={setAuditSearch}
                 searchPlaceholder="Search actor, operation, target..."
                 toolbarFilters={
-                  <div className="w-52">
-                    <Select value={auditSchoolFilter} onChange={setAuditSchoolFilter} options={schoolFilterOptions} />
+                  <div className="flex items-center gap-2">
+                    <div className="w-52">
+                      <Select value={auditSchoolFilter} onChange={setAuditSchoolFilter} options={schoolFilterOptions} />
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      leftIcon={<Download size={13} />}
+                      onClick={() => {
+                        const header = 'Timestamp,Institution,Actor,Role,Action,EntityType,EntityId';
+                        const rows = filteredAudits.map((a) =>
+                          [
+                            a.timestamp,
+                            a.college_id || 'bethsaida',
+                            a.actor_id,
+                            a.actor_role,
+                            a.action,
+                            a.entity_type,
+                            a.entity_id,
+                          ]
+                            .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+                            .join(',')
+                        );
+                        const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+                        const url = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = `OneCampusOS_Compliance_Audit_${new Date().toISOString().slice(0, 10)}.csv`;
+                        link.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                    >
+                      Export Compliance CSV
+                    </Button>
                   </div>
                 }
                 columns={[
@@ -1826,10 +1888,13 @@ const HQShell: React.FC = () => {
           <Select
             label="HQ Role"
             value={teamForm.role}
-            onChange={(val) => setTeamForm({ ...teamForm, role: val as 'OWNER' | 'SUPPORT' })}
+            onChange={(val) => setTeamForm({ ...teamForm, role: val as HQTeamRole })}
             options={[
-              { value: 'SUPPORT', label: 'Support Engineer (View & Support Schools)' },
-              { value: 'OWNER', label: 'Platform Owner (Full HQ & Team Control)' },
+              { value: 'OWNER', label: 'Platform Owner (Full HQ, Team & Billing Control)' },
+              { value: 'BILLING', label: 'Billing Manager (Subscriptions, Plans & Invoices)' },
+              { value: 'ONBOARDING', label: 'Onboarding Specialist (Leads, Provisioning & Domains)' },
+              { value: 'SUPPORT', label: 'Technical Support (Escalations, Health & Broadcasts)' },
+              { value: 'ANALYST', label: 'Read-Only Analyst (Overview, Usage & Audit Export)' },
             ]}
           />
           <Input

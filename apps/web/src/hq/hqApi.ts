@@ -2,6 +2,8 @@ import { hqSupabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './hqSupabase.ts';
 
 const HQ_CONTROL_URL = `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/hq-control`;
 
+export type HQTeamRole = 'OWNER' | 'BILLING' | 'ONBOARDING' | 'SUPPORT' | 'ANALYST';
+
 export interface PlatformOwner {
   id: string;
   email: string;
@@ -10,9 +12,23 @@ export interface PlatformOwner {
   avatar_url?: string | null;
   company_name?: string | null;
   company_logo_url?: string | null;
-  role: 'OWNER' | 'SUPPORT';
+  role: HQTeamRole;
   status: string;
   created_at?: string;
+}
+
+export interface HQLead {
+  id: string;
+  school_name: string;
+  institution_type: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone?: string | null;
+  estimated_students: number;
+  stage: 'NEW' | 'DEMO_SCHEDULED' | 'TRIAL' | 'CONVERTED' | 'LOST';
+  notes?: string | null;
+  converted_college_id?: string | null;
+  created_at: string;
 }
 
 export interface HQSchool {
@@ -167,6 +183,7 @@ export interface HQSnapshot {
   invoices?: HQInvoice[];
   announcements?: HQAnnouncement[];
   integrationEvents?: HQIntegrationEvent[];
+  leads?: HQLead[];
 }
 
 async function getAuthHeaders() {
@@ -385,6 +402,46 @@ export async function toggleAnnouncement(announcementId: string, isActive: boole
   return json.data as HQAnnouncement;
 }
 
+export async function createLead(payload: {
+  schoolName: string;
+  institutionType: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone?: string;
+  estimatedStudents: number;
+  notes?: string;
+}) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action: 'CREATE_LEAD', ...payload }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not create lead.');
+  }
+  return json.data as HQLead;
+}
+
+export async function updateLeadStage(
+  leadId: string,
+  stage: HQLead['stage'],
+  convertedCollegeId?: string
+) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ action: 'UPDATE_LEAD_STAGE', leadId, stage, convertedCollegeId }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not update lead stage.');
+  }
+  return json.data as HQLead;
+}
+
 export async function updateHQProfile(payload: {
   fullName?: string;
   phone?: string;
@@ -409,7 +466,7 @@ export async function addHQTeamMember(payload: {
   fullName: string;
   email: string;
   password: string;
-  role: 'OWNER' | 'SUPPORT';
+  role: HQTeamRole;
 }) {
   const headers = await getAuthHeaders();
   const res = await fetch(HQ_CONTROL_URL, {
