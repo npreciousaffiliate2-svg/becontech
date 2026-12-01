@@ -40,14 +40,15 @@ import {
   formatNaira,
   type InstitutionType,
 } from '@campusone/contracts';
-import { supabase, SCHOOL_PORTAL_BASE_URL } from './lib/supabase.ts';
+import { supabase } from '../lib/supabase.ts';
+const SCHOOL_PORTAL_BASE_URL = (typeof window !== 'undefined' ? window.location.origin : 'https://becontech.vercel.app');
 import {
   fetchHQSnapshot,
   provisionNewSchool,
   updateSchoolStatus,
   type HQSnapshot,
   type HQSchool,
-} from './lib/hqApi.ts';
+} from './hqApi.ts';
 
 type HQRoute = 'overview' | 'schools' | 'users' | 'support' | 'audit';
 
@@ -1083,8 +1084,10 @@ const HQShell: React.FC = () => {
   );
 };
 
-export const App: React.FC = () => (
+export const HQPortalApp: React.FC = () => (
   <ToastProvider>
     <HQShell />
   </ToastProvider>
 );
+
+export default HQPortalApp;

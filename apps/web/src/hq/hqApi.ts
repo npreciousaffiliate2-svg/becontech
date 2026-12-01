@@ -1,4 +1,14 @@
-import { HQ_CONTROL_URL, SUPABASE_ANON_KEY, supabase } from './supabase.ts';
+import { supabase } from '../lib/supabase.ts';
+
+const SUPABASE_URL =
+  ((import.meta as any).env?.VITE_SUPABASE_URL as string) ||
+  'https://fkurdkmokuvifgzrdlvm.supabase.co';
+
+const SUPABASE_ANON_KEY =
+  ((import.meta as any).env?.VITE_SUPABASE_ANON_KEY as string) ||
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZrdXJka21va3V2aWZnenJkbHZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU5ODg5MDgsImV4cCI6MjA5MTU2NDkwOH0.pQ5v32g_c2cE2f0m0v5n6l5_p6eK8T1x6b3a9Y5r4I0';
+
+const HQ_CONTROL_URL = `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/hq-control`;
 
 export interface PlatformOwner {
   id: string;

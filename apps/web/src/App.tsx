@@ -1,6 +1,24 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from '@campusone/ui';
+
+const HQPortalApp = lazy(() => import('./hq/HQPortalApp.tsx'));
+
+function isHQHostname(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = (window.location.hostname || '').toLowerCase();
+  const configuredHost = String((import.meta as any).env?.VITE_HQ_HOST || '').trim().toLowerCase();
+  if (configuredHost && host === configuredHost) return true;
+  if (host.startsWith('hq.')) return true;
+  // Allow ?hq=1 preview ONLY on localhost or *.vercel.app (never on custom school domains)
+  if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.vercel.app')) {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('hq') === '1') return true;
+    } catch {}
+  }
+  return false;
+}
 import { AppProvider } from './context/AppContext.tsx';
 import { AppLayout } from './components/layout/AppLayout.tsx';
 import { ProtectedRoute } from './components/auth/ProtectedRoute.tsx';
@@ -32,6 +50,28 @@ import { PortalHomeView } from './views/PortalHomeView.tsx';
 import { ApplyView } from './views/ApplyView.tsx';
 
 export const App: React.FC = () => {
+  if (isHQHostname()) {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-slate-50 p-6 font-sans">
+            <div className="max-w-6xl mx-auto space-y-4">
+              <div className="h-14 rounded-[4px] bg-slate-200 animate-pulse" />
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="h-24 rounded-[4px] bg-slate-200 animate-pulse" />
+                ))}
+              </div>
+              <div className="h-64 rounded-[4px] bg-slate-200 animate-pulse" />
+            </div>
+          </div>
+        }
+      >
+        <HQPortalApp />
+      </Suspense>
+    );
+  }
+
   return (
     <ToastProvider>
       <AppProvider>
