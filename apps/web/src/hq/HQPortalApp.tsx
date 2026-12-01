@@ -91,6 +91,11 @@ const HQShell: React.FC = () => {
 
   // Auth & Snapshot state
   const [authChecking, setAuthChecking] = useState(true);
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = 'OneCampusOS HQ — Control Plane';
+    }
+  }, []);
   const [signedIn, setSignedIn] = useState(false);
   const [snapshot, setSnapshot] = useState<HQSnapshot | null>(null);
   const [loadingData, setLoadingData] = useState(false);
@@ -134,7 +139,7 @@ const HQShell: React.FC = () => {
     fullName: '',
     phone: '',
     avatarUrl: '',
-    companyName: 'CampusOne HQ',
+    companyName: 'OneCampusOS HQ',
     companyLogoUrl: '',
   });
   const [savingProfile, setSavingProfile] = useState(false);
@@ -178,7 +183,7 @@ const HQShell: React.FC = () => {
           fullName: data.owner.full_name || '',
           phone: data.owner.phone || '',
           avatarUrl: data.owner.avatar_url || '',
-          companyName: data.owner.company_name || 'CampusOne HQ',
+          companyName: data.owner.company_name || 'OneCampusOS HQ',
           companyLogoUrl: data.owner.company_logo_url || '',
         });
       }
@@ -189,7 +194,7 @@ const HQShell: React.FC = () => {
       showToast({
         type: 'danger',
         title: 'Platform Owner Access Required',
-        message: err?.message || 'Only verified CampusOne Platform Owners can sign in here.',
+        message: err?.message || 'Only verified OneCampusOS Platform Owners can sign in here.',
       });
     } finally {
       setLoadingData(false);
@@ -358,7 +363,7 @@ const HQShell: React.FC = () => {
       showToast({
         type: 'success',
         title: 'Team Member Added',
-        message: `${teamForm.fullName} can now sign in to CampusOne HQ.`,
+        message: `${teamForm.fullName} can now sign in to OneCampusOS HQ.`,
       });
       setShowAddTeamModal(false);
       setTeamForm({ fullName: '', email: '', password: '', role: 'SUPPORT' });
@@ -378,7 +383,7 @@ const HQShell: React.FC = () => {
   const summary = snapshot?.summary;
   const owner = snapshot?.owner;
 
-  const companyName = owner?.company_name || 'CampusOne HQ';
+  const companyName = owner?.company_name || 'OneCampusOS HQ';
   const companyLogoUrl = owner?.company_logo_url || '';
 
   const schoolFilterOptions = useMemo(
@@ -447,7 +452,7 @@ const HQShell: React.FC = () => {
               </div>
               <div>
                 <span className="text-xl font-extrabold tracking-wider uppercase block leading-none">
-                  CampusOne HQ
+                  OneCampusOS HQ
                 </span>
                 <span className="text-[11px] text-emerald-200 block mt-1">
                   Private Platform Control Plane — Checker Web Services
@@ -484,7 +489,7 @@ const HQShell: React.FC = () => {
           <div className="w-full max-w-md space-y-6">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                Sign in to CampusOne HQ
+                Sign in to OneCampusOS HQ
               </h1>
               <p className="text-xs text-slate-500 mt-1">
                 Platform Owner credentials required. School accounts are not permitted.
@@ -978,7 +983,7 @@ const HQShell: React.FC = () => {
                           )}
                           <div>
                             <p className="font-bold text-slate-900">{s.institution_name}</p>
-                            <p className="text-[11px] text-slate-500">{s.custom_domain || `${s.subdomain}.campusone.ng`}</p>
+                            <p className="text-[11px] text-slate-500">{s.custom_domain || `${s.subdomain}.onecampusos.com`}</p>
                           </div>
                         </div>
                       );
@@ -1187,7 +1192,7 @@ const HQShell: React.FC = () => {
                 <div>
                   <h2 className="text-base font-bold text-slate-900">HQ Team &amp; Access Control</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Add platform owners and support engineers who can access CampusOne HQ.
+                    Add platform owners and support engineers who can access OneCampusOS HQ.
                   </p>
                 </div>
                 {owner?.role === 'OWNER' && (
@@ -1378,7 +1383,7 @@ const HQShell: React.FC = () => {
 
                   <Input
                     label="Company / Platform Name"
-                    placeholder="CampusOne HQ"
+                    placeholder="OneCampusOS HQ"
                     value={profileForm.companyName}
                     onChange={(e) => setProfileForm({ ...profileForm, companyName: e.target.value })}
                     required
@@ -1587,7 +1592,7 @@ const HQShell: React.FC = () => {
       <Modal
         isOpen={showAddTeamModal}
         onClose={() => setShowAddTeamModal(false)}
-        title="Add CampusOne HQ Team Member"
+        title="Add OneCampusOS HQ Team Member"
         size="md"
       >
         <form onSubmit={handleAddTeam} className="space-y-4">

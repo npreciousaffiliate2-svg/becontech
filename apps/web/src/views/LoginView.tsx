@@ -68,8 +68,8 @@ export const LoginView: React.FC = () => {
       setIsLoading(false);
       showToast({
         type: 'danger',
-        title: 'No college profile',
-        message: 'This account is not linked to a CampusOne role. Ask the super administrator.',
+        title: 'No school profile',
+        message: 'This account is not linked to an active portal role. Ask the school super administrator.',
       });
       return;
     }

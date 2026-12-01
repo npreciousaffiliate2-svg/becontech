@@ -84,7 +84,7 @@ async function verifyPlatformOwner(req: Request, supabaseUrl: string, serviceRol
   const owners: any[] = await ownerRes.json();
   const owner = owners[0];
   if (!owner || owner.status !== 'ACTIVE') {
-    return { ok: false, status: 403, error: 'Access strictly restricted to CampusOne Platform Owners.' };
+    return { ok: false, status: 403, error: 'Access strictly restricted to OneCampusOS Platform Owners.' };
   }
   return { ok: true, owner };
 }
@@ -217,7 +217,7 @@ serve(async (req: Request) => {
           full_name: memberName,
           role: memberRole,
           status: 'ACTIVE',
-          company_name: authCheck.owner.company_name || 'CampusOne HQ',
+          company_name: authCheck.owner.company_name || 'OneCampusOS HQ',
           company_logo_url: authCheck.owner.company_logo_url || null,
           updated_at: new Date().toISOString(),
         }),
@@ -278,7 +278,7 @@ serve(async (req: Request) => {
         id: slug,
         name: institutionName,
         short_name: shortAcronym,
-        domain: customDomain || `${slug}.campusone.ng`,
+        domain: customDomain || `${slug}.onecampusos.com`,
         active_session: activeSession,
         active_semester: activeSemester,
         updated_at: new Date().toISOString(),

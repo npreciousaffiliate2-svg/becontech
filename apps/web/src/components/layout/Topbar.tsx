@@ -355,7 +355,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobile, isSidebarCollapsed
             to="/"
             className="text-slate-400 hover:text-[#0F7640] transition-colors shrink-0"
           >
-            CampusOne
+            {schoolProfile?.institutionAcronym || 'Portal'}
           </Link>
           {breadcrumbs.map((crumb, idx) => (
             <React.Fragment key={idx}>

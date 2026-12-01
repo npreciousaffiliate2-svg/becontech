@@ -398,7 +398,7 @@ export const UserAccountsTab: React.FC = () => {
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         title="Create New Portal User Account"
-        description="Creates an active Supabase login and assigns their CampusOne role immediately."
+        description="Creates an active login account and assigns their institutional role immediately."
         size="lg"
       >
         <form onSubmit={handleCreateUser} className="space-y-4">

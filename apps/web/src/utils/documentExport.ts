@@ -133,7 +133,7 @@ export async function requestDocumentDigitalSeal(params: {
     sealId: `${prefix}-${hashHex.slice(0, 12).toUpperCase()}`,
     sha256Hash: hashHex,
     signedAt,
-    provider: 'CampusOne SHA-256 Institutional Seal',
+    provider: 'OneCampusOS SHA-256 Institutional Seal',
   };
 }
 

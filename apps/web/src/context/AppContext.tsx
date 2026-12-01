@@ -979,6 +979,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [schoolProfile, setSchoolProfileState] = useState<SchoolProfile>(() =>
     getActiveCollegeId() === 'bethsaida' ? DEFAULT_SCHOOL_PROFILE : NEUTRAL_SCHOOL_PROFILE
   );
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const cleanName = (schoolProfile?.institutionName || '').replace(' Ltd', '').trim();
+    if (cleanName && cleanName !== 'Official School Portal') {
+      document.title = `${cleanName} — Official Portal`;
+    }
+  }, [schoolProfile?.institutionName]);
   const institutionProfile = getInstitutionProfile(schoolProfile.institutionType);
   const [departments, setDepartmentsState] = useState<DepartmentItem[]>(() => {
     const cid = getActiveCollegeId();

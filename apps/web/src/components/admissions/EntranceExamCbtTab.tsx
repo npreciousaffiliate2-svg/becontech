@@ -319,7 +319,7 @@ export const EntranceExamCbtTab: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'CampusOne_Entrance_CBT_Template.csv';
+    a.download = 'OneCampusOS_Entrance_CBT_Template.csv';
     a.click();
     URL.revokeObjectURL(url);
   };
