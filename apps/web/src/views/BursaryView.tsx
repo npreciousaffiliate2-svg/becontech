@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { supabase } from '../lib/supabase.ts';
@@ -71,6 +71,21 @@ interface ReconciliationRecord {
   status: 'RECONCILED' | 'PENDING_SETTLEMENT';
 }
 
+interface SchoolFeeItem {
+  id: string;
+  code: string;
+  title: string;
+  category: FeeCategory;
+  amountKobo: number;
+  targetScope: string;
+  mandatory: boolean;
+  allowInstallments: boolean;
+  minInstallmentPercent: number;
+  maxInstallments: number;
+  active: boolean;
+  description?: string;
+}
+
 interface FeeStructureItem {
   id: string;
   programmeName: string;
@@ -138,34 +153,116 @@ export const BursaryView: React.FC = () => {
   const [isOnlinePayModalOpen, setIsOnlinePayModalOpen] = useState(false);
   const [onlinePaymentAmount, setOnlinePaymentAmount] = useState('25000');
   const [onlinePaymentCategory, setOnlinePaymentCategory] = useState<FeeCategory>('tuition');
+  const [selectedFeeItemId, setSelectedFeeItemId] = useState<string>('');
   const [onlinePaymentGateway, setOnlinePaymentGateway] = useState<'paystack' | 'remita'>('paystack');
-  const [idCardFeeInput, setIdCardFeeInput] = useState(
-    String(Math.round((schoolProfile?.studentIdCardFeeKobo || 500000) / 100))
-  );
-  const [minInstallmentInput, setMinInstallmentInput] = useState(
-    String(schoolProfile?.minInstallmentPercent || 50)
-  );
-  const [maxInstallmentsInput, setMaxInstallmentsInput] = useState(
-    String(schoolProfile?.maxInstallments || 2)
+
+  // Dynamic Individual Fee Catalog (stored per-school in Supabase app_records)
+  const [feeItems, setFeeItems] = useSharedRecords<SchoolFeeItem>('bursary.fee_items', []);
+  const activeFeeItems = useMemo(() => feeItems.filter((f) => f.active !== false), [feeItems]);
+  const selectedFeeItem = useMemo(
+    () => activeFeeItems.find((f) => f.id === selectedFeeItemId) || activeFeeItems[0] || null,
+    [activeFeeItems, selectedFeeItemId]
   );
 
-  useEffect(() => {
-    setIdCardFeeInput(String(Math.round((schoolProfile?.studentIdCardFeeKobo || 500000) / 100)));
-    setMinInstallmentInput(String(schoolProfile?.minInstallmentPercent || 50));
-    setMaxInstallmentsInput(String(schoolProfile?.maxInstallments || 2));
-  }, [schoolProfile?.studentIdCardFeeKobo, schoolProfile?.minInstallmentPercent, schoolProfile?.maxInstallments]);
+  // Add / Edit Individual Fee Modal state
+  const [isFeeItemModalOpen, setIsFeeItemModalOpen] = useState(false);
+  const [editingFeeItemId, setEditingFeeItemId] = useState<string | null>(null);
+  const [feeItemForm, setFeeItemForm] = useState({
+    title: '',
+    category: 'tuition' as FeeCategory,
+    amountNaira: '',
+    targetScope: 'All Students',
+    mandatory: true,
+    allowInstallments: false,
+    minInstallmentPercent: '50',
+    maxInstallments: '2',
+    description: '',
+  });
+
+  const handleSaveFeeItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = feeItemForm.title.trim();
+    const amountNairaNum = Math.max(0, Number(String(feeItemForm.amountNaira || '0').replace(/,/g, '')));
+    if (!title || amountNairaNum <= 0) {
+      showToast({ type: 'warning', title: 'Missing Details', message: 'Enter a fee title and a valid amount in Naira.' });
+      return;
+    }
+    const amountKobo = nairaToKobo(amountNairaNum);
+    const minPct = Math.min(100, Math.max(10, parseInt(feeItemForm.minInstallmentPercent, 10) || 50));
+    const maxInst = Math.min(4, Math.max(2, parseInt(feeItemForm.maxInstallments, 10) || 2));
+    const code = title.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'FEE';
+
+    if (editingFeeItemId) {
+      setFeeItems((prev) =>
+        prev.map((item) =>
+          item.id === editingFeeItemId
+            ? {
+                ...item,
+                code,
+                title,
+                category: feeItemForm.category,
+                amountKobo,
+                targetScope: feeItemForm.targetScope.trim() || 'All Students',
+                mandatory: feeItemForm.mandatory,
+                allowInstallments: feeItemForm.allowInstallments,
+                minInstallmentPercent: minPct,
+                maxInstallments: maxInst,
+                description: feeItemForm.description.trim(),
+              }
+            : item
+        )
+      );
+      recordAudit('FEE_ITEM_UPDATED', 'BURSARY_FEE_ITEM', editingFeeItemId, { title, amountNaira: amountNairaNum });
+    } else {
+      const newItem: SchoolFeeItem = {
+        id: `fee-${Date.now()}`,
+        code,
+        title,
+        category: feeItemForm.category,
+        amountKobo,
+        targetScope: feeItemForm.targetScope.trim() || 'All Students',
+        mandatory: feeItemForm.mandatory,
+        allowInstallments: feeItemForm.allowInstallments,
+        minInstallmentPercent: minPct,
+        maxInstallments: maxInst,
+        active: true,
+        description: feeItemForm.description.trim(),
+      };
+      setFeeItems((prev) => [newItem, ...prev]);
+      recordAudit('FEE_ITEM_CREATED', 'BURSARY_FEE_ITEM', newItem.id, { title, amountNaira: amountNairaNum });
+    }
+
+    if (feeItemForm.category === 'student_id_card') {
+      await updateSchoolProfile({ studentIdCardFeeKobo: amountKobo });
+    }
+
+    setIsFeeItemModalOpen(false);
+    setEditingFeeItemId(null);
+    showToast({
+      type: 'success',
+      title: editingFeeItemId ? 'Fee Updated' : 'Fee Added',
+      message: `${title} (${formatNaira(amountKobo)}) is now available in the student payment dropdown.`,
+    });
+  };
 
   useEffect(() => {
     const payParam = searchParams.get('pay');
     if (isStudent && payParam === 'student_id_card') {
-      setOnlinePaymentCategory('student_id_card');
-      setOnlinePaymentAmount(String(Math.round((schoolProfile?.studentIdCardFeeKobo || 500000) / 100)));
+      const idFee = activeFeeItems.find((f) => f.category === 'student_id_card');
+      if (idFee) {
+        setSelectedFeeItemId(idFee.id);
+        setOnlinePaymentCategory('student_id_card');
+        setOnlinePaymentAmount(String(Math.round(idFee.amountKobo / 100)));
+      } else {
+        setOnlinePaymentCategory('student_id_card');
+        setOnlinePaymentAmount(String(Math.round((schoolProfile?.studentIdCardFeeKobo || 500000) / 100)));
+      }
       setIsOnlinePayModalOpen(true);
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('pay');
       setSearchParams(nextParams, { replace: true });
     }
-  }, [isStudent, searchParams, setSearchParams, schoolProfile?.studentIdCardFeeKobo]);
+  }, [isStudent, searchParams, setSearchParams, schoolProfile?.studentIdCardFeeKobo, activeFeeItems]);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState<any>(null);
   const [isStructureModalOpen, setIsStructureModalOpen] = useState(false);
@@ -551,8 +648,30 @@ export const BursaryView: React.FC = () => {
       return;
     }
 
-    // Enforce fixed Student ID Card fee (prevents underpayment marking ID card as PAID)
-    if (onlinePaymentCategory === 'student_id_card') {
+    // Per-fee installment & exact amount enforcement (using school's dynamic Fee Catalog)
+    const activeFee = selectedFeeItem;
+    if (activeFee) {
+      if (!activeFee.allowInstallments && amountKobo < activeFee.amountKobo) {
+        showToast({
+          type: 'warning',
+          title: 'Full Payment Required',
+          message: `${activeFee.title} requires full payment of ${formatNaira(activeFee.amountKobo)}.`,
+        });
+        return;
+      }
+      if (activeFee.allowInstallments) {
+        const minPct = Math.min(100, Math.max(10, activeFee.minInstallmentPercent || 50));
+        const minInstallmentKobo = Math.round((activeFee.amountKobo * minPct) / 100);
+        if (amountKobo < minInstallmentKobo && amountKobo < activeFee.amountKobo) {
+          showToast({
+            type: 'warning',
+            title: 'Below Minimum Installment',
+            message: `Minimum installment for ${activeFee.title} is ${minPct}% (${formatNaira(minInstallmentKobo)}).`,
+          });
+          return;
+        }
+      }
+    } else if (onlinePaymentCategory === 'student_id_card') {
       const requiredIdFeeKobo = Number(schoolProfile?.studentIdCardFeeKobo) || 500000;
       if (amountKobo < requiredIdFeeKobo) {
         showToast({
@@ -561,76 +680,6 @@ export const BursaryView: React.FC = () => {
           message: `Student ID Card fee is fixed at ${formatNaira(requiredIdFeeKobo)}.`,
         });
         return;
-      }
-    }
-
-    // Resolve effective installment policy: per-programme fee schedule overrides school default
-    const resolveStudentInstallmentPolicy = () => {
-      const deptPrefix = String(userMatric || '').split('/')[0]?.toUpperCase();
-      const matchedSchedule = feeStructures.find(
-        (fs) =>
-          (deptPrefix && fs.departmentCode.toUpperCase() === deptPrefix) ||
-          (persona?.department &&
-            fs.programmeName.toLowerCase().includes(persona.department.toLowerCase()))
-      );
-      const allowed =
-        matchedSchedule && typeof matchedSchedule.allowInstallments === 'boolean'
-          ? matchedSchedule.allowInstallments
-          : schoolProfile?.installmentsEnabled !== false;
-      const minPct = Math.min(
-        100,
-        Math.max(
-          10,
-          Number(matchedSchedule?.minInstallmentPercent ?? schoolProfile?.minInstallmentPercent) || 50
-        )
-      );
-      const maxInst = Math.min(
-        4,
-        Math.max(
-          2,
-          Number(matchedSchedule?.maxInstallments ?? schoolProfile?.maxInstallments) || 2
-        )
-      );
-      return { allowed, minPct, maxInst };
-    };
-
-    // Enforce institutional / per-schedule installment policy on tuition
-    if (onlinePaymentCategory === 'tuition') {
-      const myEntries = ledgerEntries.filter((e) => e.matricNumber === userMatric);
-      const totalDebits = myEntries.filter((e) => e.entryType === 'debit').reduce((s, e) => s + e.amountKobo, 0);
-      const totalCredits = myEntries.filter((e) => e.entryType === 'credit').reduce((s, e) => s + e.amountKobo, 0);
-      const outstandingKobo = Math.max(0, totalDebits - totalCredits);
-      const { allowed: installmentsAllowed, minPct, maxInst } = resolveStudentInstallmentPolicy();
-      const priorTuitionCredits = myEntries.filter(
-        (e) => e.entryType === 'credit' && e.category === 'tuition'
-      ).length;
-
-      if (outstandingKobo > 0) {
-        if (!installmentsAllowed && amountKobo < outstandingKobo) {
-          showToast({
-            type: 'warning',
-            title: 'Full Payment Required',
-            message: `Installment payments are disabled for this fee schedule. Please remit your full balance of ${formatNaira(outstandingKobo)}.`,
-          });
-          return;
-        }
-        if (installmentsAllowed && priorTuitionCredits >= maxInst - 1 && amountKobo < outstandingKobo) {
-          showToast({
-            type: 'warning',
-            title: 'Final Installment Balance Required',
-            message: `Maximum of ${maxInst} installments reached. Please settle the full remaining balance of ${formatNaira(outstandingKobo)}.`,
-          });
-          return;
-        }
-        const minInstallmentKobo = Math.round((outstandingKobo * minPct) / 100);
-        if (installmentsAllowed && amountKobo < minInstallmentKobo && amountKobo < outstandingKobo) {
-          showToast({
-            type: 'warning',
-            title: 'Below Minimum Installment',
-            message: `Minimum installment is ${minPct}% (${formatNaira(minInstallmentKobo)}).`,
-          });
-          return;
-        }
       }
     }
 
@@ -779,8 +828,8 @@ export const BursaryView: React.FC = () => {
                   matricNumber: userMatric,
                   studentName: payerName,
                   amountKobo: verifyPayload.data.amountKobo || amountKobo,
-                  category: onlinePaymentCategory,
-                  description: `Paystack Server-Verified Payment (${onlinePaymentCategory.toUpperCase()}) — Ref: ${ref}`,
+                  category: selectedFeeItem?.category || onlinePaymentCategory,
+                  description: `${selectedFeeItem?.title || onlinePaymentCategory.toUpperCase()} — Paystack Verified Ref: ${ref}`,
                   paymentMethod: 'paystack',
                   referenceId: ref,
                   gatewayReference: ref,
@@ -1432,94 +1481,192 @@ export const BursaryView: React.FC = () => {
       {/* ─── TAB 3: FEE SCHEDULES & LEVIES ─── */}
       {!isStudent && activeTab === 'structure' && (
         <div className="space-y-4">
-          {/* Installment Rules & Student ID Card Fee Configuration */}
+          {/* Dynamic Individual School Fee Items (No Bundled/Hardcoded Categories) */}
           <Card
             header={
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
                 <div>
                   <span className="font-bold text-slate-900 block">
-                    Installment Policy &amp; Student ID Card Fee
+                    Individual Billable Fees
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    Configure whether students can pay fees in installments and set the official Student ID Card fee.
+                    Create individual fees (Tuition, Student ID Card, Hostel, Dues, Levies) with per-fee installment rules. Students select from this list at checkout.
                   </span>
                 </div>
-                <Button
-                  size="sm"
-                  variant={schoolProfile?.installmentsEnabled !== false ? 'primary' : 'secondary'}
-                  className={schoolProfile?.installmentsEnabled !== false ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
-                  onClick={async () => {
-                    const next = !(schoolProfile?.installmentsEnabled !== false);
-                    await updateSchoolProfile({ installmentsEnabled: next });
-                    recordAudit('INSTALLMENT_POLICY_TOGGLED', 'BURSARY_POLICY', 'default', { enabled: next });
-                    showToast({
-                      type: 'success',
-                      title: next ? 'Installment Payments Enabled' : 'Full Payment Only',
-                      message: next
-                        ? 'Students can now pay tuition in approved installments.'
-                        : 'Students are required to settle full balances at checkout.',
-                    });
-                  }}
-                >
-                  Installments: {schoolProfile?.installmentsEnabled !== false ? 'Allowed' : 'Disabled'}
-                </Button>
+                <div className="flex items-center gap-2 shrink-0">
+                  {feeItems.length === 0 && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        const starters: SchoolFeeItem[] = [
+                          {
+                            id: `fee-tuition-${Date.now()}`,
+                            code: 'TUITION',
+                            title: 'Semester Tuition Fee',
+                            category: 'tuition',
+                            amountKobo: 12000000,
+                            targetScope: 'All Students',
+                            mandatory: true,
+                            allowInstallments: true,
+                            minInstallmentPercent: 50,
+                            maxInstallments: 2,
+                            active: true,
+                          },
+                          {
+                            id: `fee-acceptance-${Date.now() + 1}`,
+                            code: 'ACCEPTANCE',
+                            title: 'Acceptance Fee',
+                            category: 'acceptance',
+                            amountKobo: 3500000,
+                            targetScope: 'New Students',
+                            mandatory: true,
+                            allowInstallments: false,
+                            minInstallmentPercent: 100,
+                            maxInstallments: 1,
+                            active: true,
+                          },
+                          {
+                            id: `fee-idcard-${Date.now() + 2}`,
+                            code: 'STUDENT_ID',
+                            title: 'Student ID Card Fee',
+                            category: 'student_id_card',
+                            amountKobo: Number(schoolProfile?.studentIdCardFeeKobo) || 500000,
+                            targetScope: 'All Students',
+                            mandatory: true,
+                            allowInstallments: false,
+                            minInstallmentPercent: 100,
+                            maxInstallments: 1,
+                            active: true,
+                          },
+                        ];
+                        setFeeItems(starters);
+                        showToast({ type: 'success', title: 'Starter Fees Added', message: 'You can edit prices or add custom fees anytime.' });
+                      }}
+                    >
+                      Load Starter Fees
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    leftIcon={<Plus className="w-3.5 h-3.5" />}
+                    className="bg-[#0F7640] hover:bg-[#093322]"
+                    onClick={() => {
+                      setEditingFeeItemId(null);
+                      setFeeItemForm({
+                        title: '',
+                        category: 'tuition',
+                        amountNaira: '',
+                        targetScope: 'All Students',
+                        mandatory: true,
+                        allowInstallments: false,
+                        minInstallmentPercent: '50',
+                        maxInstallments: '2',
+                        description: '',
+                      });
+                      setIsFeeItemModalOpen(true);
+                    }}
+                  >
+                    Add New Fee
+                  </Button>
+                </div>
               </div>
             }
           >
-            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-              <Input
-                label="Student ID Card Fee (NGN ₦)"
-                type="number"
-                min={0}
-                value={idCardFeeInput}
-                onChange={(e) => setIdCardFeeInput(e.target.value)}
-                placeholder="e.g., 5000"
-              />
-              <Input
-                label="Minimum First Installment (%)"
-                type="number"
-                min={10}
-                max={100}
-                value={minInstallmentInput}
-                onChange={(e) => setMinInstallmentInput(e.target.value)}
-              />
-              <Select
-                label="Maximum Installments"
-                value={maxInstallmentsInput}
-                onChange={setMaxInstallmentsInput}
-                options={[
-                  { value: '2', label: '2 Installments' },
-                  { value: '3', label: '3 Installments' },
-                  { value: '4', label: '4 Installments' },
-                ]}
-              />
-              <Button
-                size="sm"
-                className="w-full h-10 bg-[#0F7640] hover:bg-[#093322]"
-                onClick={async () => {
-                  const idFeeNaira = Math.max(0, parseInt(idCardFeeInput, 10) || 0);
-                  const minPct = Math.min(100, Math.max(10, parseInt(minInstallmentInput, 10) || 50));
-                  const maxInst = Math.min(4, Math.max(2, parseInt(maxInstallmentsInput, 10) || 2));
-                  await updateSchoolProfile({
-                    studentIdCardFeeKobo: nairaToKobo(idFeeNaira),
-                    minInstallmentPercent: minPct,
-                    maxInstallments: maxInst,
-                  });
-                  recordAudit('BURSARY_POLICY_UPDATED', 'BURSARY_POLICY', 'default', {
-                    studentIdCardFeeNaira: idFeeNaira,
-                    minInstallmentPercent: minPct,
-                    maxInstallments: maxInst,
-                  });
-                  showToast({
-                    type: 'success',
-                    title: 'Bursary Policy Saved',
-                    message: `Student ID Card set to ₦${idFeeNaira.toLocaleString()} • Min installment ${minPct}% (${maxInst} splits).`,
-                  });
-                }}
-              >
-                Save Policy &amp; ID Price
-              </Button>
-            </div>
+            {feeItems.length === 0 ? (
+              <div className="p-8 text-center space-y-2">
+                <p className="text-xs font-semibold text-slate-700">No individual fees configured yet</p>
+                <p className="text-[11px] text-slate-500 max-w-md mx-auto">
+                  Click &ldquo;Add New Fee&rdquo; to create custom fees for your school (such as Tuition, Student ID Card, Hostel, PTA, SUG Dues, or Exam Levies).
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase">
+                      <th className="py-2.5 px-4">Fee Title</th>
+                      <th className="py-2.5 px-4">Amount</th>
+                      <th className="py-2.5 px-4">Applies To</th>
+                      <th className="py-2.5 px-4">Payment Rule</th>
+                      <th className="py-2.5 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {feeItems.map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-50/70">
+                        <td className="py-2.5 px-4">
+                          <span className="font-semibold text-slate-900 block">{item.title}</span>
+                          <span className="text-[11px] text-slate-400">
+                            {item.mandatory ? 'Mandatory' : 'Optional'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 font-bold text-slate-900">
+                          {formatNaira(item.amountKobo)}
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-600">{item.targetScope}</td>
+                        <td className="py-2.5 px-4">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = !item.allowInstallments;
+                              setFeeItems((prev) =>
+                                prev.map((f) => (f.id === item.id ? { ...f, allowInstallments: next } : f))
+                              );
+                            }}
+                            className={`px-2.5 py-1 rounded-[4px] text-[11px] font-semibold border transition-colors ${
+                              item.allowInstallments
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : 'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {item.allowInstallments
+                              ? `Installments (Min ${item.minInstallmentPercent}% • ${item.maxInstallments}x)`
+                              : 'Full Payment Only'}
+                          </button>
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setEditingFeeItemId(item.id);
+                                setFeeItemForm({
+                                  title: item.title,
+                                  category: item.category,
+                                  amountNaira: String(Math.round(item.amountKobo / 100)),
+                                  targetScope: item.targetScope,
+                                  mandatory: item.mandatory,
+                                  allowInstallments: item.allowInstallments,
+                                  minInstallmentPercent: String(item.minInstallmentPercent || 50),
+                                  maxInstallments: String(item.maxInstallments || 2),
+                                  description: item.description || '',
+                                });
+                                setIsFeeItemModalOpen(true);
+                              }}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-rose-600 hover:bg-rose-50"
+                              onClick={() => {
+                                setFeeItems((prev) => prev.filter((f) => f.id !== item.id));
+                                recordAudit('FEE_ITEM_DELETED', 'BURSARY_FEE_ITEM', item.id, { title: item.title });
+                              }}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
 
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 bg-slate-50 border border-slate-200 rounded-[4px] text-xs text-slate-700">
@@ -2014,67 +2161,44 @@ export const BursaryView: React.FC = () => {
               </div>
             </div>
 
-            {/* Fee Category */}
+            {/* Dynamic School Fee Dropdown (100% Driven by School's Configured Fee Items) */}
             <div className="space-y-1.5">
-              <label className="font-bold text-slate-900 block">Payment Category:</label>
-              <Select
-                value={onlinePaymentCategory}
-                onChange={(v) => {
-                  const nextCat = v as FeeCategory;
-                  setOnlinePaymentCategory(nextCat);
-                  if (nextCat === 'student_id_card') {
-                    setOnlinePaymentAmount(String(Math.round((schoolProfile?.studentIdCardFeeKobo || 500000) / 100)));
-                  }
-                }}
-                options={[
-                  { value: 'tuition', label: 'Semester Tuition Fee' },
-                  {
-                    value: 'student_id_card',
-                    label: `Student ID Card Fee (${formatNaira(schoolProfile?.studentIdCardFeeKobo || 500000)})`,
-                  },
-                  { value: 'clinical_posting', label: 'Clinical Posting Levy' },
-                  { value: 'acceptance', label: 'Acceptance Fee' },
-                  { value: 'exam', label: 'Board Examination Levy' },
-                  { value: 'hostel', label: 'Hostel Accommodation' },
-                  { value: 'uniform_kit', label: 'Clinical Uniform & Practical Kit' },
-                ]}
-              />
+              <label className="font-bold text-slate-900 block">Select Fee to Pay:</label>
+              {activeFeeItems.length > 0 ? (
+                <Select
+                  value={selectedFeeItem?.id || ''}
+                  onChange={(id) => {
+                    setSelectedFeeItemId(id);
+                    const picked = activeFeeItems.find((f) => f.id === id);
+                    if (picked) {
+                      setOnlinePaymentCategory(picked.category);
+                      setOnlinePaymentAmount(String(Math.round(picked.amountKobo / 100)));
+                    }
+                  }}
+                  options={activeFeeItems.map((f) => ({
+                    value: f.id,
+                    label: `${f.title} — ${formatNaira(f.amountKobo)}`,
+                  }))}
+                />
+              ) : (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-[4px] text-xs text-amber-900">
+                  No billable fee items have been published by your school bursary yet.
+                </div>
+              )}
             </div>
 
-            {/* Quick Installment / Full Payment Controls for Tuition */}
-            {onlinePaymentCategory === 'tuition' && (() => {
-              const myEntries = ledgerEntries.filter((e) => e.matricNumber === userMatric);
-              const debits = myEntries.filter((e) => e.entryType === 'debit').reduce((s, e) => s + e.amountKobo, 0);
-              const credits = myEntries.filter((e) => e.entryType === 'credit').reduce((s, e) => s + e.amountKobo, 0);
-              const balKobo = Math.max(0, debits - credits);
-              if (balKobo <= 0) return null;
-
-              const deptPrefix = String(userMatric || '').split('/')[0]?.toUpperCase();
-              const matchedSchedule = feeStructures.find(
-                (fs) =>
-                  (deptPrefix && fs.departmentCode.toUpperCase() === deptPrefix) ||
-                  (persona?.department &&
-                    fs.programmeName.toLowerCase().includes(persona.department.toLowerCase()))
-              );
-              const instAllowed =
-                matchedSchedule && typeof matchedSchedule.allowInstallments === 'boolean'
-                  ? matchedSchedule.allowInstallments
-                  : schoolProfile?.installmentsEnabled !== false;
-              const minPct = Math.min(
-                100,
-                Math.max(
-                  10,
-                  Number(matchedSchedule?.minInstallmentPercent ?? schoolProfile?.minInstallmentPercent) || 50
-                )
-              );
-              const firstInstNaira = Math.ceil((balKobo * minPct) / 100 / 100);
-              const fullNaira = Math.ceil(balKobo / 100);
+            {/* Per-Fee Installment / Full Payment Controls */}
+            {selectedFeeItem && (() => {
+              const feeKobo = selectedFeeItem.amountKobo;
+              const minPct = Math.min(100, Math.max(10, selectedFeeItem.minInstallmentPercent || 50));
+              const firstInstNaira = Math.ceil((feeKobo * minPct) / 100 / 100);
+              const fullNaira = Math.ceil(feeKobo / 100);
 
               return (
                 <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-[4px] space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-emerald-950">Outstanding Balance:</span>
-                    <span className="font-extrabold text-[#0F7640]">{formatNaira(balKobo)}</span>
+                    <span className="font-bold text-emerald-950">{selectedFeeItem.title}:</span>
+                    <span className="font-extrabold text-[#0F7640]">{formatNaira(feeKobo)}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
@@ -2083,9 +2207,9 @@ export const BursaryView: React.FC = () => {
                       variant="secondary"
                       onClick={() => setOnlinePaymentAmount(String(fullNaira))}
                     >
-                      Pay Full ({formatNaira(balKobo)})
+                      Pay Full ({formatNaira(feeKobo)})
                     </Button>
-                    {instAllowed ? (
+                    {selectedFeeItem.allowInstallments ? (
                       <Button
                         type="button"
                         size="sm"
@@ -2096,7 +2220,7 @@ export const BursaryView: React.FC = () => {
                       </Button>
                     ) : (
                       <span className="text-[11px] font-semibold text-slate-600">
-                        Full payment required (installments disabled for this fee)
+                        Full payment required for this fee
                       </span>
                     )}
                   </div>
@@ -2108,17 +2232,17 @@ export const BursaryView: React.FC = () => {
             <div className="space-y-1.5">
               <label className="font-bold text-slate-900 block">
                 Amount to Remit (NGN ₦):
-                {onlinePaymentCategory === 'student_id_card' && (
-                  <span className="ml-1.5 font-normal text-slate-500">(Fixed ID Card Fee)</span>
+                {selectedFeeItem && !selectedFeeItem.allowInstallments && (
+                  <span className="ml-1.5 font-normal text-slate-500">(Fixed Full Payment)</span>
                 )}
               </label>
               <input
                 type="number"
                 value={onlinePaymentAmount}
-                readOnly={onlinePaymentCategory === 'student_id_card'}
+                readOnly={Boolean(selectedFeeItem && !selectedFeeItem.allowInstallments)}
                 onChange={(e) => setOnlinePaymentAmount(e.target.value)}
                 className={`w-full h-9 px-3 text-sm border border-slate-300 rounded-[4px] font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#0F7640] ${
-                  onlinePaymentCategory === 'student_id_card' ? 'bg-slate-100 cursor-not-allowed' : 'bg-white'
+                  selectedFeeItem && !selectedFeeItem.allowInstallments ? 'bg-slate-100 cursor-not-allowed' : 'bg-white'
                 }`}
                 placeholder="e.g. 25000"
                 required
@@ -2474,6 +2598,146 @@ export const BursaryView: React.FC = () => {
           </div>
         </Modal>
       )}
+      {/* ─── ADD / EDIT INDIVIDUAL FEE ITEM MODAL ─── */}
+      <Modal
+        isOpen={isFeeItemModalOpen}
+        onClose={() => {
+          setIsFeeItemModalOpen(false);
+          setEditingFeeItemId(null);
+        }}
+        title={editingFeeItemId ? 'Edit Fee Item' : 'Add New Fee'}
+        size="md"
+      >
+        <form onSubmit={handleSaveFeeItem} className="space-y-4 text-xs">
+          <Input
+            label="Fee Title"
+            placeholder="e.g., Semester Tuition Fee, Student ID Card Fee, SUG Dues, PTA Levy"
+            value={feeItemForm.title}
+            onChange={(e) => setFeeItemForm({ ...feeItemForm, title: e.target.value })}
+            required
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Amount (NGN ₦)"
+              type="number"
+              min={1}
+              placeholder="e.g., 25000"
+              value={feeItemForm.amountNaira}
+              onChange={(e) => setFeeItemForm({ ...feeItemForm, amountNaira: e.target.value })}
+              required
+            />
+            <Select
+              label="Ledger Category"
+              value={feeItemForm.category}
+              onChange={(v) => setFeeItemForm({ ...feeItemForm, category: v as FeeCategory })}
+              options={[
+                { value: 'tuition', label: 'Tuition' },
+                { value: 'student_id_card', label: 'Student ID Card' },
+                { value: 'acceptance', label: 'Acceptance' },
+                { value: 'hostel', label: 'Hostel / Accommodation' },
+                { value: 'exam', label: 'Examination / Assessment' },
+                { value: 'clinical_posting', label: 'Practical / Clinical / SIWES' },
+                { value: 'uniform_kit', label: 'Uniform / Materials' },
+                { value: 'other', label: 'Other Custom Fee / Levy' },
+              ]}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Applies To"
+              placeholder="e.g., All Students, 100 Level, Computer Science"
+              value={feeItemForm.targetScope}
+              onChange={(e) => setFeeItemForm({ ...feeItemForm, targetScope: e.target.value })}
+            />
+            <Select
+              label="Requirement"
+              value={feeItemForm.mandatory ? 'mandatory' : 'optional'}
+              onChange={(v) => setFeeItemForm({ ...feeItemForm, mandatory: v === 'mandatory' })}
+              options={[
+                { value: 'mandatory', label: 'Mandatory Fee' },
+                { value: 'optional', label: 'Optional Fee' },
+              ]}
+            />
+          </div>
+
+          <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <span className="font-bold text-slate-900 block">Payment Rule</span>
+                <span className="text-[11px] text-slate-500">
+                  Choose whether students must pay this fee in full or in installments.
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFeeItemForm({ ...feeItemForm, allowInstallments: false })}
+                  className={`px-2.5 py-1.5 rounded-[4px] text-[11px] font-semibold border transition-colors ${
+                    !feeItemForm.allowInstallments
+                      ? 'bg-[#0F7640] text-white border-[#0F7640]'
+                      : 'bg-white text-slate-700 border-slate-300'
+                  }`}
+                >
+                  Full Payment Only
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFeeItemForm({ ...feeItemForm, allowInstallments: true })}
+                  className={`px-2.5 py-1.5 rounded-[4px] text-[11px] font-semibold border transition-colors ${
+                    feeItemForm.allowInstallments
+                      ? 'bg-[#0F7640] text-white border-[#0F7640]'
+                      : 'bg-white text-slate-700 border-slate-300'
+                  }`}
+                >
+                  Allow Installments
+                </button>
+              </div>
+            </div>
+
+            {feeItemForm.allowInstallments && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                <Input
+                  label="Minimum First Installment (%)"
+                  type="number"
+                  min={10}
+                  max={100}
+                  value={feeItemForm.minInstallmentPercent}
+                  onChange={(e) => setFeeItemForm({ ...feeItemForm, minInstallmentPercent: e.target.value })}
+                />
+                <Select
+                  label="Maximum Installments"
+                  value={feeItemForm.maxInstallments}
+                  onChange={(v) => setFeeItemForm({ ...feeItemForm, maxInstallments: v })}
+                  options={[
+                    { value: '2', label: '2 Installments' },
+                    { value: '3', label: '3 Installments' },
+                    { value: '4', label: '4 Installments' },
+                  ]}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setIsFeeItemModalOpen(false);
+                setEditingFeeItemId(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" className="bg-[#0F7640] hover:bg-[#093322]">
+              {editingFeeItemId ? 'Save Changes' : 'Add Fee'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };
