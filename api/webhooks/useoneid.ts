@@ -6,6 +6,7 @@ export const config = {
 
 interface ApiRequest {
   method?: string;
+  query?: Record<string, string | string[] | undefined>;
   headers: Record<string, string | string[] | undefined>;
   body?: any;
   on?: (event: string, cb: (chunk?: any) => void) => void;
@@ -67,6 +68,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 async function updateCandidateIdentityFlag(
   supabaseUrl: string,
   serviceRoleKey: string,
+  collegeId: string,
   email: string,
   oneIdSub: string,
   patch: Record<string, unknown>
@@ -74,7 +76,7 @@ async function updateCandidateIdentityFlag(
   if (!email && !oneIdSub) return;
 
   const listRes = await fetch(
-    `${supabaseUrl}/rest/v1/operational_records?record_kind=eq.admissions.candidates&select=id,payload`,
+    `${supabaseUrl}/rest/v1/operational_records?college_id=eq.${encodeURIComponent(collegeId)}&record_kind=eq.admissions.candidates&select=id,payload`,
     {
       headers: {
         apikey: serviceRoleKey,
@@ -122,11 +124,47 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(405).json({ success: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'Use POST' } });
   }
 
-  const webhookSecret = process.env.USEONEID_WEBHOOK_SECRET || '';
+  const schoolParam = Array.isArray(req.query?.school) ? req.query?.school[0] : req.query?.school;
+  const collegeId = String(schoolParam || req.headers['x-campusone-school'] || 'bethsaida')
+    .trim()
+    .toLowerCase() || 'bethsaida';
+
+  const supabaseUrl = (
+    process.env.VITE_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    'https://fkurdkmokuvifgzrdlvm.supabase.co'
+  ).replace(/\/$/, '');
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+
+  let webhookSecret = collegeId === 'bethsaida' ? process.env.USEONEID_WEBHOOK_SECRET || '' : '';
+  if (supabaseUrl && serviceRoleKey) {
+    try {
+      const gwRes = await fetch(
+        `${supabaseUrl}/rest/v1/integration_settings?college_id=eq.${encodeURIComponent(collegeId)}&gateway_type=eq.identity_useoneid&select=webhook_secret,is_enabled&limit=1`,
+        {
+          headers: {
+            apikey: serviceRoleKey,
+            Authorization: `Bearer ${serviceRoleKey}`,
+            Accept: 'application/json',
+          },
+        }
+      );
+      if (gwRes.ok) {
+        const rows: any[] = await gwRes.json();
+        if (rows[0]?.webhook_secret) {
+          webhookSecret = String(rows[0].webhook_secret).trim();
+        }
+      }
+    } catch {}
+  }
+
   if (!webhookSecret) {
     return res.status(503).json({
       success: false,
-      error: { code: 'WEBHOOK_SECRET_MISSING', message: 'USEONEID_WEBHOOK_SECRET is not configured.' },
+      error: {
+        code: 'WEBHOOK_SECRET_MISSING',
+        message: `UseOneID Webhook Secret is not configured for school "${collegeId}". Configure it in Settings → Payment, Email & Identity Setup.`,
+      },
     });
   }
 
@@ -161,13 +199,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const userEmail = String(data.email || data.user?.email || '').trim().toLowerCase();
   const userSub = String(data.user_id || data.user_sub || data.sub || data.user?.id || '').trim();
 
-  const supabaseUrl = (
-    process.env.VITE_SUPABASE_URL ||
-    process.env.SUPABASE_URL ||
-    'https://fkurdkmokuvifgzrdlvm.supabase.co'
-  ).replace(/\/$/, '');
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-
   if (supabaseUrl && serviceRoleKey && eventName) {
     try {
       let auditAction = `USEONEID_WEBHOOK_${eventName.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`;
@@ -175,7 +206,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       switch (eventName) {
         case 'identity.verified':
           auditAction = 'USEONEID_IDENTITY_VERIFIED';
-          await updateCandidateIdentityFlag(supabaseUrl, serviceRoleKey, userEmail, userSub, {
+          await updateCandidateIdentityFlag(supabaseUrl, serviceRoleKey, collegeId, userEmail, userSub, {
             oneIdVerified: true,
             ...(userSub ? { oneIdNumber: userSub } : {}),
             identityFrozen: false,
@@ -183,20 +214,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           break;
         case 'identity.frozen':
           auditAction = 'USEONEID_IDENTITY_FROZEN';
-          await updateCandidateIdentityFlag(supabaseUrl, serviceRoleKey, userEmail, userSub, {
+          await updateCandidateIdentityFlag(supabaseUrl, serviceRoleKey, collegeId, userEmail, userSub, {
             identityFrozen: true,
             identityFrozenAt: new Date().toISOString(),
           });
           break;
         case 'identity.unfrozen':
           auditAction = 'USEONEID_IDENTITY_UNFROZEN';
-          await updateCandidateIdentityFlag(supabaseUrl, serviceRoleKey, userEmail, userSub, {
+          await updateCandidateIdentityFlag(supabaseUrl, serviceRoleKey, collegeId, userEmail, userSub, {
             identityFrozen: false,
           });
           break;
         case 'identity.risk_escalated':
           auditAction = 'USEONEID_RISK_ESCALATED';
-          await updateCandidateIdentityFlag(supabaseUrl, serviceRoleKey, userEmail, userSub, {
+          await updateCandidateIdentityFlag(supabaseUrl, serviceRoleKey, collegeId, userEmail, userSub, {
             identityRiskFlagged: true,
           });
           break;
@@ -205,7 +236,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           break;
         case 'identity.consent_revoked':
           auditAction = 'USEONEID_CONSENT_REVOKED';
-          await updateCandidateIdentityFlag(supabaseUrl, serviceRoleKey, userEmail, userSub, {
+          await updateCandidateIdentityFlag(supabaseUrl, serviceRoleKey, collegeId, userEmail, userSub, {
             oneIdConsentRevoked: true,
           });
           break;
@@ -226,7 +257,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         },
         body: JSON.stringify({
           id: `aud-useoneid-${Date.now()}`,
-          college_id: 'bethsaida',
+          college_id: collegeId,
           actor_id: 'useoneid-webhook',
           actor_role: 'SYSTEM',
           action: auditAction,

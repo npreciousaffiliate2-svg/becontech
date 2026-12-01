@@ -18,6 +18,7 @@ import {
   resolveTenantFromHost,
   applyTenantBrandColors,
 } from '../lib/tenant.ts';
+import { setTenantUseOneIdConfig } from '../lib/useOneIdService.ts';
 
 export { PERSONA_PROFILES };
 export type { PersonaProfile };
@@ -1269,6 +1270,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       } catch (err) {
         console.warn('[CampusOne] Host tenant resolution note:', err);
+      }
+
+      // Hydrate per-school public UseOneID Client ID (zero secret keys exposed to browser)
+      try {
+        const { data: u1Cfg } = await supabase.rpc('get_public_useoneid_config', {
+          p_college_id: resolvedCollegeId,
+        });
+        if (u1Cfg && typeof u1Cfg === 'object') {
+          setTenantUseOneIdConfig((u1Cfg as any).clientId || null, (u1Cfg as any).isEnabled !== false);
+        } else {
+          setTenantUseOneIdConfig(null, resolvedCollegeId === 'bethsaida');
+        }
+      } catch {
+        setTenantUseOneIdConfig(null, resolvedCollegeId === 'bethsaida');
       }
 
       // Public branding fallback (maintenance banner & contact info before sign-in)
