@@ -45,8 +45,6 @@ import { supabase } from '../lib/supabase.ts';
 import { optimizeImage } from '../utils/imageOptimizer.ts';
 import { exportToCsv } from '../utils/documentExport.ts';
 import { UserAccountsTab } from '../components/admin/UserAccountsTab.tsx';
-import { SchoolTenantsTab } from '../components/admin/SchoolTenantsTab.tsx';
-import { setTenantUseOneIdConfig } from '../lib/useOneIdService.ts';
 
 /* ─── TYPE DEFINITIONS ─── */
 export interface UserRoleItem {
@@ -85,8 +83,6 @@ export const AdminView: React.FC = () => {
   const {
     auditLogs,
     isDense,
-    isSuperAdmin,
-    activeCollegeId,
     recordAudit,
     schoolProfile,
     updateSchoolProfile,
@@ -112,17 +108,13 @@ export const AdminView: React.FC = () => {
     ? 'security'
     : routeTab === 'users'
     ? 'users'
-    : routeTab === 'schools'
-    ? 'schools'
-    : routeTab || 'audit') as 'audit' | 'users' | 'rbac' | 'tenant' | 'security' | 'schools';
+    : routeTab || 'audit') as 'audit' | 'users' | 'rbac' | 'tenant' | 'security';
 
   const handleTabChange = (id: string) => {
     if (id === 'audit') {
       navigate('/settings');
     } else if (id === 'users') {
       navigate('/settings/users');
-    } else if (id === 'schools') {
-      navigate('/settings/schools');
     } else if (id === 'rbac') {
       navigate('/settings/permissions');
     } else if (id === 'tenant') {
@@ -295,27 +287,13 @@ export const AdminView: React.FC = () => {
       secret_key: '',
       sender_name: 'BETHSAIDA',
     },
-    {
-      id: 'gw-useoneid-01',
-      college_id: 'bethsaida',
-      gateway_type: 'identity_useoneid',
-      provider: 'UseOneID KYC & Digital Trust',
-      is_enabled: false,
-      environment: 'LIVE',
-      public_key: '',
-      secret_key: '',
-      webhook_secret: '',
-    },
   ]);
 
-  // ─── HYDRATE GATEWAYS LIVE FROM SUPABASE & LOCALSTORAGE (TENANT-SCOPED) ───
-  const gwStorageKey = (base: string) =>
-    activeCollegeId === 'bethsaida' ? base : `${base}_${activeCollegeId}`;
-
+  // ─── HYDRATE GATEWAYS LIVE FROM SUPABASE & LOCALSTORAGE ───
   useEffect(() => {
     // 1. Load local cache immediately
     try {
-      const savedGw = localStorage.getItem(gwStorageKey('campusone_gateway_payment_paystack'));
+      const savedGw = localStorage.getItem('campusone_gateway_payment_paystack');
       if (savedGw) {
         const parsed = JSON.parse(savedGw);
         setGatewaySettings((prev) => prev.map((g) => g.gateway_type === 'payment_paystack' ? { ...g, ...parsed } : g));
@@ -326,18 +304,10 @@ export const AdminView: React.FC = () => {
       try {
         const { data: gwData, error: gwErr } = await supabase
           .from('integration_settings')
-          .select('*')
-          .eq('college_id', activeCollegeId);
+          .select('*');
 
-        if (!gwErr && gwData) {
-          setGatewaySettings((prev) =>
-            prev.map((def) => {
-              const matched = gwData.find((row: any) => row.gateway_type === def.gateway_type);
-              return matched
-                ? { ...def, ...matched }
-                : { ...def, id: activeCollegeId === 'bethsaida' ? def.id : `${activeCollegeId}-${def.gateway_type}`, college_id: activeCollegeId, is_enabled: false, public_key: '', secret_key: '', webhook_secret: '' };
-            })
-          );
+        if (!gwErr && gwData && gwData.length > 0) {
+          setGatewaySettings(gwData);
           gwData.forEach((gw) => {
             try {
               // SECURITY: Never cache secret_key, webhook_secret, or smtp_password in localStorage
@@ -349,9 +319,9 @@ export const AdminView: React.FC = () => {
                 environment: gw.environment,
                 public_key: gw.public_key,
               };
-              localStorage.setItem(gwStorageKey(`campusone_gateway_${gw.gateway_type}`), JSON.stringify(safePublicCache));
+              localStorage.setItem(`campusone_gateway_${gw.gateway_type}`, JSON.stringify(safePublicCache));
               if (gw.gateway_type === 'payment_paystack' && gw.public_key) {
-                localStorage.setItem(gwStorageKey('campusone_paystack_public_key'), gw.public_key);
+                localStorage.setItem('campusone_paystack_public_key', gw.public_key);
               }
             } catch (e) {}
           });
@@ -362,7 +332,7 @@ export const AdminView: React.FC = () => {
     }
 
     fetchLiveGateways();
-  }, [activeCollegeId]);
+  }, []);
 
   /* ─── FILTERED AUDIT LOGS ─── */
   const filteredAuditLogs = auditLogs.filter((a) => {
@@ -451,27 +421,18 @@ export const AdminView: React.FC = () => {
         environment: editingGateway.environment,
         public_key: editingGateway.public_key,
       };
-      localStorage.setItem(gwStorageKey(`campusone_gateway_${editingGateway.gateway_type}`), JSON.stringify(safePublicCache));
+      localStorage.setItem(`campusone_gateway_${editingGateway.gateway_type}`, JSON.stringify(safePublicCache));
       if (editingGateway.gateway_type === 'payment_paystack') {
-        localStorage.setItem(gwStorageKey('campusone_paystack_public_key'), editingGateway.public_key || '');
-        localStorage.setItem(gwStorageKey('campusone_paystack_enabled'), String(editingGateway.is_enabled));
-      }
-      if (editingGateway.gateway_type === 'identity_useoneid') {
-        setTenantUseOneIdConfig(editingGateway.public_key || null, editingGateway.is_enabled);
+        localStorage.setItem('campusone_paystack_public_key', editingGateway.public_key || '');
+        localStorage.setItem('campusone_paystack_enabled', String(editingGateway.is_enabled));
       }
     } catch (e) {}
 
     setIsSavingGateway(true);
     try {
-      const scopedId =
-        activeCollegeId === 'bethsaida'
-          ? editingGateway.id
-          : editingGateway.id.startsWith(`${activeCollegeId}-`)
-          ? editingGateway.id
-          : `${activeCollegeId}-${editingGateway.gateway_type}`;
       await supabase.from('integration_settings').upsert({
-        id: scopedId,
-        college_id: activeCollegeId,
+        id: editingGateway.id,
+        college_id: 'bethsaida',
         gateway_type: editingGateway.gateway_type,
         provider: editingGateway.provider,
         is_enabled: editingGateway.is_enabled,
@@ -867,15 +828,11 @@ export const AdminView: React.FC = () => {
           { id: 'users', label: 'User Accounts' },
           { id: 'rbac', label: 'Staff Roles & Permissions' },
           { id: 'tenant', label: 'School Information' },
-          ...(isSuperAdmin ? [{ id: 'schools', label: 'Onboarded Schools' }] : []),
           { id: 'security', label: 'Payment & Email Setup' },
         ]}
         activeTab={activeTab}
         onChange={handleTabChange}
       />
-
-      {/* ─── TAB: ONBOARDED SCHOOLS (MULTI-TENANT SAAS) ─── */}
-      {activeTab === 'schools' && isSuperAdmin && <SchoolTenantsTab />}
 
       {/* ─── TAB: USER ACCOUNTS (PROVISIONING & OFFBOARDING) ─── */}
       {activeTab === 'users' && <UserAccountsTab />}
@@ -1743,78 +1700,7 @@ export const AdminView: React.FC = () => {
             </div>
           </Card>
 
-          {/* Section 2: Identity, KYC & Digital Trust (UseOneID — Per School) */}
-          <Card
-            header={
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <span className="font-bold text-slate-900 uppercase tracking-wider text-xs block">
-                    Identity, KYC &amp; Digital Trust (UseOneID)
-                  </span>
-                  <p className="text-[11px] text-slate-500 font-normal mt-0.5">
-                    Configure this school&apos;s own UseOneID Client ID, Secret Key, and Webhook Signing Secret for 1-Click KYC, Trust Seal, and Digital Signatures.
-                  </p>
-                </div>
-                <Badge variant="success" size="sm">
-                  {gatewaySettings.filter((g) => g.gateway_type.startsWith('identity') && g.is_enabled).length} Active
-                </Badge>
-              </div>
-            }
-          >
-            <div className="divide-y divide-slate-100">
-              {gatewaySettings
-                .filter((g) => g.gateway_type.startsWith('identity'))
-                .map((gw) => {
-                  const webhookUrl = `${window.location.origin}/api/webhooks/useoneid?school=${encodeURIComponent(activeCollegeId)}`;
-                  return (
-                    <div key={gw.id} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                      <div className="space-y-1.5 flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-slate-900 text-sm">{gw.provider}</span>
-                          {gw.is_enabled ? (
-                            <Badge variant="success" size="sm">ENABLED</Badge>
-                          ) : (
-                            <Badge variant="neutral" size="sm">DISABLED</Badge>
-                          )}
-                          <span className="px-2 py-0.5 bg-emerald-100 text-[#0F7640] rounded-[4px] text-[10px] font-bold">
-                            {gw.environment}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
-                          <span>
-                            Client ID:{' '}
-                            <strong className="text-slate-800">
-                              {gw.public_key ? gw.public_key : 'Not configured yet'}
-                            </strong>
-                          </span>
-                          <span>
-                            Secret Key:{' '}
-                            <strong className="text-slate-800">
-                              {gw.secret_key ? '•••••••• (Configured)' : 'Not set'}
-                            </strong>
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 break-all">
-                          Webhook URL: <strong className="text-slate-700">{webhookUrl}</strong>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0 self-start md:self-auto">
-                        <Button
-                          size="sm"
-                          onClick={() => handleEditGateway(gw)}
-                          leftIcon={<Edit3 className="w-3.5 h-3.5" />}
-                          className="text-xs bg-[#0F7640] hover:bg-[#093322]"
-                        >
-                          Configure Keys
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          </Card>
-
-          {/* Section 3: Email & SMS Notification Channels */}
+          {/* Section 2: Email & SMS Notification Channels */}
           <Card
             header={
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1827,14 +1713,14 @@ export const AdminView: React.FC = () => {
                   </p>
                 </div>
                 <Badge variant="success" size="sm">
-                  {gatewaySettings.filter((g) => !g.gateway_type.startsWith('payment') && !g.gateway_type.startsWith('identity') && g.is_enabled).length} Active
+                  {gatewaySettings.filter((g) => !g.gateway_type.startsWith('payment') && g.is_enabled).length} Active
                 </Badge>
               </div>
             }
           >
             <div className="divide-y divide-slate-100">
               {gatewaySettings
-                .filter((g) => !g.gateway_type.startsWith('payment') && !g.gateway_type.startsWith('identity'))
+                .filter((g) => !g.gateway_type.startsWith('payment'))
                 .map((gw) => (
                   <div key={gw.id} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div className="space-y-1.5 flex-1 min-w-0">
@@ -2454,14 +2340,11 @@ export const AdminView: React.FC = () => {
               </div>
             </div>
 
-            {/* Public Key / Client ID (For payment & UseOneID gateways) */}
-            {(editingGateway.gateway_type.startsWith('payment') ||
-              editingGateway.gateway_type.startsWith('identity')) && (
+            {/* Public Key (For payment gateways) */}
+            {editingGateway.gateway_type.startsWith('payment') && (
               <div className="space-y-1.5">
                 <label className="font-bold text-slate-900 block">
-                  {editingGateway.gateway_type.startsWith('identity')
-                    ? 'UseOneID Client ID:'
-                    : 'Public Key / Merchant ID:'}
+                  Public Key / Merchant ID:
                 </label>
                 <input
                   type="text"
@@ -2469,11 +2352,7 @@ export const AdminView: React.FC = () => {
                   onChange={(e) =>
                     setEditingGateway({ ...editingGateway, public_key: e.target.value })
                   }
-                  placeholder={
-                    editingGateway.gateway_type.startsWith('identity')
-                      ? 'e.g. cid_bf27f8dd65c77b0eec105349'
-                      : 'e.g. pk_live_... or pk_test_...'
-                  }
+                  placeholder="e.g. pk_live_... or pk_test_..."
                   className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640] font-sans"
                 />
               </div>
@@ -2482,9 +2361,7 @@ export const AdminView: React.FC = () => {
             {/* Secret Key / API Key */}
             <div className="space-y-1.5">
               <label className="font-bold text-slate-900 block">
-                {editingGateway.gateway_type.startsWith('identity')
-                  ? 'UseOneID Secret / API Key:'
-                  : 'Secret Key / Private API Key:'}
+                Secret Key / Private API Key:
               </label>
               <input
                 type="text"
@@ -2496,18 +2373,15 @@ export const AdminView: React.FC = () => {
                 className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640] font-sans"
               />
               <p className="text-[10px] text-slate-500">
-                Stored securely server-side. Never shared with students or cached in browser storage.
+                Encrypted securely. Never shared with students or public browsers.
               </p>
             </div>
 
-            {/* Webhook Secret (For payment & UseOneID gateways) */}
-            {(editingGateway.gateway_type.startsWith('payment') ||
-              editingGateway.gateway_type.startsWith('identity')) && (
+            {/* Webhook Secret (For payment gateways) */}
+            {editingGateway.gateway_type.startsWith('payment') && (
               <div className="space-y-1.5">
                 <label className="font-bold text-slate-900 block">
-                  {editingGateway.gateway_type.startsWith('identity')
-                    ? 'UseOneID Webhook Signing Secret:'
-                    : 'Webhook Signature Secret (Optional):'}
+                  Webhook Signature Secret (Optional):
                 </label>
                 <input
                   type="text"
@@ -2515,19 +2389,14 @@ export const AdminView: React.FC = () => {
                   onChange={(e) =>
                     setEditingGateway({ ...editingGateway, webhook_secret: e.target.value })
                   }
-                  placeholder={
-                    editingGateway.gateway_type.startsWith('identity')
-                      ? 'Webhook secret from your UseOneID partner dashboard'
-                      : 'Webhook signing key for instant payment notification'
-                  }
+                  placeholder="Webhook signing key for instant payment notification"
                   className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640] font-sans"
                 />
               </div>
             )}
 
-            {/* Sender Email & Name (For email/SMS channels only) */}
-            {!editingGateway.gateway_type.startsWith('payment') &&
-              !editingGateway.gateway_type.startsWith('identity') && (
+            {/* Sender Email & Name (For email/SMS channels) */}
+            {!editingGateway.gateway_type.startsWith('payment') && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="font-bold text-slate-900 block">Sender Email / Address:</label>

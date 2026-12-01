@@ -30,7 +30,6 @@ import { PrivacyView } from './views/PrivacyView.tsx';
 import { AdmissionStatusView } from './views/AdmissionStatusView.tsx';
 import { PortalHomeView } from './views/PortalHomeView.tsx';
 import { ApplyView } from './views/ApplyView.tsx';
-import { PlatformHQView } from './views/PlatformHQView.tsx';
 
 export const App: React.FC = () => {
   return (
@@ -51,9 +50,6 @@ export const App: React.FC = () => {
 
             {/* Authenticated Application Layout */}
             <Route element={<AppLayout />}>
-              {/* CampusOne Vendor-Only HQ Console (SADMIN only; uses exact same dashboard UI shell) */}
-              <Route path="/hq" element={<PlatformHQView />} />
-              <Route path="/hq/:tab" element={<PlatformHQView />} />
               <Route
                 path="/"
                 element={

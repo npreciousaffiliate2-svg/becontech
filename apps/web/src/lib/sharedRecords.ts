@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { supabase } from './supabase.ts';
-import { getActiveCollegeId } from './tenant.ts';
 
 const writes = new Map<string, number>();
 
@@ -11,13 +10,7 @@ function reportSaveError(kind: string, message: string) {
   window.dispatchEvent(new CustomEvent(SAVE_ERROR_EVENT, { detail: { kind, message } }));
 }
 
-function storageKey(kind: string, collegeId: string): string {
-  return collegeId === 'bethsaida'
-    ? `campusone_shared_${kind}`
-    : `campusone_shared_${collegeId}_${kind}`;
-}
-
-function recordId(kind: string, item: unknown, index: number, collegeId: string): string {
+function recordId(kind: string, item: unknown, index: number): string {
   const row = item as Record<string, unknown> | null;
   const raw =
     row?.id ||
@@ -29,17 +22,16 @@ function recordId(kind: string, item: unknown, index: number, collegeId: string)
     row?.ticketNumber ||
     row?.receiptNumber ||
     `${index}`;
-  const prefix = collegeId === 'bethsaida' ? kind : `${collegeId}:${kind}`;
-  return `${prefix}:${String(raw)}`.slice(0, 180);
+  return `${kind}:${String(raw)}`.slice(0, 180);
 }
 
-async function syncStudentRegister(rows: unknown[], collegeId: string) {
+async function syncStudentRegister(rows: unknown[]) {
   const payload = rows
     .map((item) => item as Record<string, unknown>)
     .filter((item) => item.matricNumber && item.fullName)
     .map((item) => ({
       id: String(item.id || item.matricNumber),
-      college_id: collegeId,
+      college_id: 'bethsaida',
       matric_number: String(item.matricNumber),
       full_name: String(item.fullName),
       email: String(item.email || ''),
@@ -58,10 +50,9 @@ async function syncStudentRegister(rows: unknown[], collegeId: string) {
 }
 
 export async function persistRecords<T>(kind: string, rows: T[]) {
-  const collegeId = getActiveCollegeId();
   // Always persist locally first so data is never lost regardless of RLS or network
   try {
-    localStorage.setItem(storageKey(kind, collegeId), JSON.stringify(rows));
+    localStorage.setItem(`campusone_shared_${kind}`, JSON.stringify(rows));
   } catch (e) {}
 
   // Skip remote table upserts when there is no authenticated Supabase JWT (prevents 401/403 RLS noise on public forms)
@@ -74,13 +65,12 @@ export async function persistRecords<T>(kind: string, rows: T[]) {
     return;
   }
 
-  const writeKey = `${collegeId}:${kind}`;
-  const generation = (writes.get(writeKey) || 0) + 1;
-  writes.set(writeKey, generation);
+  const generation = (writes.get(kind) || 0) + 1;
+  writes.set(kind, generation);
 
   const stamped = rows.map((item, index) => ({
-    id: recordId(kind, item, index, collegeId),
-    college_id: collegeId,
+    id: recordId(kind, item, index),
+    college_id: 'bethsaida',
     record_kind: kind,
     payload: item,
     updated_at: new Date().toISOString(),
@@ -88,13 +78,9 @@ export async function persistRecords<T>(kind: string, rows: T[]) {
 
   if (stamped.length === 0) {
     try {
-      const { error } = await supabase
-        .from('operational_records')
-        .delete()
-        .eq('college_id', collegeId)
-        .eq('record_kind', kind);
+      const { error } = await supabase.from('operational_records').delete().eq('record_kind', kind);
       if (error) reportSaveError(kind, error.message);
-      if (!error && kind === 'sis.students') await syncStudentRegister([], collegeId);
+      if (!error && kind === 'sis.students') await syncStudentRegister([]);
     } catch (e) {}
     return;
   }
@@ -109,38 +95,32 @@ export async function persistRecords<T>(kind: string, rows: T[]) {
     reportSaveError(kind, err?.message || 'Remote sync failed');
     return;
   }
-  if (writes.get(writeKey) !== generation) return;
+  if (writes.get(kind) !== generation) return;
 
   try {
-    const { data: existing } = await supabase
-      .from('operational_records')
-      .select('id')
-      .eq('college_id', collegeId)
-      .eq('record_kind', kind);
+    const { data: existing } = await supabase.from('operational_records').select('id').eq('record_kind', kind);
     const keep = new Set(stamped.map((row) => row.id));
     const stale = (existing || []).map((row) => row.id).filter((id) => !keep.has(id));
     for (let index = 0; index < stale.length; index += 40) {
-      if (writes.get(writeKey) !== generation) return;
+      if (writes.get(kind) !== generation) return;
       await supabase.from('operational_records').delete().in('id', stale.slice(index, index + 40));
     }
   } catch (e) {}
 
-  if (kind === 'sis.students') await syncStudentRegister(rows, collegeId);
+  if (kind === 'sis.students') await syncStudentRegister(rows);
 }
 
 export async function loadRecords<T>(kind: string): Promise<T[] | null> {
-  const collegeId = getActiveCollegeId();
   try {
     const { data, error } = await supabase
       .from('operational_records')
       .select('payload')
-      .eq('college_id', collegeId)
       .eq('record_kind', kind)
       .order('updated_at', { ascending: true });
     if (!error && data && data.length > 0) {
       const loaded = data.map((row) => row.payload as T);
       try {
-        localStorage.setItem(storageKey(kind, collegeId), JSON.stringify(loaded));
+        localStorage.setItem(`campusone_shared_${kind}`, JSON.stringify(loaded));
       } catch (e) {}
       return loaded;
     }
@@ -148,7 +128,7 @@ export async function loadRecords<T>(kind: string): Promise<T[] | null> {
 
   // Local fallback
   try {
-    const local = localStorage.getItem(storageKey(kind, collegeId));
+    const local = localStorage.getItem(`campusone_shared_${kind}`);
     if (local) return JSON.parse(local) as T[];
   } catch (e) {}
   return null;
@@ -160,16 +140,11 @@ export function useSharedRecords<T>(kind: string, _seed?: T[]): [T[], Dispatch<S
 
   useEffect(() => {
     let cancel = false;
-    const collegeId = getActiveCollegeId();
     loadRecords<T>(kind).then(async (remote) => {
       if (cancel) return;
       let rows = remote ?? [];
       if (rows.length === 0 && kind === 'sis.students') {
-        const { data } = await supabase
-          .from('students')
-          .select('*')
-          .eq('college_id', collegeId)
-          .order('full_name');
+        const { data } = await supabase.from('students').select('*').order('full_name');
         rows = ((data || []) as Record<string, unknown>[]).map((row) => {
           const details = (row.details && typeof row.details === 'object' ? row.details : {}) as Record<string, unknown>;
           return {

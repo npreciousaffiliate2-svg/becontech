@@ -1,7 +1,6 @@
 interface ApiRequest {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
-  query?: Record<string, string | string[] | undefined>;
   body?: any;
 }
 
@@ -33,7 +32,7 @@ async function verifyAdminCaller(
   req: ApiRequest,
   supabaseUrl: string,
   serviceRoleKey: string
-): Promise<{ ok: boolean; email?: string; role?: string; collegeId?: string; error?: string; status?: number }> {
+): Promise<{ ok: boolean; email?: string; role?: string; error?: string; status?: number }> {
   const authHeader = String(req.headers.authorization || req.headers.Authorization || '');
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) {
@@ -57,7 +56,7 @@ async function verifyAdminCaller(
   }
 
   const profRes = await fetch(
-    `${supabaseUrl}/rest/v1/profiles?email=ilike.${encodeURIComponent(callerEmail)}&select=role,status,college_id&limit=1`,
+    `${supabaseUrl}/rest/v1/profiles?email=ilike.${encodeURIComponent(callerEmail)}&select=role,status&limit=1`,
     {
       headers: {
         apikey: serviceRoleKey,
@@ -69,18 +68,17 @@ async function verifyAdminCaller(
   if (!profRes.ok) {
     return { ok: false, status: 403, error: 'Could not verify administrator permissions.' };
   }
-  const profiles: { role?: string; status?: string; college_id?: string }[] = await profRes.json();
+  const profiles: { role?: string; status?: string }[] = await profRes.json();
   const caller = profiles[0];
   if (!caller?.role || !ALLOWED_ADMIN_ROLES.has(caller.role) || caller.status === 'SUSPENDED' || caller.status === 'EXITED') {
     return { ok: false, status: 403, error: 'Only Super Admin, Provost, or Registrar can manage user accounts.' };
   }
-  return { ok: true, email: callerEmail, role: caller.role, collegeId: caller.college_id || 'bethsaida' };
+  return { ok: true, email: callerEmail, role: caller.role };
 }
 
 async function recordAdminAudit(
   supabaseUrl: string,
   serviceRoleKey: string,
-  collegeId: string,
   actorEmail: string,
   actorRole: string,
   action: string,
@@ -98,7 +96,7 @@ async function recordAdminAudit(
       },
       body: JSON.stringify({
         id: `aud-usr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        college_id: collegeId || 'bethsaida',
+        college_id: 'bethsaida',
         actor_id: actorEmail,
         actor_role: actorRole,
         action,
@@ -145,17 +143,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     });
   }
 
-  // ─── GET: List User Accounts (scoped to active school tenant) ───
+  // ─── GET: List User Accounts ───
   if (req.method === 'GET') {
-    const requestedCollege =
-      authCheck.role === 'SADMIN' && req.query?.collegeId
-        ? String(Array.isArray(req.query.collegeId) ? req.query.collegeId[0] : req.query.collegeId)
-            .trim()
-            .toLowerCase()
-        : authCheck.collegeId || 'bethsaida';
-
     const listRes = await fetch(
-      `${supabaseUrl}/rest/v1/profiles?college_id=eq.${encodeURIComponent(requestedCollege)}&select=id,auth_user_id,college_id,email,full_name,role,department_code,matric_number,phone,status,offboarded_at,offboard_reason,created_at&order=created_at.desc`,
+      `${supabaseUrl}/rest/v1/profiles?select=id,auth_user_id,email,full_name,role,department_code,matric_number,phone,status,offboarded_at,offboard_reason,created_at&order=created_at.desc`,
       {
         headers: {
           apikey: serviceRoleKey,
@@ -245,15 +236,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
     }
 
-    const targetCollegeId =
-      authCheck.role === 'SADMIN' && body.collegeId
-        ? String(body.collegeId).trim().toLowerCase()
-        : authCheck.collegeId || 'bethsaida';
-
     const profileRow = {
       id: authCreated.id,
       auth_user_id: authCreated.id,
-      college_id: targetCollegeId,
+      college_id: 'bethsaida',
       email,
       full_name: fullName,
       role,
@@ -284,12 +270,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     await recordAdminAudit(
       supabaseUrl,
       serviceRoleKey,
-      targetCollegeId,
       authCheck.email || 'admin',
       authCheck.role || 'SADMIN',
       'ADMIN_USER_PROVISIONED',
       email,
-      { fullName, role, departmentCode, matricNumber, collegeId: targetCollegeId }
+      { fullName, role, departmentCode, matricNumber }
     );
 
     const saved = await profInsert.json();
@@ -317,7 +302,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     const findRes = await fetch(
-      `${supabaseUrl}/rest/v1/profiles?email=ilike.${encodeURIComponent(email)}&select=id,auth_user_id,college_id,email,full_name,role,status&limit=1`,
+      `${supabaseUrl}/rest/v1/profiles?email=ilike.${encodeURIComponent(email)}&select=id,auth_user_id,email,full_name,role,status&limit=1`,
       {
         headers: {
           apikey: serviceRoleKey,
@@ -333,12 +318,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return res.status(404).json({
         success: false,
         error: { code: 'USER_NOT_FOUND', message: `No user account found for ${email}.` },
-      });
-    }
-    if (authCheck.role !== 'SADMIN' && target.college_id && target.college_id !== authCheck.collegeId) {
-      return res.status(403).json({
-        success: false,
-        error: { code: 'CROSS_TENANT_FORBIDDEN', message: 'You can only manage accounts belonging to your institution.' },
       });
     }
 
@@ -438,7 +417,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     await recordAdminAudit(
       supabaseUrl,
       serviceRoleKey,
-      target.college_id || authCheck.collegeId || 'bethsaida',
       authCheck.email || 'admin',
       authCheck.role || 'SADMIN',
       auditAction,
