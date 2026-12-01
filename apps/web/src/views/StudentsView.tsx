@@ -492,10 +492,12 @@ export const StudentsView: React.FC = () => {
       return;
     }
 
+    const activeSessionYear = (schoolProfile?.activeSession || '2026/2027').split('/')[0].replace(/\D/g, '') || '2026';
     const nextSerial = Math.floor(100 + Math.random() * 899);
-    const matricNumber = `${newStudentForm.programmeCode}/2026/0${nextSerial}`;
+    const matricNumber = `${newStudentForm.programmeCode}/${activeSessionYear}/0${nextSerial}`;
 
     const deptMap: Record<string, { dept: string; name: string }> = {
+      CHE: { dept: 'CHE', name: 'Community Health Extension Worker (CHEW)' },
       CHEW: { dept: 'CHE', name: 'Community Health Extension Worker (CHEW)' },
       JCHEW: { dept: 'CHE', name: 'Junior Community Health Extension Worker (JCHEW)' },
       MLT: { dept: 'MLT', name: 'Medical Laboratory Technician (MLT)' },
@@ -505,10 +507,15 @@ export const StudentsView: React.FC = () => {
       EHT: { dept: 'EHT', name: 'Environmental Health Technology (EHT)' },
     };
 
-    const progInfo = deptMap[newStudentForm.programmeCode] || deptMap.CHEW;
+    const matchedDept = departments.find((d) => d.code === newStudentForm.programmeCode);
+    const progInfo = deptMap[newStudentForm.programmeCode] || (
+      matchedDept
+        ? { dept: matchedDept.code, name: matchedDept.name }
+        : deptMap.CHEW
+    );
 
     const newStudent: Student = {
-      id: `stu-${Date.now().toString().slice(-4)}`,
+      id: `stu-${Date.now().toString().slice(-6)}`,
       matricNumber,
       fullName: newStudentForm.fullName,
       email: newStudentForm.email,
@@ -517,11 +524,11 @@ export const StudentsView: React.FC = () => {
       stateOfOrigin: newStudentForm.stateOfOrigin,
       lga: newStudentForm.lga || 'Ibadan North',
       departmentCode: progInfo.dept,
-      department: `Department of ${progInfo.name}`,
+      department: matchedDept?.name || `Department of ${progInfo.name}`,
       programmeCode: newStudentForm.programmeCode,
       programme: progInfo.name,
       level: newStudentForm.level as any,
-      session: '2026/2027',
+      session: (schoolProfile?.activeSession || '2026/2027').replace(/\s*Academic Session\s*/i, '').trim(),
       bloodGroup: newStudentForm.bloodGroup as any,
       genotype: newStudentForm.genotype as any,
       hepatitisBStatus: newStudentForm.hepatitisBStatus as any,

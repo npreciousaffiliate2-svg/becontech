@@ -419,8 +419,8 @@ export const StaffView: React.FC = () => {
 
     setIsProvisioningStaff(true);
     const newStaff: StaffMember = {
-      id: `stf-0${staffMembers.length + 1}`,
-      staffId: `${schoolProfile?.institutionAcronym || 'BCHT'}/ACAD/00${staffMembers.length + 1}`,
+      id: `stf-${Date.now().toString().slice(-6)}`,
+      staffId: `${schoolProfile?.institutionAcronym || 'BCHT'}/ACAD/${String(staffMembers.length + 1).padStart(4, '0')}`,
       fullName: newStaffName.trim(),
       credentials: newStaffCredentials.trim() || 'BSc, MSc',
       designation: newStaffDesignation.trim() || 'Lecturer II',
