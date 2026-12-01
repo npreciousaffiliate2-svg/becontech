@@ -49,11 +49,11 @@ export const App: React.FC = () => {
             <Route path="/terms" element={<TermsView />} />
             <Route path="/privacy" element={<PrivacyView />} />
 
-            {/* CampusOne Vendor-Only HQ Console (SADMIN only; schools redirected to '/') */}
-            <Route path="/hq" element={<PlatformHQView />} />
-
             {/* Authenticated Application Layout */}
             <Route element={<AppLayout />}>
+              {/* CampusOne Vendor-Only HQ Console (SADMIN only; uses exact same dashboard UI shell) */}
+              <Route path="/hq" element={<PlatformHQView />} />
+              <Route path="/hq/:tab" element={<PlatformHQView />} />
               <Route
                 path="/"
                 element={

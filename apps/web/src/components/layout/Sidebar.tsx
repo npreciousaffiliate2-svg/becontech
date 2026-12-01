@@ -84,6 +84,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       group: 'General',
       items: [
+        ...(isSuperAdmin
+          ? [
+              {
+                name: 'Platform HQ',
+                path: '/hq',
+                icon: <Building2 size={19} />,
+                subItems: [
+                  { name: 'Platform Overview', path: '/hq' },
+                  { name: 'Onboarded Schools', path: '/hq/schools' },
+                  { name: 'All Platform Users', path: '/hq/users' },
+                  { name: 'Global Support Queue', path: '/hq/support' },
+                  { name: 'Global Audit Trail', path: '/hq/audit' },
+                ],
+              },
+            ]
+          : []),
         { name: 'Overview', path: '/', icon: <LayoutDashboard size={19} /> },
         {
           name: 'Analytics',
@@ -368,6 +384,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Filter navigation groups based on active persona's allowedModules
   const allowedPaths = new Set(persona?.allowedModules || ['/']);
+  if (isSuperAdmin) allowedPaths.add('/hq');
   const filteredNavGroups: NavGroup[] = navGroups
     .map((group) => ({
       ...group,

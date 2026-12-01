@@ -33,6 +33,15 @@ interface NotificationItem {
 }
 
 const ROUTE_MAP: Record<string, { module: string; tabs: Record<string, string> }> = {
+  '/hq': {
+    module: 'Platform HQ',
+    tabs: {
+      schools: 'Onboarded Schools',
+      users: 'All Platform Users',
+      support: 'Global Support Queue',
+      audit: 'Global Audit Trail',
+    },
+  },
   '/departments': {
     module: 'Departments',
     tabs: {
