@@ -111,17 +111,13 @@ export const AdminView: React.FC = () => {
     ? 'security'
     : routeTab === 'users'
     ? 'users'
-    : routeTab === 'schools'
-    ? 'schools'
-    : routeTab || 'audit') as 'audit' | 'users' | 'rbac' | 'tenant' | 'security' | 'schools';
+    : routeTab || 'audit') as 'audit' | 'users' | 'rbac' | 'tenant' | 'security';
 
   const handleTabChange = (id: string) => {
     if (id === 'audit') {
       navigate('/settings');
     } else if (id === 'users') {
       navigate('/settings/users');
-    } else if (id === 'schools') {
-      navigate('/settings/schools');
     } else if (id === 'rbac') {
       navigate('/settings/permissions');
     } else if (id === 'tenant') {

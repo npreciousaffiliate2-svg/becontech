@@ -145,14 +145,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     });
   }
 
-  // ─── GET: List User Accounts (scoped to active school tenant) ───
+  // ─── GET: List User Accounts (strictly scoped to caller's own school) ───
   if (req.method === 'GET') {
-    const requestedCollege =
-      authCheck.role === 'SADMIN' && req.query?.collegeId
-        ? String(Array.isArray(req.query.collegeId) ? req.query.collegeId[0] : req.query.collegeId)
-            .trim()
-            .toLowerCase()
-        : authCheck.collegeId || 'bethsaida';
+    const requestedCollege = authCheck.collegeId || 'bethsaida';
 
     const listRes = await fetch(
       `${supabaseUrl}/rest/v1/profiles?college_id=eq.${encodeURIComponent(requestedCollege)}&select=id,auth_user_id,college_id,email,full_name,role,department_code,matric_number,phone,status,offboarded_at,offboard_reason,created_at&order=created_at.desc`,
@@ -245,10 +240,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
     }
 
-    const targetCollegeId =
-      authCheck.role === 'SADMIN' && body.collegeId
-        ? String(body.collegeId).trim().toLowerCase()
-        : authCheck.collegeId || 'bethsaida';
+    const targetCollegeId = authCheck.collegeId || 'bethsaida';
 
     const profileRow = {
       id: authCreated.id,
@@ -335,7 +327,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         error: { code: 'USER_NOT_FOUND', message: `No user account found for ${email}.` },
       });
     }
-    if (authCheck.role !== 'SADMIN' && target.college_id && target.college_id !== authCheck.collegeId) {
+    if (target.college_id && target.college_id !== authCheck.collegeId) {
       return res.status(403).json({
         success: false,
         error: { code: 'CROSS_TENANT_FORBIDDEN', message: 'You can only manage accounts belonging to your institution.' },

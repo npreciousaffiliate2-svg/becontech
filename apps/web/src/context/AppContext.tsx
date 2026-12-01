@@ -1520,15 +1520,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!error && profile?.role) {
           const verifiedRole = profile.role as RoleCode;
           setAuthenticatedRole(verifiedRole);
-          // Strict tenant binding: non-SADMIN users are ALWAYS bound to their own institution's college_id
+          // Strict tenant binding: every school user (including school SADMIN) is locked to their own institution
           if (profile.college_id) {
-            const urlHasOverride =
-              typeof window !== 'undefined' &&
-              Boolean(new URLSearchParams(window.location.search).get('school'));
-            if (verifiedRole !== 'SADMIN' || !urlHasOverride) {
-              const bound = setActiveCollegeId(profile.college_id);
-              setActiveCollegeIdState(bound);
-            }
+            const bound = setActiveCollegeId(profile.college_id);
+            setActiveCollegeIdState(bound);
           }
           try {
             localStorage.setItem('campusone_auth_role', verifiedRole);

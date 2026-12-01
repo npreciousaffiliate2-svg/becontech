@@ -546,8 +546,9 @@ const HQShell: React.FC = () => {
 
       {/* ─── MAIN CONTENT SHELL (Identical Topbar + Padding to apps/web) ─── */}
       <div
-        className="flex-1 flex flex-col min-w-0 transition-all duration-200"
-        style={{ paddingLeft: typeof window !== 'undefined' && window.innerWidth >= 1024 ? (isCollapsed ? '68px' : '260px') : undefined }}
+        className={`flex-1 flex flex-col min-w-0 transition-all duration-200 ${
+          isCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[260px]'
+        }`}
       >
         <header className="h-14 bg-white border-b border-slate-200 sticky top-0 z-30 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
