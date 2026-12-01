@@ -2228,6 +2228,35 @@ export const AdminView: React.FC = () => {
             </div>
           </div>
 
+          <div className="space-y-3 pt-3 border-t border-slate-100">
+            <div className="space-y-1">
+              <label className="font-bold text-slate-900 block">Custom Privacy Policy (Optional):</label>
+              <p className="text-[11px] text-slate-500">
+                Leave blank to automatically use the dynamic Privacy Policy tailored to your school.
+              </p>
+              <textarea
+                rows={4}
+                value={editSchoolForm.privacyPolicyText || ''}
+                onChange={(e) => setEditSchoolForm({ ...editSchoolForm, privacyPolicyText: e.target.value })}
+                placeholder="Paste your institution's custom Privacy Policy here, or leave blank for the default policy..."
+                className="w-full p-2.5 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="font-bold text-slate-900 block">Custom Terms of Service (Optional):</label>
+              <p className="text-[11px] text-slate-500">
+                Leave blank to automatically use the dynamic Terms of Service tailored to your school.
+              </p>
+              <textarea
+                rows={4}
+                value={editSchoolForm.termsOfServiceText || ''}
+                onChange={(e) => setEditSchoolForm({ ...editSchoolForm, termsOfServiceText: e.target.value })}
+                placeholder="Paste your institution's custom Terms of Service here, or leave blank for the default terms..."
+                className="w-full p-2.5 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+              />
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
             <div className="space-y-1.5">
               <label className="font-bold text-slate-900 block">Min Attendance Cutoff (%):</label>

@@ -77,6 +77,8 @@ export interface SchoolProfile {
   maintenanceTitle?: string;
   maintenanceMessage?: string;
   maintenanceEta?: string;
+  privacyPolicyText?: string;
+  termsOfServiceText?: string;
 }
 
 export interface DepartmentItem {
@@ -1286,6 +1288,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             t.maintenance_message ||
             'The school portal is currently undergoing scheduled maintenance and system upgrades. Normal access will resume shortly.',
           maintenanceEta: t.maintenance_eta || 'Within 2 hours',
+          privacyPolicyText: t.privacy_policy_text || '',
+          termsOfServiceText: t.terms_of_service_text || '',
         };
       });
   };
@@ -1344,6 +1348,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               maintenanceTitle: hostTenant.maintenanceTitle || base.maintenanceTitle,
               maintenanceMessage: hostTenant.maintenanceMessage || base.maintenanceMessage,
               maintenanceEta: hostTenant.maintenanceEta || base.maintenanceEta,
+              privacyPolicyText: (hostTenant.privacyPolicyText || '').trim(),
+              termsOfServiceText: (hostTenant.termsOfServiceText || '').trim(),
             };
           });
         }
@@ -1806,6 +1812,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updates.maintenanceTitle !== undefined) payload.maintenance_title = updates.maintenanceTitle;
       if (updates.maintenanceMessage !== undefined) payload.maintenance_message = updates.maintenanceMessage;
       if (updates.maintenanceEta !== undefined) payload.maintenance_eta = updates.maintenanceEta;
+      if (updates.privacyPolicyText !== undefined) payload.privacy_policy_text = updates.privacyPolicyText;
+      if (updates.termsOfServiceText !== undefined) payload.terms_of_service_text = updates.termsOfServiceText;
 
       const { data: savedRows, error } = await supabase
         .from('tenant_settings')

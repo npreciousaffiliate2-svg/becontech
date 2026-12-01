@@ -143,8 +143,36 @@ const HQShell: React.FC = () => {
     companyLogoUrl: '',
   });
   const [savingProfile, setSavingProfile] = useState(false);
+  const [profileTab, setProfileTab] = useState<'details' | 'branding' | 'security'>('details');
+  const [newHqPassword, setNewHqPassword] = useState('');
+  const [confirmHqPassword, setConfirmHqPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const companyLogoInputRef = useRef<HTMLInputElement>(null);
+
+  const handleUpdateHqPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newHqPassword.length < 8) {
+      showToast({ type: 'warning', title: 'Password Too Short', message: 'Password must be at least 8 characters.' });
+      return;
+    }
+    if (newHqPassword !== confirmHqPassword) {
+      showToast({ type: 'warning', title: 'Passwords Do Not Match', message: 'Confirm password must match the new password.' });
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newHqPassword });
+      if (error) throw error;
+      setNewHqPassword('');
+      setConfirmHqPassword('');
+      showToast({ type: 'success', title: 'Password Updated', message: 'Your password has been changed.' });
+    } catch (err: any) {
+      showToast({ type: 'danger', title: 'Update Failed', message: err?.message || 'Could not update password.' });
+    } finally {
+      setSavingPassword(false);
+    }
+  };
 
   // HQ Team Modal state
   const [showAddTeamModal, setShowAddTeamModal] = useState(false);
@@ -437,7 +465,7 @@ const HQShell: React.FC = () => {
     );
   }
 
-  // ─── PRIVATE CAMPUSONE HQ LOGIN ───
+  // ─── ONECAMPUSOS HQ LOGIN ───
   if (!signedIn || !snapshot) {
     return (
       <div className="min-h-screen w-full flex bg-white font-sans">
@@ -452,35 +480,35 @@ const HQShell: React.FC = () => {
               </div>
               <div>
                 <span className="text-xl font-extrabold tracking-wider uppercase block leading-none">
-                  OneCampusOS HQ
+                  OneCampusOS
                 </span>
                 <span className="text-[11px] text-emerald-200 block mt-1">
-                  Private Platform Control Plane — Checker Web Services
+                  School Management Platform
                 </span>
               </div>
             </div>
 
             <div className="space-y-4 my-auto">
               <h2 className="text-3xl font-extrabold tracking-tight leading-tight">
-                360° Multi-Institution Control Plane.
+                Manage all your institutions in one place.
               </h2>
               <p className="text-sm text-emerald-100/85 leading-relaxed">
-                Provision isolated school instances for Health Colleges, Polytechnics, Universities, and Private Schools — while every school runs independently with zero awareness of other institutions.
+                Launch and manage dedicated portals for colleges, polytechnics, universities, and private schools from a unified dashboard.
               </p>
               <div className="space-y-3 pt-2 text-xs text-emerald-100/80">
                 <div className="flex items-center gap-2.5">
-                  <LockKeyhole className="w-4 h-4 text-[#13A348] shrink-0" />
-                  <span>Restricted strictly to verified Platform Owners.</span>
+                  <Building2 className="w-4 h-4 text-[#13A348] shrink-0" />
+                  <span>Fast school onboarding with custom branding and domains.</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <Building2 className="w-4 h-4 text-[#FEC10A] shrink-0" />
-                  <span>1-click school provisioning with isolated School Super Admins.</span>
+                  <ShieldCheck className="w-4 h-4 text-[#FEC10A] shrink-0" />
+                  <span>Independent workspaces for students, staff, and administrators.</span>
                 </div>
               </div>
             </div>
 
             <div className="border-t border-white/10 pt-4 text-xs text-emerald-100/60">
-              Internal Vendor Console • Not accessible to client institutions
+              &copy; {new Date().getFullYear()} OneCampusOS
             </div>
           </div>
         </div>
@@ -489,20 +517,20 @@ const HQShell: React.FC = () => {
           <div className="w-full max-w-md space-y-6">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                Sign in to OneCampusOS HQ
+                Sign in to OneCampusOS
               </h1>
               <p className="text-xs text-slate-500 mt-1">
-                Platform Owner credentials required. School accounts are not permitted.
+                Enter your email and password to continue.
               </p>
             </div>
 
             <form onSubmit={handleLogin} className="space-y-4">
               <Input
-                label="Platform Owner Email"
+                label="Email"
                 type="email"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="checkerwebofficial@gmail.com"
+                placeholder="you@onecampusos.com"
                 required
               />
 
@@ -532,7 +560,7 @@ const HQShell: React.FC = () => {
                 isLoading={loginLoading}
                 className="w-full h-10 text-sm bg-[#0F7640] hover:bg-[#093322]"
               >
-                Sign In to Control Plane
+                Sign In
               </Button>
             </form>
           </div>
@@ -1280,30 +1308,34 @@ const HQShell: React.FC = () => {
             </div>
           )}
 
-          {/* ─── PROFILE & COMPANY BRANDING SETTINGS ─── */}
+          {/* ─── MY PROFILE (Matching My Profile & Account Layout) ─── */}
           {activeRoute === 'profile' && (
-            <form onSubmit={handleSaveProfile} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">My Platform Owner Profile</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Update your personal display name, phone number, and profile photo.
-                  </p>
-                </div>
+            <div className="space-y-6">
+              <div className="border-b border-slate-200 pb-4">
+                <h1 className="text-xl font-bold text-slate-900 tracking-tight">My Profile</h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Manage your personal details, company logo, and password.
+                </p>
+              </div>
 
-                <div className="flex items-center gap-4">
-                  {profileForm.avatarUrl ? (
-                    <img
-                      src={profileForm.avatarUrl}
-                      alt="Profile Avatar"
-                      className="w-16 h-16 rounded-[4px] object-cover border border-slate-200"
-                    />
-                  ) : (
-                    <div className="w-16 h-16 rounded-[4px] bg-[#0F7640] text-white flex items-center justify-center text-lg font-bold">
-                      {getInitials(profileForm.fullName)}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Left Column: Avatar & Summary Card */}
+                <div>
+                  <Card className="p-5 bg-white border border-slate-200 rounded-[4px] shadow-sm text-center">
+                    <div className="w-28 h-28 mx-auto rounded-[4px] overflow-hidden border-2 border-slate-200 bg-slate-100 flex items-center justify-center shadow-sm">
+                      {profileForm.avatarUrl ? (
+                        <img
+                          src={profileForm.avatarUrl}
+                          alt={profileForm.fullName || 'Profile Avatar'}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-[#0F7640] text-white flex items-center justify-center font-bold text-2xl">
+                          {getInitials(profileForm.fullName)}
+                        </div>
+                      )}
                     </div>
-                  )}
-                  <div className="space-y-1.5">
+
                     <input
                       ref={avatarInputRef}
                       type="file"
@@ -1311,97 +1343,204 @@ const HQShell: React.FC = () => {
                       className="hidden"
                       onChange={(e) => void handleImageUpload(e.target.files?.[0], 'avatarUrl')}
                     />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => avatarInputRef.current?.click()}
-                    >
-                      <Upload size={13} />
-                      <span>Upload Profile Photo</span>
-                    </Button>
-                    <p className="text-[11px] text-slate-400">PNG, JPG, or WebP. Shown in the top-right bar.</p>
-                  </div>
-                </div>
 
-                <Input
-                  label="Full Name"
-                  value={profileForm.fullName}
-                  onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
-                  required
-                />
-                <Input label="Email Address" value={owner?.email || ''} disabled />
-                <Input
-                  label="Phone Number"
-                  placeholder="+234 800 000 0000"
-                  value={profileForm.phone}
-                  onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                />
-              </Card>
-
-              <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4 flex flex-col justify-between">
-                <div className="space-y-4">
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900">Company Branding (HQ Sidebar)</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Set your company name and logo for this private Control Plane.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-4">
-                    {profileForm.companyLogoUrl ? (
-                      <img
-                        src={profileForm.companyLogoUrl}
-                        alt="Company Logo"
-                        className="w-16 h-16 rounded-[4px] object-contain bg-white border border-slate-200 p-1"
-                      />
-                    ) : (
-                      <div className="w-16 h-16 rounded-[4px] bg-slate-100 border border-slate-200 text-slate-400 flex items-center justify-center">
-                        <Building2 size={24} />
-                      </div>
-                    )}
-                    <div className="space-y-1.5">
-                      <input
-                        ref={companyLogoInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={(e) => void handleImageUpload(e.target.files?.[0], 'companyLogoUrl')}
-                      />
+                    <div className="flex items-center justify-center gap-2 mt-4">
                       <Button
                         type="button"
                         size="sm"
                         variant="secondary"
-                        onClick={() => companyLogoInputRef.current?.click()}
+                        onClick={() => avatarInputRef.current?.click()}
                       >
                         <Upload size={13} />
-                        <span>Upload Company Logo</span>
+                        <span>Change Photo</span>
                       </Button>
-                      <p className="text-[11px] text-slate-400">Displayed in the top-left HQ sidebar.</p>
+                      {profileForm.avatarUrl && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setProfileForm((p) => ({ ...p, avatarUrl: '' }))}
+                          className="text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                        >
+                          Remove
+                        </Button>
+                      )}
                     </div>
+                    <p className="text-[11px] text-slate-400 mt-1.5">PNG, JPG, or WebP (Max 2MB)</p>
+
+                    <div className="mt-5 pt-4 border-t border-slate-100 text-left space-y-2.5 text-xs">
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Full Name</span>
+                        <span className="font-bold text-slate-900">{profileForm.fullName || owner?.full_name || '—'}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Role</span>
+                        <Badge variant="success" size="sm" className="mt-0.5">
+                          {owner?.role || 'OWNER'}
+                        </Badge>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Email</span>
+                        <span className="font-medium text-slate-700">{owner?.email || '—'}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Company</span>
+                        <span className="font-medium text-slate-700">{profileForm.companyName || 'OneCampusOS'}</span>
+                      </div>
+                    </div>
+                  </Card>
+                </div>
+
+                {/* Right Column: Tabbed Settings */}
+                <div className="lg:col-span-2 space-y-4">
+                  <div className="flex items-center gap-1 border-b border-slate-200">
+                    {(
+                      [
+                        { id: 'details', label: 'Personal Details' },
+                        { id: 'branding', label: 'Company Branding' },
+                        { id: 'security', label: 'Security' },
+                      ] as const
+                    ).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setProfileTab(t.id)}
+                        className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
+                          profileTab === t.id
+                            ? 'border-[#0F7640] text-[#0F7640]'
+                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
                   </div>
 
-                  <Input
-                    label="Company / Platform Name"
-                    placeholder="OneCampusOS HQ"
-                    value={profileForm.companyName}
-                    onChange={(e) => setProfileForm({ ...profileForm, companyName: e.target.value })}
-                    required
-                  />
-                </div>
+                  {profileTab === 'details' && (
+                    <Card className="p-5 bg-white border border-slate-200 rounded-[4px] shadow-sm">
+                      <form onSubmit={handleSaveProfile} className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <Input
+                            label="Full Name"
+                            value={profileForm.fullName}
+                            onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                            required
+                          />
+                          <Input label="Email Address" value={owner?.email || ''} disabled />
+                        </div>
+                        <Input
+                          label="Phone Number"
+                          placeholder="+234 800 000 0000"
+                          value={profileForm.phone}
+                          onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                        />
+                        <div className="pt-3 border-t border-slate-100 flex justify-end">
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            className="bg-[#0F7640] hover:bg-[#093322]"
+                            isLoading={savingProfile}
+                          >
+                            Save Changes
+                          </Button>
+                        </div>
+                      </form>
+                    </Card>
+                  )}
 
-                <div className="pt-4 border-t border-slate-200 flex justify-end">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    className="bg-[#0F7640] hover:bg-[#093322]"
-                    isLoading={savingProfile}
-                  >
-                    Save Profile &amp; Company Branding
-                  </Button>
+                  {profileTab === 'branding' && (
+                    <Card className="p-5 bg-white border border-slate-200 rounded-[4px] shadow-sm">
+                      <form onSubmit={handleSaveProfile} className="space-y-4">
+                        <div className="flex items-center gap-4">
+                          {profileForm.companyLogoUrl ? (
+                            <img
+                              src={profileForm.companyLogoUrl}
+                              alt="Company Logo"
+                              className="w-16 h-16 rounded-[4px] object-contain bg-white border border-slate-200 p-1"
+                            />
+                          ) : (
+                            <div className="w-16 h-16 rounded-[4px] bg-slate-100 border border-slate-200 text-slate-400 flex items-center justify-center">
+                              <Building2 size={24} />
+                            </div>
+                          )}
+                          <div className="space-y-1.5">
+                            <input
+                              ref={companyLogoInputRef}
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              className="hidden"
+                              onChange={(e) => void handleImageUpload(e.target.files?.[0], 'companyLogoUrl')}
+                            />
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => companyLogoInputRef.current?.click()}
+                            >
+                              <Upload size={13} />
+                              <span>Upload Logo</span>
+                            </Button>
+                            <p className="text-[11px] text-slate-400">Displayed in the top-left sidebar.</p>
+                          </div>
+                        </div>
+
+                        <Input
+                          label="Company Name"
+                          placeholder="OneCampusOS"
+                          value={profileForm.companyName}
+                          onChange={(e) => setProfileForm({ ...profileForm, companyName: e.target.value })}
+                          required
+                        />
+
+                        <div className="pt-3 border-t border-slate-100 flex justify-end">
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            className="bg-[#0F7640] hover:bg-[#093322]"
+                            isLoading={savingProfile}
+                          >
+                            Save Changes
+                          </Button>
+                        </div>
+                      </form>
+                    </Card>
+                  )}
+
+                  {profileTab === 'security' && (
+                    <Card className="p-5 bg-white border border-slate-200 rounded-[4px] shadow-sm">
+                      <form onSubmit={handleUpdateHqPassword} className="space-y-4">
+                        <Input
+                          label="New Password"
+                          type="password"
+                          placeholder="Minimum 8 characters"
+                          value={newHqPassword}
+                          onChange={(e) => setNewHqPassword(e.target.value)}
+                          required
+                        />
+                        <Input
+                          label="Confirm New Password"
+                          type="password"
+                          placeholder="Re-enter new password"
+                          value={confirmHqPassword}
+                          onChange={(e) => setConfirmHqPassword(e.target.value)}
+                          required
+                        />
+                        <div className="pt-3 border-t border-slate-100 flex justify-end">
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            className="bg-[#0F7640] hover:bg-[#093322]"
+                            isLoading={savingPassword}
+                          >
+                            Update Password
+                          </Button>
+                        </div>
+                      </form>
+                    </Card>
+                  )}
                 </div>
-              </Card>
-            </form>
+              </div>
+            </div>
           )}
         </main>
       </div>

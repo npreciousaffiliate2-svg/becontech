@@ -21,6 +21,8 @@ export interface ResolvedTenantInfo {
   maintenanceTitle?: string | null;
   maintenanceMessage?: string | null;
   maintenanceEta?: string | null;
+  privacyPolicyText?: string | null;
+  termsOfServiceText?: string | null;
 }
 
 const TENANT_STORAGE_KEY = 'campusone_active_college_id';
