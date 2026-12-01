@@ -1222,7 +1222,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         minInstallmentPercent: Number(t.min_installment_percent) || prev.minInstallmentPercent,
         maxInstallments: Number(t.max_installments) || prev.maxInstallments,
         studentIdCardFeeKobo: Number(t.student_id_card_fee_kobo) || prev.studentIdCardFeeKobo,
-        logoUrl: t.logo_url || prev.logoUrl,
+        logoUrl: t.logo_url || (t.college_id === 'bethsaida' ? prev.logoUrl : ''),
         maintenanceMode: t.maintenance_mode ?? prev.maintenanceMode ?? false,
         maintenanceTitle: t.maintenance_title || prev.maintenanceTitle || 'Scheduled System Maintenance',
         maintenanceMessage:
@@ -1264,7 +1264,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             customDomain: hostTenant.customDomain,
             primaryColor: hostTenant.primaryColor || prev.primaryColor,
             sidebarColor: hostTenant.sidebarColor || prev.sidebarColor,
-            logoUrl: hostTenant.logoUrl || prev.logoUrl,
+            logoUrl: hostTenant.logoUrl || (resolvedCollegeId === 'bethsaida' ? prev.logoUrl : ''),
             activeSession: hostTenant.activeSession || prev.activeSession,
             activeSemester: hostTenant.activeSemester || prev.activeSemester,
           }));
@@ -1361,6 +1361,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               createdAt: row.created_at,
             }))
           );
+        } else {
+          setLedgerEntries([]);
         }
 
         if (receiptsRes.data && receiptsRes.data.length > 0) {
@@ -1384,6 +1386,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               issuer: row.issuer,
             }))
           );
+        } else {
+          setReceipts([]);
         }
 
         if (auditsRes.data && auditsRes.data.length > 0) {
@@ -1405,6 +1409,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }));
           auditLogsRef.current = loadedAudits;
           setAuditLogs(loadedAudits);
+        } else {
+          auditLogsRef.current = [];
+          setAuditLogs([]);
         }
 
         if (ticketsRes.data && ticketsRes.data.length > 0) {
@@ -1518,6 +1525,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
 
         if (!error && profile?.role) {
+          const requestedSchool =
+            typeof window !== 'undefined'
+              ? (new URLSearchParams(window.location.search).get('school') || '').trim().toLowerCase()
+              : '';
+          // If the browser opened a specific school (?school=X) while signed into a DIFFERENT school's account,
+          // sign out the mismatched school session so the target school's own branded portal loads cleanly.
+          if (requestedSchool && profile.college_id && profile.college_id.toLowerCase() !== requestedSchool) {
+            await supabase.auth.signOut();
+            setAuthenticatedRole(null);
+            try {
+              localStorage.removeItem('campusone_auth_role');
+            } catch {}
+            const boundTarget = setActiveCollegeId(requestedSchool);
+            setActiveCollegeIdState(boundTarget);
+            window.clearTimeout(safetyTimer);
+            setAuthReady(true);
+            return;
+          }
+
           const verifiedRole = profile.role as RoleCode;
           setAuthenticatedRole(verifiedRole);
           // Strict tenant binding: every school user (including school SADMIN) is locked to their own institution

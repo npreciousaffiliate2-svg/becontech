@@ -40,7 +40,7 @@ import {
   formatNaira,
   type InstitutionType,
 } from '@campusone/contracts';
-import { supabase } from '../lib/supabase.ts';
+import { hqSupabase as supabase } from './hqSupabase.ts';
 const SCHOOL_PORTAL_BASE_URL = (typeof window !== 'undefined' ? window.location.origin : 'https://becontech.vercel.app');
 import {
   fetchHQSnapshot,
