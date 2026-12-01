@@ -95,7 +95,12 @@ export const LoginView: React.FC = () => {
       title: 'Signed in',
       message: `Welcome back, ${profile.full_name}.`,
     });
-    navigate('/');
+    const hasSchoolQuery = Boolean(new URLSearchParams(window.location.search).get('school'));
+    if (profile.role === 'SADMIN' && !hasSchoolQuery) {
+      navigate('/hq');
+    } else {
+      navigate('/');
+    }
   };
 
   return (

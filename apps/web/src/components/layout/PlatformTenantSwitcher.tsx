@@ -163,7 +163,18 @@ export const PlatformTenantSwitcher: React.FC = () => {
             )}
           </div>
 
-          <div className="p-2 border-t border-slate-100 bg-slate-50">
+          <div className="p-2 border-t border-slate-100 bg-slate-50 flex flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                navigate('/hq');
+              }}
+              className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[4px] bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition-colors cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Return to CampusOne HQ</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -173,7 +184,7 @@ export const PlatformTenantSwitcher: React.FC = () => {
               className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-[4px] bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 text-[#0F7640]" />
-              <span>Global Overview &amp; Onboard School</span>
+              <span>Onboard New School</span>
             </button>
           </div>
         </div>

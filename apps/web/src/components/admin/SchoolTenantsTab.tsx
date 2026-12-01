@@ -70,7 +70,11 @@ function slugify(val: string): string {
     .slice(0, 48);
 }
 
-export const SchoolTenantsTab: React.FC = () => {
+interface SchoolTenantsTabProps {
+  onEnterSchool?: (collegeId: string) => void;
+}
+
+export const SchoolTenantsTab: React.FC<SchoolTenantsTabProps> = ({ onEnterSchool }) => {
   const { showToast } = useToast();
   const { activeCollegeId, switchTenant } = useApp();
   const [tenants, setTenants] = useState<TenantRow[]>([]);
@@ -426,20 +430,30 @@ export const SchoolTenantsTab: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <div className="flex items-center gap-2">
                     <Button
-                      variant={activeCollegeId === t.college_id ? 'secondary' : 'primary'}
+                      variant={!onEnterSchool && activeCollegeId === t.college_id ? 'secondary' : 'primary'}
                       size="sm"
-                      disabled={activeCollegeId === t.college_id}
+                      disabled={!onEnterSchool && activeCollegeId === t.college_id}
                       onClick={() => {
-                        switchTenant(t.college_id);
-                        showToast({
-                          type: 'success',
-                          title: 'Switched Active School',
-                          message: `Now viewing ${t.institution_name} in CampusOne Support Mode.`,
-                        });
+                        if (onEnterSchool) {
+                          onEnterSchool(t.college_id);
+                        } else {
+                          switchTenant(t.college_id);
+                          showToast({
+                            type: 'success',
+                            title: 'Switched Active School',
+                            message: `Now viewing ${t.institution_name} in CampusOne Support Mode.`,
+                          });
+                        }
                       }}
                     >
                       <ArrowRightLeft size={13} />
-                      <span>{activeCollegeId === t.college_id ? 'Active Workspace' : 'Enter Support Mode'}</span>
+                      <span>
+                        {onEnterSchool
+                          ? 'Open School Workspace'
+                          : activeCollegeId === t.college_id
+                          ? 'Active Workspace'
+                          : 'Enter Support Mode'}
+                      </span>
                     </Button>
                     <a
                       href={previewUrl}
