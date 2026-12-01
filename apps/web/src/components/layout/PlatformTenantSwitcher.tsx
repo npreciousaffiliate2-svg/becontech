@@ -50,11 +50,23 @@ export const PlatformTenantSwitcher: React.FC = () => {
         const token = data?.session?.access_token;
         if (!token) return;
         const res = await fetch('/api/admin/tenants', {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
         });
-        const json = await res.json();
-        if (!cancelled && res.ok && json?.success && Array.isArray(json.data)) {
-          setTenants(json.data);
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+          const json = await res.json();
+          if (!cancelled && res.ok && json?.success && Array.isArray(json.data)) {
+            setTenants(json.data);
+            return;
+          }
+        }
+        // Fallback direct SADMIN Supabase read (works in local Vite dev too)
+        const { data: rows } = await supabase
+          .from('tenant_settings')
+          .select('college_id,institution_name,institution_acronym,institution_type,primary_color,is_active')
+          .order('updated_at', { ascending: false });
+        if (!cancelled && Array.isArray(rows)) {
+          setTenants(rows as SwitcherTenant[]);
         }
       })
       .catch(() => undefined)

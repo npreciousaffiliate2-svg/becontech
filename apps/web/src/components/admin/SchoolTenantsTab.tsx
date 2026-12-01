@@ -102,22 +102,68 @@ export const SchoolTenantsTab: React.FC = () => {
     return data?.session?.access_token || '';
   };
 
+  const fetchTenantsDirectFromSupabase = async () => {
+    const [tenantsRes, studentsRes, profilesRes, ticketsRes] = await Promise.all([
+      supabase
+        .from('tenant_settings')
+        .select('college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,updated_at')
+        .order('updated_at', { ascending: false }),
+      supabase.from('students').select('college_id'),
+      supabase.from('profiles').select('college_id,status'),
+      supabase.from('support_tickets').select('college_id,status'),
+    ]);
+    if (tenantsRes.error) throw new Error(tenantsRes.error.message);
+
+    const rows = (tenantsRes.data || []) as TenantRow[];
+    const students = studentsRes.data || [];
+    const profiles = profilesRes.data || [];
+    const tickets = ticketsRes.data || [];
+
+    const enriched = rows.map((t) => ({
+      ...t,
+      student_count: students.filter((s: any) => (s.college_id || 'bethsaida') === t.college_id).length,
+      user_count: profiles.filter((p: any) => (p.college_id || 'bethsaida') === t.college_id && p.status !== 'EXITED').length,
+      open_ticket_count: tickets.filter(
+        (tk: any) => (tk.college_id || 'bethsaida') === t.college_id && tk.status !== 'RESOLVED' && tk.status !== 'CLOSED'
+      ).length,
+    }));
+
+    setTenants(enriched);
+    setSummary({
+      totalSchools: enriched.length,
+      activeSchools: enriched.filter((t) => t.is_active !== false).length,
+      totalStudents: students.length,
+      totalUsers: profiles.filter((p: any) => p.status !== 'EXITED').length,
+      openTickets: tickets.filter((tk: any) => tk.status !== 'RESOLVED' && tk.status !== 'CLOSED').length,
+    });
+  };
+
   const fetchTenants = async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
       const token = await getToken();
       const res = await fetch('/api/admin/tenants', {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
       });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json?.error?.message || 'Could not load onboarded schools.');
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          throw new Error(json?.error?.message || 'Could not load onboarded schools.');
+        }
+        setTenants(json.data || []);
+        if (json.summary) setSummary(json.summary);
+      } else {
+        // Local Vite dev or non-JSON edge response: fall back cleanly to direct SADMIN Supabase query
+        await fetchTenantsDirectFromSupabase();
       }
-      setTenants(json.data || []);
-      if (json.summary) setSummary(json.summary);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to load onboarded schools.');
+      try {
+        await fetchTenantsDirectFromSupabase();
+      } catch (fallbackErr: any) {
+        setErrorMsg(fallbackErr?.message || err?.message || 'Failed to load onboarded schools.');
+      }
     } finally {
       setLoading(false);
     }
@@ -146,9 +192,16 @@ export const SchoolTenantsTab: React.FC = () => {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
+          Accept: 'application/json',
         },
         body: JSON.stringify(form),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          'The /api/admin/tenants server endpoint is unavailable here (local Vite dev does not run Vercel API routes). Open your live Vercel URL to onboard new schools.'
+        );
+      }
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json?.error?.message || 'Onboarding failed.');
@@ -197,15 +250,25 @@ export const SchoolTenantsTab: React.FC = () => {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
+          Accept: 'application/json',
         },
         body: JSON.stringify({
           collegeId: tenant.college_id,
           isActive: !tenant.is_active,
         }),
       });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json?.error?.message || 'Status update failed.');
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          throw new Error(json?.error?.message || 'Status update failed.');
+        }
+      } else {
+        const { error: patchErr } = await supabase
+          .from('tenant_settings')
+          .update({ is_active: !tenant.is_active, updated_at: new Date().toISOString() })
+          .eq('college_id', tenant.college_id);
+        if (patchErr) throw new Error(patchErr.message);
       }
       showToast({
         type: 'success',
