@@ -154,7 +154,41 @@ export const BursaryView: React.FC = () => {
   const [onlinePaymentAmount, setOnlinePaymentAmount] = useState('25000');
   const [onlinePaymentCategory, setOnlinePaymentCategory] = useState<FeeCategory>('tuition');
   const [selectedFeeItemId, setSelectedFeeItemId] = useState<string>('');
-  const [onlinePaymentGateway, setOnlinePaymentGateway] = useState<'paystack' | 'remita'>('paystack');
+  const [onlinePaymentGateway, setOnlinePaymentGateway] = useState<'paystack' | 'flutterwave' | 'remita'>('paystack');
+  const [enabledGateways, setEnabledGateways] = useState<{
+    paystack: string;
+    flutterwave: string;
+    remita: string;
+  }>({ paystack: '', flutterwave: '', remita: '' });
+
+  // Load ONLY payment gateways actually enabled by this school in Admin -> Integrations
+  useEffect(() => {
+    const cid = session?.collegeId || 'bethsaida';
+    let cancelled = false;
+    supabase
+      .from('public_payment_gateways')
+      .select('gateway_type, public_key, is_enabled')
+      .eq('college_id', cid)
+      .then(({ data }) => {
+        if (cancelled) return;
+        const rows = Array.isArray(data) ? data : [];
+        const next = { paystack: '', flutterwave: '', remita: '' };
+        for (const r of rows) {
+          if (!r?.is_enabled) continue;
+          const pk = String(r.public_key || '').trim();
+          if (r.gateway_type === 'payment_paystack' && pk && !pk.startsWith('sk_')) next.paystack = pk;
+          if (r.gateway_type === 'payment_flutterwave' && pk && !pk.startsWith('FLWSECK')) next.flutterwave = pk;
+          if (r.gateway_type === 'payment_remita' && pk) next.remita = pk;
+        }
+        setEnabledGateways(next);
+        if (next.paystack) setOnlinePaymentGateway('paystack');
+        else if (next.flutterwave) setOnlinePaymentGateway('flutterwave');
+        else if (next.remita) setOnlinePaymentGateway('remita');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.collegeId]);
 
   // Dynamic Individual Fee Catalog (stored per-school in Supabase app_records)
   const [feeItems, setFeeItems] = useSharedRecords<SchoolFeeItem>('bursary.fee_items', []);
@@ -705,6 +739,94 @@ export const BursaryView: React.FC = () => {
     const payer = registeredStudents.find((item) => item.matric === userMatric);
     const payerId = payer?.id || `stu-${userMatric.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()}`;
     const payerName = persona?.fullName || payer?.name || 'Student';
+
+    if (onlinePaymentGateway === 'flutterwave') {
+      const flwKey = enabledGateways.flutterwave;
+      if (!flwKey) {
+        showToast({ type: 'danger', title: 'Flutterwave Not Enabled', message: 'Flutterwave is not configured for this school.' });
+        return;
+      }
+      setIsProcessingPayment(true);
+      const loadFlw = () =>
+        new Promise<boolean>((resolve) => {
+          if ((window as any).FlutterwaveCheckout) return resolve(true);
+          const s = document.createElement('script');
+          s.src = 'https://checkout.flutterwave.com/v3.js';
+          s.async = true;
+          s.onload = () => resolve(Boolean((window as any).FlutterwaveCheckout));
+          s.onerror = () => resolve(false);
+          document.body.appendChild(s);
+        });
+      const ok = await loadFlw();
+      if (!ok || !(window as any).FlutterwaveCheckout) {
+        setIsProcessingPayment(false);
+        showToast({ type: 'danger', title: 'Checkout Unavailable', message: 'Could not load Flutterwave checkout script.' });
+        return;
+      }
+      const txRef = `${schoolProfile?.institutionAcronym || 'SCH'}_FLW_${Date.now()}`;
+      const activeCid = session?.collegeId || 'bethsaida';
+      (window as any).FlutterwaveCheckout({
+        public_key: flwKey,
+        tx_ref: txRef,
+        amount: Math.round(amountKobo / 100),
+        currency: 'NGN',
+        payment_options: 'card,banktransfer,ussd',
+        customer: {
+          email: persona?.email || schoolProfile?.officialEmail || '',
+          name: payerName,
+        },
+        meta: { college_id: activeCid, matric_no: userMatric },
+        callback: async (response: any) => {
+          const txId = response?.transaction_id;
+          if (!txId) {
+            setIsProcessingPayment(false);
+            return;
+          }
+          try {
+            const supabaseUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+            const supabaseAnonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
+            const vRes = await fetch(`${supabaseUrl}/functions/v1/tenant-integrations`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}),
+              },
+              body: JSON.stringify({
+                action: 'flutterwave-verify',
+                collegeId: activeCid,
+                transactionId: String(txId),
+                expectedAmountKobo: amountKobo,
+              }),
+            });
+            const vJson = await vRes.json().catch(() => null);
+            if (!vRes.ok || !vJson?.success || !vJson?.data?.verified) {
+              setIsProcessingPayment(false);
+              showToast({ type: 'danger', title: 'Verification Failed', message: vJson?.error?.message || 'Flutterwave verification failed.' });
+              return;
+            }
+            const receipt = addLedgerPayment({
+              studentId: payerId,
+              matricNumber: userMatric,
+              studentName: payerName,
+              amountKobo,
+              category: selectedFeeItem?.category || onlinePaymentCategory,
+              description: `${selectedFeeItem?.title || onlinePaymentCategory.toUpperCase()} — Flutterwave Verified Ref: ${txRef}`,
+              paymentMethod: 'flutterwave',
+              gatewayReference: txRef,
+            });
+            setIsProcessingPayment(false);
+            setIsOnlinePayModalOpen(false);
+            setSelectedReceipt(receipt);
+            showToast({ type: 'success', title: 'Payment Verified & Credited', message: `Receipt ${receipt.receiptNumber} issued.` });
+          } catch {
+            setIsProcessingPayment(false);
+            showToast({ type: 'danger', title: 'Verification Error', message: 'Could not verify Flutterwave payment.' });
+          }
+        },
+        onclose: () => setIsProcessingPayment(false),
+      });
+      return;
+    }
 
     if (onlinePaymentGateway !== 'paystack') {
       showToast({
@@ -2287,50 +2409,94 @@ export const BursaryView: React.FC = () => {
               />
             </div>
 
-            {/* Gateway Segmented Toggle (Zero Native Radios) */}
+            {/* Dynamic Payment Channels (Only shows gateways enabled by this school) */}
             <div className="space-y-1.5">
               <label className="font-bold text-slate-900 block">Select Payment Channel:</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setOnlinePaymentGateway('paystack')}
-                  className={`p-3 rounded-[4px] border text-left transition-colors ${
-                    onlinePaymentGateway === 'paystack'
-                      ? 'bg-emerald-50/70 border-[#0F7640] text-slate-900 shadow-sm'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-xs">Paystack Gateway</span>
-                    <Badge variant={onlinePaymentGateway === 'paystack' ? 'success' : 'neutral'} size="sm">
-                      INSTANT
-                    </Badge>
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    Debit Card (Mastercard / Visa / Verve), USSD, or Bank Transfer
-                  </p>
-                </button>
+              {(() => {
+                const availableCount = [
+                  Boolean(enabledGateways.paystack),
+                  Boolean(enabledGateways.flutterwave),
+                  Boolean(enabledGateways.remita),
+                ].filter(Boolean).length;
 
-                <button
-                  type="button"
-                  onClick={() => setOnlinePaymentGateway('remita')}
-                  className={`p-3 rounded-[4px] border text-left transition-colors ${
-                    onlinePaymentGateway === 'remita'
-                      ? 'bg-emerald-50/70 border-[#0F7640] text-slate-900 shadow-sm'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-xs">Remita Central RRR</span>
-                    <Badge variant={onlinePaymentGateway === 'remita' ? 'success' : 'neutral'} size="sm">
-                      TSA BILLING
-                    </Badge>
+                if (availableCount === 0) {
+                  return (
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-[4px] text-xs text-amber-900">
+                      No online payment channel is currently enabled by your school. Please contact the Bursary office.
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className={`grid grid-cols-1 ${availableCount > 1 ? 'sm:grid-cols-2' : ''} gap-2`}>
+                    {enabledGateways.paystack && (
+                      <button
+                        type="button"
+                        onClick={() => setOnlinePaymentGateway('paystack')}
+                        className={`p-3 rounded-[4px] border text-left transition-colors ${
+                          onlinePaymentGateway === 'paystack'
+                            ? 'bg-emerald-50/70 border-[#0F7640] text-slate-900 shadow-sm'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-bold text-xs">Paystack Gateway</span>
+                          <Badge variant={onlinePaymentGateway === 'paystack' ? 'success' : 'neutral'} size="sm">
+                            INSTANT
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          Debit Card (Mastercard / Visa / Verve), USSD, or Bank Transfer
+                        </p>
+                      </button>
+                    )}
+
+                    {enabledGateways.flutterwave && (
+                      <button
+                        type="button"
+                        onClick={() => setOnlinePaymentGateway('flutterwave')}
+                        className={`p-3 rounded-[4px] border text-left transition-colors ${
+                          onlinePaymentGateway === 'flutterwave'
+                            ? 'bg-emerald-50/70 border-[#0F7640] text-slate-900 shadow-sm'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-bold text-xs">Flutterwave Gateway</span>
+                          <Badge variant={onlinePaymentGateway === 'flutterwave' ? 'success' : 'neutral'} size="sm">
+                            INSTANT
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          Card, Bank Transfer, USSD, or Mobile Money
+                        </p>
+                      </button>
+                    )}
+
+                    {enabledGateways.remita && (
+                      <button
+                        type="button"
+                        onClick={() => setOnlinePaymentGateway('remita')}
+                        className={`p-3 rounded-[4px] border text-left transition-colors ${
+                          onlinePaymentGateway === 'remita'
+                            ? 'bg-emerald-50/70 border-[#0F7640] text-slate-900 shadow-sm'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-bold text-xs">Remita Central RRR</span>
+                          <Badge variant={onlinePaymentGateway === 'remita' ? 'success' : 'neutral'} size="sm">
+                            TSA BILLING
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          Generate RRR code for commercial bank branch deposit or Internet banking
+                        </p>
+                      </button>
+                    )}
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    Generate RRR code for commercial bank branch deposit or Internet banking
-                  </p>
-                </button>
-              </div>
+                );
+              })()}
             </div>
 
             {/* Confirmation Banner */}

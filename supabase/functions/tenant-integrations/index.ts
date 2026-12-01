@@ -228,6 +228,44 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  // 2B. FLUTTERWAVE VERIFY (per-school secret key)
+  if (action === 'flutterwave-verify') {
+    const transactionId = String(body.transactionId || '').trim();
+    const collegeId = String(body.collegeId || '').trim().toLowerCase();
+    const expectedAmountKobo = Number(body.expectedAmountKobo || 0);
+    if (!transactionId || !collegeId) {
+      return json(400, { success: false, error: { code: 'PARAMS_REQUIRED', message: 'transactionId and collegeId are required.' } });
+    }
+    const gw = await getSchoolGateway(collegeId, 'payment_flutterwave');
+    const secretKey = String(gw?.secret_key || '').trim();
+    if (!secretKey) {
+      return json(503, { success: false, error: { code: 'FLW_SECRET_MISSING', message: `Flutterwave secret key is not configured for ${collegeId}.` } });
+    }
+    const verifyRes = await fetch(`https://api.flutterwave.com/v3/transactions/${encodeURIComponent(transactionId)}/verify`, {
+      headers: { Authorization: `Bearer ${secretKey}`, Accept: 'application/json' },
+    });
+    const result = await verifyRes.json();
+    if (!verifyRes.ok || result?.status !== 'success' || result?.data?.status !== 'successful') {
+      await logIntegrationEvent(collegeId, 'payment_flutterwave', 'transaction.verify', 'FAILED', transactionId, result?.message || 'Not verified');
+      return json(400, { success: false, error: { code: 'FLW_VERIFY_FAILED', message: result?.message || 'Flutterwave transaction not verified.' } });
+    }
+    const paidKobo = Math.round(Number(result.data.amount || 0) * 100);
+    if (expectedAmountKobo > 0 && paidKobo < expectedAmountKobo) {
+      await logIntegrationEvent(collegeId, 'payment_flutterwave', 'transaction.verify', 'FAILED', transactionId, 'Amount mismatch');
+      return json(400, { success: false, error: { code: 'AMOUNT_MISMATCH', message: 'Verified amount is less than expected.' } });
+    }
+    await logIntegrationEvent(collegeId, 'payment_flutterwave', 'transaction.verify', 'SUCCESS', String(result.data.tx_ref || transactionId));
+    return json(200, {
+      success: true,
+      data: {
+        verified: true,
+        collegeId,
+        reference: result.data.tx_ref || transactionId,
+        amountKobo: paidKobo,
+      },
+    });
+  }
+
   // 3. USEONEID LOOKUP (per-school client_id & secret_key)
   if (action === 'useoneid-lookup') {
     const collegeId = String(body.collegeId || '').trim().toLowerCase();
