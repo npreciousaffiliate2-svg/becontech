@@ -39,6 +39,8 @@ export interface HQSchool {
   user_count: number;
   open_ticket_count: number;
   revenue_kobo: number;
+  receipt_count?: number;
+  records_count?: number;
   integrations_status?: {
     paystack: boolean;
     useoneid: boolean;
@@ -84,6 +86,29 @@ export interface HQInvoice {
   due_date: string;
   paid_at?: string | null;
   payment_reference?: string | null;
+  created_at: string;
+}
+
+export interface HQAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  severity: 'INFO' | 'RELEASE' | 'MAINTENANCE' | 'BILLING';
+  target_college_id: string | null;
+  is_active: boolean;
+  created_by?: string | null;
+  expires_at?: string | null;
+  created_at: string;
+}
+
+export interface HQIntegrationEvent {
+  id: string;
+  college_id: string;
+  gateway_type: string;
+  event_type: string;
+  status: 'SUCCESS' | 'FAILED';
+  recipient_or_ref?: string | null;
+  error_message?: string | null;
   created_at: string;
 }
 
@@ -140,6 +165,8 @@ export interface HQSnapshot {
   plans?: HQPlan[];
   subscriptions?: HQSubscription[];
   invoices?: HQInvoice[];
+  announcements?: HQAnnouncement[];
+  integrationEvents?: HQIntegrationEvent[];
 }
 
 async function getAuthHeaders() {
@@ -322,6 +349,40 @@ export async function savePlan(payload: {
     throw new Error(json?.error?.message || 'Could not save plan.');
   }
   return json.data as HQPlan;
+}
+
+export async function createAnnouncement(payload: {
+  title: string;
+  body: string;
+  severity: 'INFO' | 'RELEASE' | 'MAINTENANCE' | 'BILLING';
+  targetCollegeId: string;
+  expiresAt?: string;
+}) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action: 'CREATE_ANNOUNCEMENT', ...payload }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not publish announcement.');
+  }
+  return json.data as HQAnnouncement;
+}
+
+export async function toggleAnnouncement(announcementId: string, isActive: boolean) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ action: 'TOGGLE_ANNOUNCEMENT', announcementId, isActive }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not update announcement.');
+  }
+  return json.data as HQAnnouncement;
 }
 
 export async function updateHQProfile(payload: {

@@ -113,7 +113,7 @@ serve(async (req: Request) => {
 
   // ─── GET: 360-degree cross-institution snapshot for CampusOne HQ ───
   if (req.method === 'GET') {
-    const [tenRes, stuRes, profRes, tickRes, audRes, recRes, teamRes, planRes, subRes, invRes, intRes] = await Promise.all([
+    const [tenRes, stuRes, profRes, tickRes, audRes, recRes, teamRes, planRes, subRes, invRes, intRes, annRes, intEvRes, appRecRes] = await Promise.all([
       fetch(
         `${supabaseUrl}/rest/v1/tenant_settings?select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,enabled_modules,max_students,dns_verified,dns_checked_at,updated_at&order=updated_at.desc`,
         { headers: restHeaders }
@@ -128,6 +128,9 @@ serve(async (req: Request) => {
       fetch(`${supabaseUrl}/rest/v1/school_subscriptions?select=*&order=updated_at.desc`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/saas_invoices?select=*&order=created_at.desc&limit=200`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/integration_settings?select=college_id,gateway_type,is_enabled,public_key`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/platform_announcements?select=*&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/integration_events?select=*&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/app_records?select=college_id,kind`, { headers: restHeaders }).catch(() => null),
     ]);
 
     if (!tenRes.ok) {
@@ -145,6 +148,9 @@ serve(async (req: Request) => {
     const subscriptions: any[] = subRes && subRes.ok ? await subRes.json() : [];
     const invoices: any[] = invRes && invRes.ok ? await invRes.json() : [];
     const integrations: any[] = intRes && intRes.ok ? await intRes.json() : [];
+    const announcements: any[] = annRes && annRes.ok ? await annRes.json() : [];
+    const integrationEvents: any[] = intEvRes && intEvRes.ok ? await intEvRes.json() : [];
+    const appRecords: any[] = appRecRes && appRecRes.ok ? await appRecRes.json() : [];
 
     const enrichedSchools = tenants.map((t) => {
       const cid = String(t.college_id);
@@ -160,6 +166,8 @@ serve(async (req: Request) => {
           (tk) => String(tk?.college_id || 'bethsaida') === cid && tk?.status !== 'RESOLVED' && tk?.status !== 'CLOSED'
         ).length,
         revenue_kobo: schoolReceipts.reduce((sum, r) => sum + Number(r?.amount_kobo || 0), 0),
+        receipt_count: schoolReceipts.length,
+        records_count: appRecords.filter((ar) => String(ar?.college_id || '') === cid).length,
         integrations_status: {
           paystack: hasGw('payment_paystack'),
           useoneid: hasGw('identity_useoneid'),
@@ -197,6 +205,8 @@ serve(async (req: Request) => {
         plans,
         subscriptions,
         invoices,
+        announcements,
+        integrationEvents,
       },
     });
   }
@@ -318,6 +328,39 @@ serve(async (req: Request) => {
       });
       if (!res.ok) {
         return jsonResponse({ success: false, error: { code: 'PLAN_SAVE_FAILED', message: await res.text() } }, 500);
+      }
+      const saved = await res.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved }, 201);
+    }
+
+    if (body.action === 'CREATE_ANNOUNCEMENT') {
+      const title = String(body.title || '').trim();
+      const message = String(body.body || '').trim();
+      const severity = ['INFO', 'RELEASE', 'MAINTENANCE', 'BILLING'].includes(String(body.severity || '').toUpperCase())
+        ? String(body.severity).toUpperCase()
+        : 'INFO';
+      const targetCollegeId = body.targetCollegeId && body.targetCollegeId !== 'ALL'
+        ? sanitizeSlug(String(body.targetCollegeId))
+        : null;
+      if (!title || !message) {
+        return jsonResponse({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Title and message are required.' } }, 400);
+      }
+      const res = await fetch(`${supabaseUrl}/rest/v1/platform_announcements`, {
+        method: 'POST',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({
+          id: `ann-${Date.now()}`,
+          title,
+          body: message,
+          severity,
+          target_college_id: targetCollegeId,
+          is_active: true,
+          created_by: authCheck.owner.full_name || authCheck.owner.email,
+          expires_at: body.expiresAt ? new Date(body.expiresAt).toISOString() : null,
+        }),
+      });
+      if (!res.ok) {
+        return jsonResponse({ success: false, error: { code: 'ANNOUNCEMENT_FAILED', message: await res.text() } }, 500);
       }
       const saved = await res.json();
       return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved }, 201);
@@ -514,6 +557,24 @@ serve(async (req: Request) => {
         return jsonResponse({ success: false, error: { code: 'TEAM_UPDATE_FAILED', message: 'Could not update team member.' } }, 500);
       }
       const saved = await updRes.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved });
+    }
+
+    if (body.action === 'TOGGLE_ANNOUNCEMENT') {
+      const announcementId = String(body.announcementId || '').trim();
+      const isActive = Boolean(body.isActive);
+      if (!announcementId) {
+        return jsonResponse({ success: false, error: { code: 'ID_REQUIRED', message: 'announcementId is required.' } }, 400);
+      }
+      const res = await fetch(`${supabaseUrl}/rest/v1/platform_announcements?id=eq.${encodeURIComponent(announcementId)}`, {
+        method: 'PATCH',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({ is_active: isActive }),
+      });
+      if (!res.ok) {
+        return jsonResponse({ success: false, error: { code: 'ANNOUNCEMENT_UPDATE_FAILED', message: await res.text() } }, 500);
+      }
+      const saved = await res.json();
       return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved });
     }
 

@@ -38,6 +38,8 @@ import {
   UserPlus,
   Upload,
   User,
+  Megaphone,
+  Activity,
 } from 'lucide-react';
 import {
   INSTITUTION_PROFILES,
@@ -60,11 +62,24 @@ import {
 import { HQBillingSection } from './HQBillingSection.tsx';
 import { HQDomainsAndFeaturesSection } from './HQDomainsAndFeaturesSection.tsx';
 import { HQSchoolInspectorModal } from './HQSchoolInspectorModal.tsx';
+import { HQAnnouncementsSection } from './HQAnnouncementsSection.tsx';
+import { HQHealthAndUsageSection } from './HQHealthAndUsageSection.tsx';
 
 const SCHOOL_PORTAL_BASE_URL =
   typeof window !== 'undefined' ? window.location.origin : 'https://onecampusos.vercel.app';
 
-type HQRoute = 'overview' | 'schools' | 'billing' | 'domains' | 'users' | 'support' | 'audit' | 'team' | 'profile';
+type HQRoute =
+  | 'overview'
+  | 'schools'
+  | 'billing'
+  | 'domains'
+  | 'health'
+  | 'broadcasts'
+  | 'users'
+  | 'support'
+  | 'audit'
+  | 'team'
+  | 'profile';
 
 const INSTITUTION_TYPE_OPTIONS = [
   { value: 'HEALTH_COLLEGE', label: 'College of Health Technology (4.00 CGPA + Clinicals)' },
@@ -589,6 +604,8 @@ const HQShell: React.FC = () => {
     {
       group: 'Operations & Support',
       items: [
+        { id: 'health', label: 'Health & Usage', icon: <Activity size={19} /> },
+        { id: 'broadcasts', label: 'Broadcasts', icon: <Megaphone size={19} /> },
         { id: 'users', label: 'School Admins & Users', icon: <Users size={19} />, badge: users.length },
         { id: 'support', label: 'Support Escalations', icon: <LifeBuoy size={19} />, badge: summary?.openTickets || 0 },
         { id: 'audit', label: 'Global Audit Trail', icon: <FileCheck size={19} /> },
@@ -1100,6 +1117,23 @@ const HQShell: React.FC = () => {
           {activeRoute === 'domains' && (
             <HQDomainsAndFeaturesSection
               schools={schools}
+              onRefresh={loadSnapshot}
+            />
+          )}
+
+          {/* ─── SYSTEM HEALTH, INTEGRATIONS & USAGE ─── */}
+          {activeRoute === 'health' && (
+            <HQHealthAndUsageSection
+              schools={schools}
+              integrationEvents={snapshot?.integrationEvents || []}
+            />
+          )}
+
+          {/* ─── PLATFORM BROADCASTS (HQ -> SCHOOLS) ─── */}
+          {activeRoute === 'broadcasts' && (
+            <HQAnnouncementsSection
+              schools={schools}
+              announcements={snapshot?.announcements || []}
               onRefresh={loadSnapshot}
             />
           )}
