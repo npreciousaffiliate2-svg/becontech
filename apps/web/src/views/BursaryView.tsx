@@ -82,6 +82,9 @@ interface FeeStructureItem {
   boardExamLevyKobo: number;
   developmentKobo: number;
   totalKobo: number;
+  allowInstallments?: boolean;
+  minInstallmentPercent?: number;
+  maxInstallments?: number;
 }
 
 export const BursaryView: React.FC = () => {
@@ -343,6 +346,9 @@ export const BursaryView: React.FC = () => {
     clinicalLevyNaira: '35000',
     labBenchNaira: '20000',
     boardExamLevyNaira: '45000',
+    allowInstallments: false,
+    minInstallmentPercent: '50',
+    maxInstallments: '2',
   });
 
   const handleAddFeeSubmit = (e: React.FormEvent) => {
@@ -371,6 +377,13 @@ export const BursaryView: React.FC = () => {
       boardExamLevyKobo: bKobo,
       developmentKobo: 0,
       totalKobo: tKobo + cKobo + lKobo + bKobo,
+      allowInstallments: newFeeForm.allowInstallments,
+      minInstallmentPercent: newFeeForm.allowInstallments
+        ? Math.min(100, Math.max(10, parseInt(newFeeForm.minInstallmentPercent, 10) || 50))
+        : 100,
+      maxInstallments: newFeeForm.allowInstallments
+        ? Math.min(4, Math.max(2, parseInt(newFeeForm.maxInstallments, 10) || 2))
+        : 1,
     };
 
     setFeeStructures((prev) => [newFs, ...prev]);
@@ -551,15 +564,43 @@ export const BursaryView: React.FC = () => {
       }
     }
 
-    // Enforce institutional installment policy (minimum % and maximum installment splits) on tuition
+    // Resolve effective installment policy: per-programme fee schedule overrides school default
+    const resolveStudentInstallmentPolicy = () => {
+      const deptPrefix = String(userMatric || '').split('/')[0]?.toUpperCase();
+      const matchedSchedule = feeStructures.find(
+        (fs) =>
+          (deptPrefix && fs.departmentCode.toUpperCase() === deptPrefix) ||
+          (persona?.department &&
+            fs.programmeName.toLowerCase().includes(persona.department.toLowerCase()))
+      );
+      const allowed =
+        matchedSchedule && typeof matchedSchedule.allowInstallments === 'boolean'
+          ? matchedSchedule.allowInstallments
+          : schoolProfile?.installmentsEnabled !== false;
+      const minPct = Math.min(
+        100,
+        Math.max(
+          10,
+          Number(matchedSchedule?.minInstallmentPercent ?? schoolProfile?.minInstallmentPercent) || 50
+        )
+      );
+      const maxInst = Math.min(
+        4,
+        Math.max(
+          2,
+          Number(matchedSchedule?.maxInstallments ?? schoolProfile?.maxInstallments) || 2
+        )
+      );
+      return { allowed, minPct, maxInst };
+    };
+
+    // Enforce institutional / per-schedule installment policy on tuition
     if (onlinePaymentCategory === 'tuition') {
       const myEntries = ledgerEntries.filter((e) => e.matricNumber === userMatric);
       const totalDebits = myEntries.filter((e) => e.entryType === 'debit').reduce((s, e) => s + e.amountKobo, 0);
       const totalCredits = myEntries.filter((e) => e.entryType === 'credit').reduce((s, e) => s + e.amountKobo, 0);
       const outstandingKobo = Math.max(0, totalDebits - totalCredits);
-      const installmentsAllowed = schoolProfile?.installmentsEnabled !== false;
-      const minPct = Math.min(100, Math.max(10, Number(schoolProfile?.minInstallmentPercent) || 50));
-      const maxInst = Math.min(4, Math.max(2, Number(schoolProfile?.maxInstallments) || 2));
+      const { allowed: installmentsAllowed, minPct, maxInst } = resolveStudentInstallmentPolicy();
       const priorTuitionCredits = myEntries.filter(
         (e) => e.entryType === 'credit' && e.category === 'tuition'
       ).length;
@@ -569,7 +610,7 @@ export const BursaryView: React.FC = () => {
           showToast({
             type: 'warning',
             title: 'Full Payment Required',
-            message: `Installment payments are currently disabled. Please remit your full balance of ${formatNaira(outstandingKobo)}.`,
+            message: `Installment payments are disabled for this fee schedule. Please remit your full balance of ${formatNaira(outstandingKobo)}.`,
           });
           return;
         }
@@ -1479,6 +1520,9 @@ export const BursaryView: React.FC = () => {
                   clinicalLevyNaira: '35000',
                   labBenchNaira: '20000',
                   boardExamLevyNaira: '45000',
+                  allowInstallments: false,
+                  minInstallmentPercent: String(schoolProfile?.minInstallmentPercent || 50),
+                  maxInstallments: String(schoolProfile?.maxInstallments || 2),
                 });
                 setIsAddFeeOpen(true);
               }}
@@ -1489,12 +1533,25 @@ export const BursaryView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {feeStructures.map((fs) => (
+            {feeStructures.map((fs) => {
+              const scheduleAllowsInst =
+                typeof fs.allowInstallments === 'boolean'
+                  ? fs.allowInstallments
+                  : schoolProfile?.installmentsEnabled !== false;
+              const scheduleMinPct = fs.minInstallmentPercent ?? schoolProfile?.minInstallmentPercent ?? 50;
+              const scheduleMaxInst = fs.maxInstallments ?? schoolProfile?.maxInstallments ?? 2;
+              return (
               <Card key={fs.id} className="p-4 bg-white border border-slate-200 rounded-[4px] space-y-3 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="font-extrabold text-[#0F7640] text-xs uppercase">{fs.departmentCode}</span>
-                    <Badge variant="success" size="sm">Active Schedule</Badge>
+                    {scheduleAllowsInst ? (
+                      <Badge variant="success" size="sm">
+                        Installments: {scheduleMinPct}% min • {scheduleMaxInst}x
+                      </Badge>
+                    ) : (
+                      <Badge variant="neutral" size="sm">Full Payment Only</Badge>
+                    )}
                   </div>
 
                   <h3 className="font-bold text-slate-900 text-sm leading-snug mt-2">
@@ -1531,7 +1588,12 @@ export const BursaryView: React.FC = () => {
                     variant="secondary"
                     leftIcon={<Edit2 className="w-3 h-3" />}
                     onClick={() => {
-                      setEditingFee({ ...fs });
+                      setEditingFee({
+                        ...fs,
+                        allowInstallments: scheduleAllowsInst,
+                        minInstallmentPercent: scheduleMinPct,
+                        maxInstallments: scheduleMaxInst,
+                      });
                       setIsEditFeeOpen(true);
                     }}
                   >
@@ -1551,7 +1613,8 @@ export const BursaryView: React.FC = () => {
                   </Button>
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1961,14 +2024,32 @@ export const BursaryView: React.FC = () => {
               />
             </div>
 
-            {/* Quick Installment Buttons for Tuition */}
+            {/* Quick Installment / Full Payment Controls for Tuition */}
             {onlinePaymentCategory === 'tuition' && (() => {
               const myEntries = ledgerEntries.filter((e) => e.matricNumber === userMatric);
               const debits = myEntries.filter((e) => e.entryType === 'debit').reduce((s, e) => s + e.amountKobo, 0);
               const credits = myEntries.filter((e) => e.entryType === 'credit').reduce((s, e) => s + e.amountKobo, 0);
               const balKobo = Math.max(0, debits - credits);
               if (balKobo <= 0) return null;
-              const minPct = Math.min(100, Math.max(10, Number(schoolProfile?.minInstallmentPercent) || 50));
+
+              const deptPrefix = String(userMatric || '').split('/')[0]?.toUpperCase();
+              const matchedSchedule = feeStructures.find(
+                (fs) =>
+                  (deptPrefix && fs.departmentCode.toUpperCase() === deptPrefix) ||
+                  (persona?.department &&
+                    fs.programmeName.toLowerCase().includes(persona.department.toLowerCase()))
+              );
+              const instAllowed =
+                matchedSchedule && typeof matchedSchedule.allowInstallments === 'boolean'
+                  ? matchedSchedule.allowInstallments
+                  : schoolProfile?.installmentsEnabled !== false;
+              const minPct = Math.min(
+                100,
+                Math.max(
+                  10,
+                  Number(matchedSchedule?.minInstallmentPercent ?? schoolProfile?.minInstallmentPercent) || 50
+                )
+              );
               const firstInstNaira = Math.ceil((balKobo * minPct) / 100 / 100);
               const fullNaira = Math.ceil(balKobo / 100);
 
@@ -1978,7 +2059,7 @@ export const BursaryView: React.FC = () => {
                     <span className="font-bold text-emerald-950">Outstanding Balance:</span>
                     <span className="font-extrabold text-[#0F7640]">{formatNaira(balKobo)}</span>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       size="sm"
@@ -1987,7 +2068,7 @@ export const BursaryView: React.FC = () => {
                     >
                       Pay Full ({formatNaira(balKobo)})
                     </Button>
-                    {schoolProfile?.installmentsEnabled !== false && (
+                    {instAllowed ? (
                       <Button
                         type="button"
                         size="sm"
@@ -1996,6 +2077,10 @@ export const BursaryView: React.FC = () => {
                       >
                         Pay {minPct}% Installment (₦{firstInstNaira.toLocaleString()})
                       </Button>
+                    ) : (
+                      <span className="text-[11px] font-semibold text-slate-600">
+                        Full payment required (installments disabled for this fee)
+                      </span>
                     )}
                   </div>
                 </div>
@@ -2161,6 +2246,59 @@ export const BursaryView: React.FC = () => {
               />
             </div>
 
+            {/* Per-Schedule Payment Mode Configuration */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-900">Payment Mode</span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setNewFeeForm({ ...newFeeForm, allowInstallments: false })}
+                    className={`px-2.5 py-1 rounded-[4px] text-[11px] font-bold border transition-colors cursor-pointer ${
+                      !newFeeForm.allowInstallments
+                        ? 'bg-[#0F7640] text-white border-[#0F7640]'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    Full Payment Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewFeeForm({ ...newFeeForm, allowInstallments: true })}
+                    className={`px-2.5 py-1 rounded-[4px] text-[11px] font-bold border transition-colors cursor-pointer ${
+                      newFeeForm.allowInstallments
+                        ? 'bg-[#0F7640] text-white border-[#0F7640]'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    Allow Installments
+                  </button>
+                </div>
+              </div>
+              {newFeeForm.allowInstallments && (
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <Input
+                    label="Min First Installment (%)"
+                    type="number"
+                    min="10"
+                    max="100"
+                    value={newFeeForm.minInstallmentPercent}
+                    onChange={(e) => setNewFeeForm({ ...newFeeForm, minInstallmentPercent: e.target.value })}
+                  />
+                  <Select
+                    label="Max Splits"
+                    value={newFeeForm.maxInstallments}
+                    onChange={(val) => setNewFeeForm({ ...newFeeForm, maxInstallments: val })}
+                    options={[
+                      { value: '2', label: '2 Installments' },
+                      { value: '3', label: '3 Installments' },
+                      { value: '4', label: '4 Installments' },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
+
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
               <Button variant="secondary" size="sm" type="button" onClick={() => setIsAddFeeOpen(false)}>
                 Cancel
@@ -2218,6 +2356,69 @@ export const BursaryView: React.FC = () => {
                 value={String(Math.round(editingFee.boardExamLevyKobo / 100))}
                 onChange={(e) => setEditingFee({ ...editingFee, boardExamLevyKobo: (parseInt(e.target.value, 10) || 0) * 100 })}
               />
+            </div>
+
+            {/* Per-Schedule Payment Mode Configuration */}
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-900">Payment Mode</span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setEditingFee({ ...editingFee, allowInstallments: false })}
+                    className={`px-2.5 py-1 rounded-[4px] text-[11px] font-bold border transition-colors cursor-pointer ${
+                      editingFee.allowInstallments === false
+                        ? 'bg-[#0F7640] text-white border-[#0F7640]'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    Full Payment Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingFee({ ...editingFee, allowInstallments: true })}
+                    className={`px-2.5 py-1 rounded-[4px] text-[11px] font-bold border transition-colors cursor-pointer ${
+                      editingFee.allowInstallments !== false
+                        ? 'bg-[#0F7640] text-white border-[#0F7640]'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    Allow Installments
+                  </button>
+                </div>
+              </div>
+              {editingFee.allowInstallments !== false && (
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <Input
+                    label="Min First Installment (%)"
+                    type="number"
+                    min="10"
+                    max="100"
+                    value={String(editingFee.minInstallmentPercent ?? schoolProfile?.minInstallmentPercent ?? 50)}
+                    onChange={(e) =>
+                      setEditingFee({
+                        ...editingFee,
+                        minInstallmentPercent: Math.min(100, Math.max(10, parseInt(e.target.value, 10) || 50)),
+                      })
+                    }
+                  />
+                  <Select
+                    label="Max Splits"
+                    value={String(editingFee.maxInstallments ?? schoolProfile?.maxInstallments ?? 2)}
+                    onChange={(val) =>
+                      setEditingFee({
+                        ...editingFee,
+                        maxInstallments: Math.min(4, Math.max(2, parseInt(val, 10) || 2)),
+                      })
+                    }
+                    options={[
+                      { value: '2', label: '2 Installments' },
+                      { value: '3', label: '3 Installments' },
+                      { value: '4', label: '4 Installments' },
+                    ]}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
