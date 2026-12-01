@@ -58,14 +58,10 @@ export const StateLgaSelect: React.FC<StateLgaSelectProps> = ({
     }
   }, [stateValue, currentLgas, lgaValue, onLgaChange]);
 
+  // Only call onStateChange here — the effect above syncs LGA on the next render
+  // so parent forms using non-functional state setters never overwrite stateOfOrigin with stale state.
   const handleStateSelect = (newState: string) => {
     onStateChange(newState);
-    const newLgas = getLgasForState(newState);
-    if (newLgas.length > 0) {
-      onLgaChange(newLgas[0]);
-    } else {
-      onLgaChange('');
-    }
   };
 
   return (

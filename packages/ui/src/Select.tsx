@@ -85,18 +85,34 @@ export const Select: React.FC<SelectProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!isOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (containerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
       setIsOpen(false);
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside, true);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside, true);
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !containerRef.current) return;
-    const update = () => {
+    const update = (e?: Event) => {
+      // Never reposition or re-render when scrolling INSIDE the dropdown options list itself
+      if (e && e.target instanceof Node && menuRef.current?.contains(e.target)) {
+        return;
+      }
       setMenuStyle(computeMenuPosition());
     };
     update();
@@ -135,7 +151,8 @@ export const Select: React.FC<SelectProps> = ({
       <button
         type="button"
         disabled={disabled}
-        onClick={() => {
+        onClick={(e) => {
+          e.stopPropagation();
           if (disabled) return;
           if (!isOpen) {
             setMenuStyle(computeMenuPosition());
@@ -169,6 +186,8 @@ export const Select: React.FC<SelectProps> = ({
         createPortal(
           <div
             ref={menuRef}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
             className="rounded-[4px] border border-slate-200 bg-white overflow-x-hidden max-h-64 flex flex-col shadow-md font-sans"
             style={menuStyle}
           >
@@ -203,9 +222,14 @@ export const Select: React.FC<SelectProps> = ({
                   const isSelected = opt.value === value;
                   return (
                     <button
-                      key={opt.value}
+                      key={`${opt.value}-${opt.label}`}
                       type="button"
-                      onClick={() => {
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
                         onChange(opt.value);
                         setIsOpen(false);
                         setSearchQuery('');

@@ -1819,8 +1819,12 @@ export const StudentsView: React.FC = () => {
             <StateLgaSelect
               stateValue={editingStudent.stateOfOrigin || 'Oyo'}
               lgaValue={editingStudent.lga || 'Ibadan North'}
-              onStateChange={(state) => setEditingStudent({ ...editingStudent, stateOfOrigin: state })}
-              onLgaChange={(lga) => setEditingStudent({ ...editingStudent, lga })}
+              onStateChange={(state) =>
+                setEditingStudent((prev) => (prev ? { ...prev, stateOfOrigin: state } : prev))
+              }
+              onLgaChange={(lga) =>
+                setEditingStudent((prev) => (prev ? { ...prev, lga } : prev))
+              }
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2286,8 +2290,8 @@ export const StudentsView: React.FC = () => {
               <StateLgaSelect
                 stateValue={newStudentForm.stateOfOrigin}
                 lgaValue={newStudentForm.lga}
-                onStateChange={(state) => setNewStudentForm({ ...newStudentForm, stateOfOrigin: state })}
-                onLgaChange={(lga) => setNewStudentForm({ ...newStudentForm, lga })}
+                onStateChange={(state) => setNewStudentForm((prev) => ({ ...prev, stateOfOrigin: state }))}
+                onLgaChange={(lga) => setNewStudentForm((prev) => ({ ...prev, lga }))}
               />
             </div>
           </div>

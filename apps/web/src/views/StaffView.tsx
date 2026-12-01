@@ -1803,8 +1803,12 @@ export const StaffView: React.FC = () => {
             <StateLgaSelect
               stateValue={editingStaff.stateOfOrigin || 'Oyo'}
               lgaValue={editingStaff.lga || 'Ibadan North'}
-              onStateChange={(state) => setEditingStaff({ ...editingStaff, stateOfOrigin: state })}
-              onLgaChange={(lga) => setEditingStaff({ ...editingStaff, lga })}
+              onStateChange={(state) =>
+                setEditingStaff((prev) => (prev ? { ...prev, stateOfOrigin: state } : prev))
+              }
+              onLgaChange={(lga) =>
+                setEditingStaff((prev) => (prev ? { ...prev, lga } : prev))
+              }
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

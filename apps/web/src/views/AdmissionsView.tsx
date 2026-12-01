@@ -1531,8 +1531,8 @@ export const AdmissionsView: React.FC = () => {
               <StateLgaSelect
                 stateValue={newAppForm.stateOfOrigin}
                 lgaValue={newAppForm.lga}
-                onStateChange={(state) => setNewAppForm({ ...newAppForm, stateOfOrigin: state })}
-                onLgaChange={(lga) => setNewAppForm({ ...newAppForm, lga })}
+                onStateChange={(state) => setNewAppForm((prev) => ({ ...prev, stateOfOrigin: state }))}
+                onLgaChange={(lga) => setNewAppForm((prev) => ({ ...prev, lga }))}
               />
             </div>
           </div>
@@ -1891,8 +1891,12 @@ export const AdmissionsView: React.FC = () => {
             <StateLgaSelect
               stateValue={editingCandidate.stateOfOrigin || 'Oyo'}
               lgaValue={editingCandidate.lga || 'Ibadan North'}
-              onStateChange={(state) => setEditingCandidate({ ...editingCandidate, stateOfOrigin: state })}
-              onLgaChange={(lga) => setEditingCandidate({ ...editingCandidate, lga })}
+              onStateChange={(state) =>
+                setEditingCandidate((prev) => (prev ? { ...prev, stateOfOrigin: state } : prev))
+              }
+              onLgaChange={(lga) =>
+                setEditingCandidate((prev) => (prev ? { ...prev, lga } : prev))
+              }
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
