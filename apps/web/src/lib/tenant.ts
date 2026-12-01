@@ -1,0 +1,91 @@
+import { supabase } from './supabase.ts';
+
+export interface ResolvedTenantInfo {
+  collegeId: string;
+  institutionName: string;
+  institutionAcronym: string;
+  institutionType: string;
+  subdomain: string;
+  customDomain: string | null;
+  primaryColor: string;
+  sidebarColor: string;
+  logoUrl: string | null;
+  activeSession: string;
+  activeSemester: string;
+}
+
+const TENANT_STORAGE_KEY = 'campusone_active_college_id';
+let activeCollegeIdCache: string | null = null;
+
+function readQuerySchoolSlug(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get('school') || params.get('tenant');
+    if (slug && /^[a-z0-9-]+$/i.test(slug.trim())) {
+      return slug.trim().toLowerCase();
+    }
+  } catch {}
+  return null;
+}
+
+export function getActiveCollegeId(): string {
+  if (activeCollegeIdCache) return activeCollegeIdCache;
+  const fromQuery = readQuerySchoolSlug();
+  if (fromQuery) {
+    activeCollegeIdCache = fromQuery;
+    try {
+      sessionStorage.setItem(TENANT_STORAGE_KEY, fromQuery);
+    } catch {}
+    return fromQuery;
+  }
+  try {
+    const stored = sessionStorage.getItem(TENANT_STORAGE_KEY) || localStorage.getItem(TENANT_STORAGE_KEY);
+    if (stored && /^[a-z0-9-]+$/i.test(stored.trim())) {
+      activeCollegeIdCache = stored.trim().toLowerCase();
+      return activeCollegeIdCache;
+    }
+  } catch {}
+  activeCollegeIdCache = 'bethsaida';
+  return activeCollegeIdCache;
+}
+
+export function setActiveCollegeId(collegeId: string): string {
+  const clean = String(collegeId || 'bethsaida').trim().toLowerCase() || 'bethsaida';
+  activeCollegeIdCache = clean;
+  try {
+    sessionStorage.setItem(TENANT_STORAGE_KEY, clean);
+    localStorage.setItem(TENANT_STORAGE_KEY, clean);
+  } catch {}
+  return clean;
+}
+
+export function applyTenantBrandColors(primaryColor?: string | null, sidebarColor?: string | null) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  if (primaryColor && /^#[0-9a-f]{3,8}$/i.test(primaryColor.trim())) {
+    root.style.setProperty('--brand-primary', primaryColor.trim());
+  }
+  if (sidebarColor && /^#[0-9a-f]{3,8}$/i.test(sidebarColor.trim())) {
+    root.style.setProperty('--brand-sidebar', sidebarColor.trim());
+  }
+}
+
+export async function resolveTenantFromHost(): Promise<ResolvedTenantInfo | null> {
+  if (typeof window === 'undefined') return null;
+  const host = window.location.hostname || 'localhost';
+  const querySlug = readQuerySchoolSlug();
+  try {
+    const { data, error } = await supabase.rpc('resolve_tenant_by_host', {
+      p_host: host,
+      p_slug: querySlug,
+    });
+    if (!error && data && typeof data === 'object' && (data as any).collegeId) {
+      const resolved = data as ResolvedTenantInfo;
+      setActiveCollegeId(resolved.collegeId);
+      applyTenantBrandColors(resolved.primaryColor, resolved.sidebarColor);
+      return resolved;
+    }
+  } catch {}
+  return null;
+}

@@ -1,4 +1,5 @@
 export * from './types/roles.js';
+export * from './types/institution.js';
 export * from './types/modules.js';
 export * from './types/events.js';
 export * from './types/academic.js';

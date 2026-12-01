@@ -45,6 +45,7 @@ import { supabase } from '../lib/supabase.ts';
 import { optimizeImage } from '../utils/imageOptimizer.ts';
 import { exportToCsv } from '../utils/documentExport.ts';
 import { UserAccountsTab } from '../components/admin/UserAccountsTab.tsx';
+import { SchoolTenantsTab } from '../components/admin/SchoolTenantsTab.tsx';
 
 /* ─── TYPE DEFINITIONS ─── */
 export interface UserRoleItem {
@@ -83,6 +84,7 @@ export const AdminView: React.FC = () => {
   const {
     auditLogs,
     isDense,
+    isSuperAdmin,
     recordAudit,
     schoolProfile,
     updateSchoolProfile,
@@ -108,13 +110,17 @@ export const AdminView: React.FC = () => {
     ? 'security'
     : routeTab === 'users'
     ? 'users'
-    : routeTab || 'audit') as 'audit' | 'users' | 'rbac' | 'tenant' | 'security';
+    : routeTab === 'schools'
+    ? 'schools'
+    : routeTab || 'audit') as 'audit' | 'users' | 'rbac' | 'tenant' | 'security' | 'schools';
 
   const handleTabChange = (id: string) => {
     if (id === 'audit') {
       navigate('/settings');
     } else if (id === 'users') {
       navigate('/settings/users');
+    } else if (id === 'schools') {
+      navigate('/settings/schools');
     } else if (id === 'rbac') {
       navigate('/settings/permissions');
     } else if (id === 'tenant') {
@@ -828,11 +834,15 @@ export const AdminView: React.FC = () => {
           { id: 'users', label: 'User Accounts' },
           { id: 'rbac', label: 'Staff Roles & Permissions' },
           { id: 'tenant', label: 'School Information' },
+          ...(isSuperAdmin ? [{ id: 'schools', label: 'Onboarded Schools' }] : []),
           { id: 'security', label: 'Payment & Email Setup' },
         ]}
         activeTab={activeTab}
         onChange={handleTabChange}
       />
+
+      {/* ─── TAB: ONBOARDED SCHOOLS (MULTI-TENANT SAAS) ─── */}
+      {activeTab === 'schools' && isSuperAdmin && <SchoolTenantsTab />}
 
       {/* ─── TAB: USER ACCOUNTS (PROVISIONING & OFFBOARDING) ─── */}
       {activeTab === 'users' && <UserAccountsTab />}

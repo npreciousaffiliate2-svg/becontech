@@ -55,7 +55,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isMobileOpen,
   onCloseMobile,
 }) => {
-  const { session, persona, schoolProfile, isImpersonating, signOut } = useApp();
+  const { session, persona, schoolProfile, institutionProfile, isSuperAdmin, isImpersonating, signOut } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -169,23 +169,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 { name: 'Medical Waivers', path: '/attendance/waivers' },
               ],
         },
-        {
-          name: isStudent ? 'My Clinical Posting' : 'Clinical Postings',
-          path: '/postings',
-          icon: <Stethoscope size={19} />,
-          subItems: isStudent
-            ? [
-                { name: 'My Hospital Posting', path: '/postings/allocations' },
-                { name: 'My Clinical Logbook', path: '/postings/logbooks' },
-                { name: 'Posting Clearance', path: '/postings/clearance' },
-              ]
-            : [
-                { name: 'Hospital Allocations', path: '/postings/allocations' },
-                { name: 'Training Hospitals', path: '/postings/sites' },
-                { name: 'Logbook Grading', path: '/postings/logbooks' },
-                { name: 'Final Clearance', path: '/postings/clearance' },
-              ],
-        },
+        ...(institutionProfile.showClinicalPostings
+          ? [
+              {
+                name: isStudent
+                  ? `My ${institutionProfile.clinicalModuleLabel}`
+                  : institutionProfile.clinicalModuleLabel,
+                path: '/postings',
+                icon: <Stethoscope size={19} />,
+                subItems: isStudent
+                  ? [
+                      {
+                        name:
+                          institutionProfile.type === 'POLYTECHNIC'
+                            ? 'My SIWES Placement'
+                            : 'My Hospital Posting',
+                        path: '/postings/allocations',
+                      },
+                      {
+                        name:
+                          institutionProfile.type === 'POLYTECHNIC'
+                            ? 'My SIWES Logbook'
+                            : 'My Clinical Logbook',
+                        path: '/postings/logbooks',
+                      },
+                      { name: 'Posting Clearance', path: '/postings/clearance' },
+                    ]
+                  : [
+                      {
+                        name:
+                          institutionProfile.type === 'POLYTECHNIC'
+                            ? 'SIWES Placements'
+                            : 'Hospital Allocations',
+                        path: '/postings/allocations',
+                      },
+                      {
+                        name:
+                          institutionProfile.type === 'POLYTECHNIC'
+                            ? 'Industry Partners'
+                            : 'Training Hospitals',
+                        path: '/postings/sites',
+                      },
+                      { name: 'Logbook Grading', path: '/postings/logbooks' },
+                      { name: 'Final Clearance', path: '/postings/clearance' },
+                    ],
+              },
+            ]
+          : []),
         {
           name: isStudent ? 'Course Materials & CBT' : 'E-Learning',
           path: '/learning',
@@ -318,6 +348,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             { name: 'User Accounts', path: '/settings/users' },
             { name: 'User Permissions', path: '/settings/permissions' },
             { name: 'School Settings', path: '/settings/school' },
+            ...(isSuperAdmin ? [{ name: 'Onboarded Schools', path: '/settings/schools' }] : []),
             { name: 'Security & 2FA', path: '/settings/security' },
           ],
         },
@@ -363,7 +394,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         style={{
           width: isCollapsed ? '68px' : '260px',
           top: isImpersonating || Boolean(schoolProfile?.maintenanceMode) ? '36px' : '0',
-          background: 'linear-gradient(180deg, #093322 0%, #052015 100%)',
+          background:
+            schoolProfile?.sidebarColor && schoolProfile.sidebarColor !== '#093322'
+              ? `linear-gradient(180deg, ${schoolProfile.sidebarColor} 0%, #050a14 100%)`
+              : 'linear-gradient(180deg, #093322 0%, #052015 100%)',
           boxShadow: 'none',
           borderRadius: '0px',
         }}

@@ -1,0 +1,476 @@
+import React, { useEffect, useState } from 'react';
+import { Card, Button, Badge, Modal, Input, Select, useToast } from '@campusone/ui';
+import {
+  Building2,
+  Plus,
+  ExternalLink,
+  RefreshCw,
+  CheckCircle2,
+  PauseCircle,
+  Globe,
+  ShieldCheck,
+  KeyRound,
+} from 'lucide-react';
+import { INSTITUTION_PROFILES, getInstitutionProfile, type InstitutionType } from '@campusone/contracts';
+import { supabase } from '../../lib/supabase.ts';
+
+interface TenantRow {
+  college_id: string;
+  institution_name: string;
+  institution_acronym: string;
+  institution_type: string;
+  subdomain: string;
+  custom_domain: string | null;
+  primary_color: string;
+  sidebar_color: string;
+  active_session: string;
+  active_semester: string;
+  is_active: boolean;
+  official_email?: string | null;
+  official_phone?: string | null;
+  updated_at?: string;
+}
+
+const INSTITUTION_TYPE_OPTIONS = [
+  { value: 'HEALTH_COLLEGE', label: 'College of Health Technology (4.00 CGPA + Clinicals)' },
+  { value: 'POLYTECHNIC', label: 'Polytechnic / Monotechnic (ND/HND + SIWES)' },
+  { value: 'UNIVERSITY', label: 'University (5.00 CGPA, 100L–500L)' },
+  { value: 'SECONDARY_SCHOOL', label: 'Private Primary / Secondary School (Termly % Report Card)' },
+];
+
+const COLOR_PRESETS = [
+  { label: 'Health Emerald', primary: '#0F7640', sidebar: '#093322' },
+  { label: 'Royal Navy', primary: '#1D4ED8', sidebar: '#0F2557' },
+  { label: 'Burgundy Crest', primary: '#9F1239', sidebar: '#4C0519' },
+  { label: 'Academic Indigo', primary: '#4338CA', sidebar: '#1E1B4B' },
+  { label: 'Slate Charcoal', primary: '#0F172A', sidebar: '#020617' },
+];
+
+function slugify(val: string): string {
+  return val
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
+export const SchoolTenantsTab: React.FC = () => {
+  const { showToast } = useToast();
+  const [tenants, setTenants] = useState<TenantRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showOnboardModal, setShowOnboardModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  const [form, setForm] = useState({
+    institutionName: '',
+    institutionAcronym: '',
+    institutionType: 'POLYTECHNIC' as InstitutionType,
+    slug: '',
+    customDomain: '',
+    primaryColor: '#1D4ED8',
+    sidebarColor: '#0F2557',
+    activeSession: '2026/2027',
+    officialEmail: '',
+    officialPhone: '',
+    adminName: '',
+    adminEmail: '',
+    adminPassword: '',
+  });
+
+  const getToken = async () => {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token || '';
+  };
+
+  const fetchTenants = async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const token = await getToken();
+      const res = await fetch('/api/admin/tenants', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json?.error?.message || 'Could not load onboarded schools.');
+      }
+      setTenants(json.data || []);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to load onboarded schools.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchTenants();
+  }, []);
+
+  const handleOnboard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.institutionName.trim() || !form.slug.trim()) {
+      showToast({ type: 'warning', title: 'Missing School Details', message: 'Institution name and subdomain slug are required.' });
+      return;
+    }
+    if (!form.adminName.trim() || !form.adminEmail.trim() || form.adminPassword.length < 8) {
+      showToast({ type: 'warning', title: 'Admin Credentials Required', message: 'Enter initial School Admin name, email, and password (8+ chars).' });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const token = await getToken();
+      const res = await fetch('/api/admin/tenants', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(form),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json?.error?.message || 'Onboarding failed.');
+      }
+      showToast({
+        type: json.warning ? 'warning' : 'success',
+        title: json.warning ? 'School Onboarded with Notice' : 'School Onboarded',
+        message: json.warning
+          ? `${form.institutionName} created. Note: ${json.warning}`
+          : `${form.institutionName} onboarded and School Admin login provisioned.`,
+      });
+      setShowOnboardModal(false);
+      setForm({
+        institutionName: '',
+        institutionAcronym: '',
+        institutionType: 'POLYTECHNIC',
+        slug: '',
+        customDomain: '',
+        primaryColor: '#1D4ED8',
+        sidebarColor: '#0F2557',
+        activeSession: '2026/2027',
+        officialEmail: '',
+        officialPhone: '',
+        adminName: '',
+        adminEmail: '',
+        adminPassword: '',
+      });
+      await fetchTenants();
+    } catch (err: any) {
+      showToast({ type: 'danger', title: 'Onboarding Failed', message: err?.message || 'Could not onboard school.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const toggleActive = async (tenant: TenantRow) => {
+    if (tenant.college_id === 'bethsaida') {
+      showToast({ type: 'warning', title: 'Protected Tenant', message: 'The primary flagship tenant cannot be paused.' });
+      return;
+    }
+    setTogglingId(tenant.college_id);
+    try {
+      const token = await getToken();
+      const res = await fetch('/api/admin/tenants', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          collegeId: tenant.college_id,
+          isActive: !tenant.is_active,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json?.error?.message || 'Status update failed.');
+      }
+      showToast({
+        type: 'success',
+        title: 'Tenant Status Updated',
+        message: `${tenant.institution_name} is now ${!tenant.is_active ? 'Active' : 'Paused'}.`,
+      });
+      await fetchTenants();
+    } catch (err: any) {
+      showToast({ type: 'danger', title: 'Update Failed', message: err?.message || 'Could not update tenant status.' });
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const selectedProfile = INSTITUTION_PROFILES[form.institutionType];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">Onboarded Schools (Multi-Tenant SaaS)</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            One deployment powers every closed school — Health Colleges, Polytechnics, Universities, and Private Schools — with isolated data and custom branding.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => void fetchTenants()} disabled={loading}>
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => setShowOnboardModal(true)}>
+            <Plus size={15} />
+            <span>Onboard New School</span>
+          </Button>
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div className="p-3 rounded-[4px] bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between">
+          <span>{errorMsg}</span>
+          <Button variant="ghost" size="sm" onClick={() => void fetchTenants()}>
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[1, 2].map((i) => (
+            <div key={i} className="h-44 rounded-[4px] bg-slate-100 animate-pulse border border-slate-200" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {tenants.map((t) => {
+            const prof = getInstitutionProfile(t.institution_type);
+            const previewUrl = `${window.location.origin}/?school=${encodeURIComponent(t.subdomain || t.college_id)}`;
+            return (
+              <Card key={t.college_id} className="p-4 border border-slate-200 rounded-[4px] shadow-sm flex flex-col justify-between gap-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className="w-10 h-10 rounded-[4px] flex items-center justify-center text-white font-bold text-xs shrink-0"
+                      style={{ backgroundColor: t.primary_color || '#0F7640' }}
+                    >
+                      {(t.institution_acronym || t.college_id).slice(0, 4).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-slate-900 truncate">{t.institution_name}</h3>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <Badge variant="primary">{prof.label}</Badge>
+                        <Badge variant={t.is_active !== false ? 'success' : 'warning'}>
+                          {t.is_active !== false ? 'Active' : 'Paused'}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-[4px] border border-slate-100">
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Slug / Subdomain</span>
+                    <span className="font-semibold text-slate-800">{t.subdomain || t.college_id}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Grading &amp; Period</span>
+                    <span className="font-semibold text-slate-800">
+                      {prof.periodLabel} • {t.active_session || '2026/2027'}
+                    </span>
+                  </div>
+                  <div className="col-span-2 flex items-center gap-1.5 pt-1 border-t border-slate-200/70">
+                    <Globe size={13} className="text-slate-400 shrink-0" />
+                    <span className="truncate">
+                      {t.custom_domain ? `https://${t.custom_domain}` : `Preview: ?school=${t.subdomain || t.college_id}`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <a
+                    href={previewUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+                  >
+                    <ExternalLink size={13} />
+                    <span>Open School Portal</span>
+                  </a>
+                  {t.college_id !== 'bethsaida' && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={togglingId === t.college_id}
+                      onClick={() => void toggleActive(t)}
+                    >
+                      {t.is_active !== false ? <PauseCircle size={13} /> : <CheckCircle2 size={13} />}
+                      <span>{t.is_active !== false ? 'Pause' : 'Activate'}</span>
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <Modal
+        isOpen={showOnboardModal}
+        onClose={() => setShowOnboardModal(false)}
+        title="Onboard New School Tenant"
+        size="lg"
+      >
+        <form onSubmit={handleOnboard} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Institution Full Name"
+              placeholder="e.g., Grace Polytechnic Ibadan"
+              value={form.institutionName}
+              onChange={(e) => {
+                const name = e.target.value;
+                setForm((prev) => ({
+                  ...prev,
+                  institutionName: name,
+                  slug: prev.slug ? prev.slug : slugify(name),
+                }));
+              }}
+              required
+            />
+            <Input
+              label="Short Acronym"
+              placeholder="e.g., GPI or KCA"
+              value={form.institutionAcronym}
+              onChange={(e) => setForm((prev) => ({ ...prev, institutionAcronym: e.target.value.toUpperCase() }))}
+              required
+            />
+          </div>
+
+          <Select
+            label="Institution Type"
+            value={form.institutionType}
+            onChange={(val) => setForm((prev) => ({ ...prev, institutionType: val as InstitutionType }))}
+            options={INSTITUTION_TYPE_OPTIONS}
+          />
+
+          <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 text-xs text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+            <span><strong>Head Title:</strong> {selectedProfile.headTitle}</span>
+            <span><strong>ID Label:</strong> {selectedProfile.studentIdLabel}</span>
+            <span><strong>Results:</strong> {selectedProfile.resultsLabel}</span>
+            <span>
+              <strong>Practical Module:</strong>{' '}
+              {selectedProfile.showClinicalPostings ? selectedProfile.clinicalModuleLabel : 'Hidden (Not Applicable)'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="School Slug / Subdomain"
+              placeholder="grace-poly"
+              value={form.slug}
+              onChange={(e) => setForm((prev) => ({ ...prev, slug: slugify(e.target.value) }))}
+              required
+            />
+            <Input
+              label="Custom Domain (Optional)"
+              placeholder="portal.gracepoly.edu.ng"
+              value={form.customDomain}
+              onChange={(e) => setForm((prev) => ({ ...prev, customDomain: e.target.value.trim().toLowerCase() }))}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">School Brand Theme</label>
+            <div className="flex flex-wrap gap-2">
+              {COLOR_PRESETS.map((preset) => {
+                const active = form.primaryColor === preset.primary;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        primaryColor: preset.primary,
+                        sidebarColor: preset.sidebar,
+                      }))
+                    }
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] border text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      className="w-3 h-3 rounded-[2px] border border-white/40"
+                      style={{ backgroundColor: preset.primary }}
+                    />
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-200 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wide">
+              <ShieldCheck size={14} className="text-emerald-600" />
+              <span>Initial School Administrator Account ({selectedProfile.headTitle})</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Admin Full Name"
+                placeholder="Dr. Samuel Ogunleye"
+                value={form.adminName}
+                onChange={(e) => setForm((prev) => ({ ...prev, adminName: e.target.value }))}
+                required
+              />
+              <Input
+                label="Admin Login Email"
+                type="email"
+                placeholder="rector@gracepoly.edu.ng"
+                value={form.adminEmail}
+                onChange={(e) => setForm((prev) => ({ ...prev, adminEmail: e.target.value }))}
+                required
+              />
+            </div>
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <Input
+                  label="Temporary Login Password (min 8 chars)"
+                  type="text"
+                  placeholder="Enter or generate password"
+                  value={form.adminPassword}
+                  onChange={(e) => setForm((prev) => ({ ...prev, adminPassword: e.target.value }))}
+                  required
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    adminPassword: `Sch@${Math.random().toString(36).slice(2, 8).toUpperCase()}9`,
+                  }))
+                }
+              >
+                <KeyRound size={14} />
+                <span>Generate</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+            <Button type="button" variant="secondary" onClick={() => setShowOnboardModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              <Building2 size={14} />
+              <span>{submitting ? 'Provisioning School...' : 'Onboard School & Create Admin'}</span>
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+};

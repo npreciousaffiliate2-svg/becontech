@@ -1,23 +1,34 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import type { RoleCode, UserSession } from '@campusone/contracts';
+import type { RoleCode, UserSession, InstitutionProfileConfig } from '@campusone/contracts';
 import {
   StudentLedgerEntry,
   OfficialReceipt,
   AuditEventRecord,
   formatNaira,
+  getInstitutionProfile,
+  normalizeInstitutionType,
 } from '@campusone/contracts';
 import { PERSONA_PROFILES, PersonaProfile } from './personas.ts';
 import { supabase } from '../lib/supabase.ts';
 import { sha256Hex } from '../lib/sha256.ts';
 import { loadRecords, persistRecords, SAVE_ERROR_EVENT } from '../lib/sharedRecords.ts';
+import {
+  getActiveCollegeId,
+  setActiveCollegeId,
+  resolveTenantFromHost,
+  applyTenantBrandColors,
+} from '../lib/tenant.ts';
 
 export { PERSONA_PROFILES };
 export type { PersonaProfile };
 
 export type InstitutionType =
+  | 'HEALTH_COLLEGE'
   | 'HEALTH_TECHNOLOGY'
-  | 'CONVENTIONAL_UNIVERSITY'
   | 'POLYTECHNIC'
+  | 'UNIVERSITY'
+  | 'CONVENTIONAL_UNIVERSITY'
+  | 'SECONDARY_SCHOOL'
   | 'COLLEGE_OF_EDUCATION'
   | 'SPECIALIZED_INSTITUTE';
 
@@ -26,6 +37,10 @@ export interface SchoolProfile {
   logoUrl?: string;
   institutionType?: InstitutionType;
   institutionalSector?: string;
+  subdomain?: string;
+  customDomain?: string | null;
+  primaryColor?: string;
+  sidebarColor?: string;
   institutionAcronym: string;
   institutionCode: string;
   campusAddress: string;
@@ -180,6 +195,8 @@ export interface AppContextType {
     actor?: { userId: string; actorRole: string }
   ) => void;
   // Dynamic School Profile & Academic Framework
+  activeCollegeId: string;
+  institutionProfile: InstitutionProfileConfig;
   schoolProfile: SchoolProfile;
   updateSchoolProfile: (updates: Partial<SchoolProfile>) => Promise<void>;
   addAcademicLevel: (levelName: string) => void;
@@ -300,8 +317,12 @@ export interface RealNotificationItem {
 const DEFAULT_SCHOOL_PROFILE: SchoolProfile = {
   institutionName: 'Bethsaida College of Health Technology Ltd',
   logoUrl: '/BeonTech-Logo.png',
-  institutionType: 'HEALTH_TECHNOLOGY',
+  institutionType: 'HEALTH_COLLEGE',
   institutionalSector: 'College of Health Technology',
+  subdomain: 'bethsaida',
+  customDomain: null,
+  primaryColor: '#0F7640',
+  sidebarColor: '#093322',
   institutionAcronym: 'BCHT',
   institutionCode: 'BCHT-OGB',
   campusAddress: 'Ikolaba Aladan layout, off Ayegun Yemetu Road, along CAC grammar school, Ogbomoso, Oyo State, Nigeria',
@@ -904,7 +925,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [customProfiles, setCustomProfiles] = useState<Record<string, Partial<PersonaProfile>>>({});
   const [supportTickets, setSupportTickets] = useState<SupportTicketItem[]>([]);
   const [notifications, setNotifications] = useState<RealNotificationItem[]>([]);
+  const [activeCollegeId, setActiveCollegeIdState] = useState<string>(() => getActiveCollegeId());
   const [schoolProfile, setSchoolProfileState] = useState<SchoolProfile>(DEFAULT_SCHOOL_PROFILE);
+  const institutionProfile = getInstitutionProfile(schoolProfile.institutionType);
   const [departments, setDepartmentsState] = useState<DepartmentItem[]>(() => {
     try {
       const saved = localStorage.getItem('campusone_registry_departments');
@@ -1125,7 +1148,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const session: UserSession = {
     userId: `usr-${activeRole.toLowerCase()}-01`,
-    collegeId: 'bethsaida',
+    collegeId: activeCollegeId,
     email: persona.email,
     fullName: persona.fullName,
     avatarUrl: persona.avatarUrl,
@@ -1146,9 +1169,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const applyTenantRow = (t: any) => {
+      if (t.college_id) {
+        const cleanId = setActiveCollegeId(t.college_id);
+        setActiveCollegeIdState(cleanId);
+      }
+      applyTenantBrandColors(t.primary_color, t.sidebar_color);
+      const normalizedType = normalizeInstitutionType(t.institution_type);
       setSchoolProfile((prev) => ({
         ...prev,
         institutionName: t.institution_name || prev.institutionName,
+        institutionType: normalizedType,
+        institutionalSector: getInstitutionProfile(normalizedType).label,
+        subdomain: t.subdomain || t.college_id || prev.subdomain,
+        customDomain: t.custom_domain ?? prev.customDomain,
+        primaryColor: t.primary_color || prev.primaryColor || '#0F7640',
+        sidebarColor: t.sidebar_color || prev.sidebarColor || '#093322',
         institutionAcronym: t.institution_acronym || prev.institutionAcronym,
         institutionCode: t.institution_code || prev.institutionCode,
         campusAddress: t.campus_address || prev.campusAddress,
@@ -1189,19 +1224,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }));
   };
 
-  const loadTenantSettings = async () => {
-    const { data } = await supabase.from('tenant_settings').select('*').limit(1).maybeSingle();
+  const loadTenantSettings = async (collegeIdOverride?: string) => {
+    const cid = collegeIdOverride || getActiveCollegeId();
+    const { data } = await supabase
+      .from('tenant_settings')
+      .select('*')
+      .eq('college_id', cid)
+      .maybeSingle();
     if (data) applyTenantRow(data);
   };
 
   // ─── Live Hydration from Supabase Remote Database (Single Source of Truth) ───
   useEffect(() => {
     async function loadSupabaseData() {
-      // Public branding (school name and logo) is readable before sign-in.
+      // 1. Resolve school tenant dynamically by hostname, custom domain, or ?school=<slug>
+      let resolvedCollegeId = getActiveCollegeId();
+      try {
+        const hostTenant = await resolveTenantFromHost();
+        if (hostTenant) {
+          resolvedCollegeId = hostTenant.collegeId;
+          setActiveCollegeIdState(resolvedCollegeId);
+          const normalizedType = normalizeInstitutionType(hostTenant.institutionType);
+          setSchoolProfile((prev) => ({
+            ...prev,
+            institutionName: hostTenant.institutionName || prev.institutionName,
+            institutionAcronym: hostTenant.institutionAcronym || prev.institutionAcronym,
+            institutionType: normalizedType,
+            institutionalSector: getInstitutionProfile(normalizedType).label,
+            subdomain: hostTenant.subdomain || resolvedCollegeId,
+            customDomain: hostTenant.customDomain,
+            primaryColor: hostTenant.primaryColor || prev.primaryColor,
+            sidebarColor: hostTenant.sidebarColor || prev.sidebarColor,
+            logoUrl: hostTenant.logoUrl || prev.logoUrl,
+            activeSession: hostTenant.activeSession || prev.activeSession,
+            activeSemester: hostTenant.activeSemester || prev.activeSemester,
+          }));
+        }
+      } catch (err) {
+        console.warn('[CampusOne] Host tenant resolution note:', err);
+      }
+
+      // Public branding fallback (maintenance banner & contact info before sign-in)
       try {
         const { data: branding } = await supabase.rpc('get_public_branding');
         const b = Array.isArray(branding) ? branding[0] : branding;
-        if (b) {
+        if (b && resolvedCollegeId === 'bethsaida') {
           setSchoolProfile((prev) => ({
             ...prev,
             institutionName: b.institution_name || prev.institutionName,
@@ -1221,13 +1288,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       try {
         const [ledgersRes, receiptsRes, auditsRes, profilesRes, tenantRes, notifsRes, ticketsRes] = await Promise.all([
-          supabase.from('student_ledgers').select('*').order('created_at', { ascending: false }),
-          supabase.from('official_receipts').select('*').order('paid_at', { ascending: false }),
-          supabase.from('audit_logs').select('*').order('timestamp', { ascending: false }),
-          supabase.from('profiles').select('*'),
-          supabase.from('tenant_settings').select('*').limit(1).maybeSingle(),
-          supabase.from('notifications').select('*').order('created_at', { ascending: false }),
-          supabase.from('support_tickets').select('*').order('created_at', { ascending: false }),
+          supabase.from('student_ledgers').select('*').eq('college_id', resolvedCollegeId).order('created_at', { ascending: false }),
+          supabase.from('official_receipts').select('*').eq('college_id', resolvedCollegeId).order('paid_at', { ascending: false }),
+          supabase.from('audit_logs').select('*').eq('college_id', resolvedCollegeId).order('timestamp', { ascending: false }),
+          supabase.from('profiles').select('*').eq('college_id', resolvedCollegeId),
+          supabase.from('tenant_settings').select('*').eq('college_id', resolvedCollegeId).maybeSingle(),
+          supabase.from('notifications').select('*').eq('college_id', resolvedCollegeId).order('created_at', { ascending: false }),
+          supabase.from('support_tickets').select('*').eq('college_id', resolvedCollegeId).order('created_at', { ascending: false }),
         ]);
 
         if (tenantRes.data) applyTenantRow(tenantRes.data);
@@ -1564,11 +1631,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateSchoolProfile = async (updates: Partial<SchoolProfile>) => {
     setSchoolProfile((prev) => ({ ...prev, ...updates }));
 
-    recordAudit('SCHOOL_SETTINGS_UPDATED', 'TENANT_SETTINGS', 'bethsaida', updates);
+    recordAudit('SCHOOL_SETTINGS_UPDATED', 'TENANT_SETTINGS', activeCollegeId, updates);
 
     try {
       const payload: any = { updated_at: new Date().toISOString() };
       if (updates.institutionName !== undefined) payload.institution_name = updates.institutionName;
+      if (updates.institutionType !== undefined) payload.institution_type = normalizeInstitutionType(updates.institutionType);
+      if (updates.customDomain !== undefined) payload.custom_domain = updates.customDomain || null;
+      if (updates.primaryColor !== undefined) payload.primary_color = updates.primaryColor;
+      if (updates.sidebarColor !== undefined) payload.sidebar_color = updates.sidebarColor;
       if (updates.institutionAcronym !== undefined) payload.institution_acronym = updates.institutionAcronym;
       if (updates.institutionCode !== undefined) payload.institution_code = updates.institutionCode;
       if (updates.campusAddress !== undefined) payload.campus_address = updates.campusAddress;
@@ -1607,7 +1678,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const { data: savedRows, error } = await supabase
         .from('tenant_settings')
         .update(payload)
-        .eq('college_id', 'bethsaida')
+        .eq('college_id', activeCollegeId)
         .select('college_id');
       if (error) throw new Error(error.message);
       if (!savedRows || savedRows.length === 0) {
@@ -1766,7 +1837,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (current && generatedMatric) {
       void supabase.from('students').upsert({
         id: current.id,
-        college_id: 'bethsaida',
+        college_id: activeCollegeId,
         matric_number: generatedMatric,
         full_name: current.fullName,
         email: current.email,
@@ -2401,6 +2472,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         receipts,
         auditLogs,
         recordAudit,
+        activeCollegeId,
+        institutionProfile,
         schoolProfile,
         updateSchoolProfile,
         addAcademicLevel,
