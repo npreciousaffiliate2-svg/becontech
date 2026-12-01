@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext.tsx';
+import { PlatformTenantSwitcher } from './PlatformTenantSwitcher.tsx';
 
 interface TopbarProps {
   onOpenMobile: () => void;
@@ -154,6 +155,8 @@ const ROUTE_MAP: Record<string, { module: string; tabs: Record<string, string> }
       rbac: 'User Permissions',
       school: 'School Settings',
       tenant: 'School Settings',
+      schools: 'Onboarded Schools',
+      users: 'User Accounts',
       security: 'Security & 2FA',
     },
   },
@@ -165,6 +168,8 @@ const ROUTE_MAP: Record<string, { module: string; tabs: Record<string, string> }
       rbac: 'User Permissions',
       school: 'School Settings',
       tenant: 'School Settings',
+      schools: 'Onboarded Schools',
+      users: 'User Accounts',
       security: 'Security & 2FA',
     },
   },
@@ -431,6 +436,9 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobile, isSidebarCollapsed
             </div>
           )}
         </div>
+
+        {/* SADMIN-Only Platform School Switcher (Unmounted for all client schools) */}
+        <PlatformTenantSwitcher />
 
         {/* Notifications Flyout (UseOneID Style) */}
         <div className="relative" ref={notifRef}>

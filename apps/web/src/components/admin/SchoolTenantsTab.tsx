@@ -10,9 +10,13 @@ import {
   Globe,
   ShieldCheck,
   KeyRound,
+  Users,
+  LifeBuoy,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { INSTITUTION_PROFILES, getInstitutionProfile, type InstitutionType } from '@campusone/contracts';
 import { supabase } from '../../lib/supabase.ts';
+import { useApp } from '../../context/AppContext.tsx';
 
 interface TenantRow {
   college_id: string;
@@ -29,6 +33,17 @@ interface TenantRow {
   official_email?: string | null;
   official_phone?: string | null;
   updated_at?: string;
+  student_count?: number;
+  user_count?: number;
+  open_ticket_count?: number;
+}
+
+interface PlatformSummary {
+  totalSchools: number;
+  activeSchools: number;
+  totalStudents: number;
+  totalUsers: number;
+  openTickets: number;
 }
 
 const INSTITUTION_TYPE_OPTIONS = [
@@ -57,7 +72,9 @@ function slugify(val: string): string {
 
 export const SchoolTenantsTab: React.FC = () => {
   const { showToast } = useToast();
+  const { activeCollegeId, switchTenant } = useApp();
   const [tenants, setTenants] = useState<TenantRow[]>([]);
+  const [summary, setSummary] = useState<PlatformSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showOnboardModal, setShowOnboardModal] = useState(false);
@@ -98,6 +115,7 @@ export const SchoolTenantsTab: React.FC = () => {
         throw new Error(json?.error?.message || 'Could not load onboarded schools.');
       }
       setTenants(json.data || []);
+      if (json.summary) setSummary(json.summary);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to load onboarded schools.');
     } finally {
@@ -234,6 +252,52 @@ export const SchoolTenantsTab: React.FC = () => {
         </div>
       )}
 
+      {/* Global CampusOne Vendor Overview (SADMIN-only live cross-school telemetry) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Card className="p-3.5 border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Onboarded Schools</span>
+            <Building2 size={15} className="text-[#0F7640]" />
+          </div>
+          <p className="text-xl font-bold text-slate-900 mt-1">
+            {loading ? '—' : summary?.totalSchools ?? tenants.length}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            {loading ? 'Loading...' : `${summary?.activeSchools ?? tenants.length} active institutions`}
+          </p>
+        </Card>
+        <Card className="p-3.5 border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Platform Students</span>
+            <Users size={15} className="text-[#0F7640]" />
+          </div>
+          <p className="text-xl font-bold text-slate-900 mt-1">
+            {loading ? '—' : (summary?.totalStudents ?? 0).toLocaleString()}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-0.5">Across all active schools</p>
+        </Card>
+        <Card className="p-3.5 border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Active Portal Accounts</span>
+            <ShieldCheck size={15} className="text-[#0F7640]" />
+          </div>
+          <p className="text-xl font-bold text-slate-900 mt-1">
+            {loading ? '—' : (summary?.totalUsers ?? 0).toLocaleString()}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-0.5">Staff, admins &amp; students</p>
+        </Card>
+        <Card className="p-3.5 border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Open Support Tickets</span>
+            <LifeBuoy size={15} className="text-amber-600" />
+          </div>
+          <p className="text-xl font-bold text-slate-900 mt-1">
+            {loading ? '—' : summary?.openTickets ?? 0}
+          </p>
+          <p className="text-[11px] text-slate-500 mt-0.5">Pending across all schools</p>
+        </Card>
+      </div>
+
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[1, 2].map((i) => (
@@ -278,6 +342,16 @@ export const SchoolTenantsTab: React.FC = () => {
                       {prof.periodLabel} • {t.active_session || '2026/2027'}
                     </span>
                   </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Students / Accounts</span>
+                    <span className="font-semibold text-slate-800">
+                      {t.student_count ?? 0} students • {t.user_count ?? 0} logins
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Open Support Tickets</span>
+                    <span className="font-semibold text-slate-800">{t.open_ticket_count ?? 0} open</span>
+                  </div>
                   <div className="col-span-2 flex items-center gap-1.5 pt-1 border-t border-slate-200/70">
                     <Globe size={13} className="text-slate-400 shrink-0" />
                     <span className="truncate">
@@ -286,16 +360,34 @@ export const SchoolTenantsTab: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <a
-                    href={previewUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
-                  >
-                    <ExternalLink size={13} />
-                    <span>Open School Portal</span>
-                  </a>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant={activeCollegeId === t.college_id ? 'secondary' : 'primary'}
+                      size="sm"
+                      disabled={activeCollegeId === t.college_id}
+                      onClick={() => {
+                        switchTenant(t.college_id);
+                        showToast({
+                          type: 'success',
+                          title: 'Switched Active School',
+                          message: `Now viewing ${t.institution_name} in CampusOne Support Mode.`,
+                        });
+                      }}
+                    >
+                      <ArrowRightLeft size={13} />
+                      <span>{activeCollegeId === t.college_id ? 'Active Workspace' : 'Enter Support Mode'}</span>
+                    </Button>
+                    <a
+                      href={previewUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900"
+                      title="Open in new tab"
+                    >
+                      <ExternalLink size={13} />
+                    </a>
+                  </div>
                   {t.college_id !== 'bethsaida' && (
                     <Button
                       variant="secondary"

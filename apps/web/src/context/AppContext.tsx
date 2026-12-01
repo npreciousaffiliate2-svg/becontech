@@ -196,6 +196,7 @@ export interface AppContextType {
   ) => void;
   // Dynamic School Profile & Academic Framework
   activeCollegeId: string;
+  switchTenant: (collegeId: string) => void;
   institutionProfile: InstitutionProfileConfig;
   schoolProfile: SchoolProfile;
   updateSchoolProfile: (updates: Partial<SchoolProfile>) => Promise<void>;
@@ -2200,6 +2201,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const unreadNotificationsCount = notifications.filter((n) => !n.isRead).length;
 
+  const switchTenant = (collegeId: string) => {
+    if (!isSuperAdmin) return;
+    const clean = setActiveCollegeId(collegeId);
+    if (clean === activeCollegeId) return;
+    setActiveCollegeIdState(clean);
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(window.location.href);
+        if (clean === 'bethsaida') {
+          url.searchParams.delete('school');
+        } else {
+          url.searchParams.set('school', clean);
+        }
+        window.history.replaceState({}, '', url.toString());
+      } catch {}
+    }
+    // Reset in-memory operational slices cleanly so zero data bleeds during re-hydration
+    setLedgerEntries([]);
+    setReceipts([]);
+    setNotifications([]);
+    setSupportTickets([]);
+    try {
+      const savedDepts = localStorage.getItem(tenantLocalKey('campusone_registry_departments', clean));
+      setDepartmentsState(savedDepts ? JSON.parse(savedDepts) : clean === 'bethsaida' ? DEFAULT_DEPARTMENTS : []);
+      const savedCourses = localStorage.getItem(tenantLocalKey('campusone_registry_courses', clean));
+      setCoursesState(savedCourses ? JSON.parse(savedCourses) : clean === 'bethsaida' ? DEFAULT_COURSES : []);
+      const savedCands = localStorage.getItem(tenantLocalKey('campusone_admissions_candidates', clean));
+      setCandidatesState(savedCands ? JSON.parse(savedCands) : clean === 'bethsaida' ? DEFAULT_CANDIDATES : []);
+    } catch {
+      setDepartmentsState(clean === 'bethsaida' ? DEFAULT_DEPARTMENTS : []);
+      setCoursesState(clean === 'bethsaida' ? DEFAULT_COURSES : []);
+      setCandidatesState(clean === 'bethsaida' ? DEFAULT_CANDIDATES : []);
+    }
+    recordAudit('PLATFORM_TENANT_SWITCHED', 'SCHOOL_TENANT', clean, { from: activeCollegeId, to: clean });
+  };
+
   /* ─── RBAC & SESSION IMPERSONATION LOGIC ─── */
   const impersonateUser = (
     role: RoleCode,
@@ -2489,6 +2526,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         auditLogs,
         recordAudit,
         activeCollegeId,
+        switchTenant,
         institutionProfile,
         schoolProfile,
         updateSchoolProfile,

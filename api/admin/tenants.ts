@@ -115,26 +115,75 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     });
   }
 
-  // ─── GET: List all onboarded school tenants ───
+  // ─── GET: List all onboarded school tenants + live cross-school telemetry (SADMIN-only) ───
   if (req.method === 'GET') {
-    const listRes = await fetch(
-      `${supabaseUrl}/rest/v1/tenant_settings?select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,updated_at&order=updated_at.desc`,
-      {
-        headers: {
-          apikey: serviceRoleKey,
-          Authorization: `Bearer ${serviceRoleKey}`,
-          Accept: 'application/json',
-        },
-      }
-    );
+    const authHeaders = {
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+      Accept: 'application/json',
+    };
+
+    const [listRes, studentsRes, profilesRes, ticketsRes] = await Promise.all([
+      fetch(
+        `${supabaseUrl}/rest/v1/tenant_settings?select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,updated_at&order=updated_at.desc`,
+        { headers: authHeaders }
+      ),
+      fetch(`${supabaseUrl}/rest/v1/students?select=college_id`, { headers: authHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/profiles?select=college_id,status`, { headers: authHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/support_tickets?select=college_id,status`, { headers: authHeaders }).catch(() => null),
+    ]);
+
     if (!listRes.ok) {
       return res.status(502).json({
         success: false,
         error: { code: 'FETCH_FAILED', message: 'Could not load onboarded schools.' },
       });
     }
-    const tenants = await listRes.json();
-    return res.status(200).json({ success: true, data: tenants });
+
+    const tenants: any[] = await listRes.json();
+    const students: any[] = studentsRes && studentsRes.ok ? await studentsRes.json() : [];
+    const profiles: any[] = profilesRes && profilesRes.ok ? await profilesRes.json() : [];
+    const tickets: any[] = ticketsRes && ticketsRes.ok ? await ticketsRes.json() : [];
+
+    const studentCounts = new Map<string, number>();
+    students.forEach((row) => {
+      const cid = String(row?.college_id || 'bethsaida');
+      studentCounts.set(cid, (studentCounts.get(cid) || 0) + 1);
+    });
+
+    const userCounts = new Map<string, number>();
+    profiles.forEach((row) => {
+      if (row?.status === 'EXITED') return;
+      const cid = String(row?.college_id || 'bethsaida');
+      userCounts.set(cid, (userCounts.get(cid) || 0) + 1);
+    });
+
+    const openTicketCounts = new Map<string, number>();
+    tickets.forEach((row) => {
+      if (row?.status === 'RESOLVED' || row?.status === 'CLOSED') return;
+      const cid = String(row?.college_id || 'bethsaida');
+      openTicketCounts.set(cid, (openTicketCounts.get(cid) || 0) + 1);
+    });
+
+    const enriched = tenants.map((t) => {
+      const cid = String(t.college_id);
+      return {
+        ...t,
+        student_count: studentCounts.get(cid) || 0,
+        user_count: userCounts.get(cid) || 0,
+        open_ticket_count: openTicketCounts.get(cid) || 0,
+      };
+    });
+
+    const summary = {
+      totalSchools: enriched.length,
+      activeSchools: enriched.filter((t) => t.is_active !== false).length,
+      totalStudents: students.length,
+      totalUsers: profiles.filter((p) => p?.status !== 'EXITED').length,
+      openTickets: tickets.filter((t) => t?.status !== 'RESOLVED' && t?.status !== 'CLOSED').length,
+    };
+
+    return res.status(200).json({ success: true, data: enriched, summary });
   }
 
   let body: Record<string, any> = {};
