@@ -1310,8 +1310,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             const cleanPhone = (hostTenant.officialPhone || '').trim();
             const cleanEmail = (hostTenant.officialEmail || '').trim();
             const cleanAddr = (hostTenant.campusAddress || '').trim();
-            const isPlaceholderPhone = cleanPhone.toLowerCase() === 'pending configuration';
-            const isPlaceholderAddr = cleanAddr.toLowerCase() === 'pending configuration';
+            const isPlaceholderPhone =
+              cleanPhone.toLowerCase() === 'pending configuration' ||
+              cleanPhone.toLowerCase() === 'not provided yet';
+            const isPlaceholderAddr =
+              cleanAddr.toLowerCase() === 'pending configuration' ||
+              cleanAddr.toLowerCase().includes('to be updated in school settings');
             return {
               ...base,
               institutionName: hostTenant.institutionName || base.institutionName,
