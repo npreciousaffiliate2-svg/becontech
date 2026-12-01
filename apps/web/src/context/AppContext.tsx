@@ -1102,6 +1102,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const persona: PersonaProfile = {
     ...basePersona,
     ...personaOverrides,
+    ...(authUserEmail && !impersonatedRole ? { email: authUserEmail } : {}),
     permissions: personaOverrides.permissions || basePersona.permissions,
     ...(isApplicantRole
       ? {

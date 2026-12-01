@@ -70,6 +70,14 @@ function slugify(val: string): string {
     .slice(0, 48);
 }
 
+const TENANTS_FUNCTION_URL = `${(
+  (import.meta as any).env?.VITE_SUPABASE_URL || 'https://fkurdkmokuvifgzrdlvm.supabase.co'
+).replace(/\/$/, '')}/functions/v1/admin-tenants`;
+
+const SUPABASE_ANON_KEY =
+  (import.meta as any).env?.VITE_SUPABASE_ANON_KEY ||
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZrdXJka21va3V2aWZnenJkbHZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU5ODg5MDgsImV4cCI6MjA5MTU2NDkwOH0.pQ5v32g_c2cE2f0m0v5n6l5_p6eK8T1x6b3a9Y5r4I0';
+
 interface SchoolTenantsTabProps {
   onEnterSchool?: (collegeId: string) => void;
 }
@@ -147,8 +155,12 @@ export const SchoolTenantsTab: React.FC<SchoolTenantsTabProps> = ({ onEnterSchoo
     setErrorMsg(null);
     try {
       const token = await getToken();
-      const res = await fetch('/api/admin/tenants', {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      const res = await fetch(TENANTS_FUNCTION_URL, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: SUPABASE_ANON_KEY,
+          Accept: 'application/json',
+        },
       });
       const contentType = res.headers.get('content-type') || '';
       if (contentType.includes('application/json')) {
@@ -191,10 +203,11 @@ export const SchoolTenantsTab: React.FC<SchoolTenantsTabProps> = ({ onEnterSchoo
     setSubmitting(true);
     try {
       const token = await getToken();
-      const res = await fetch('/api/admin/tenants', {
+      const res = await fetch(TENANTS_FUNCTION_URL, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
+          apikey: SUPABASE_ANON_KEY,
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
@@ -202,9 +215,7 @@ export const SchoolTenantsTab: React.FC<SchoolTenantsTabProps> = ({ onEnterSchoo
       });
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
-        throw new Error(
-          'The /api/admin/tenants server endpoint is unavailable here (local Vite dev does not run Vercel API routes). Open your live Vercel URL to onboard new schools.'
-        );
+        throw new Error('Could not reach the tenant provisioning service. Please retry in a moment.');
       }
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -249,10 +260,11 @@ export const SchoolTenantsTab: React.FC<SchoolTenantsTabProps> = ({ onEnterSchoo
     setTogglingId(tenant.college_id);
     try {
       const token = await getToken();
-      const res = await fetch('/api/admin/tenants', {
+      const res = await fetch(TENANTS_FUNCTION_URL, {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${token}`,
+          apikey: SUPABASE_ANON_KEY,
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
