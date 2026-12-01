@@ -113,9 +113,9 @@ serve(async (req: Request) => {
 
   // ─── GET: 360-degree cross-institution snapshot for CampusOne HQ ───
   if (req.method === 'GET') {
-    const [tenRes, stuRes, profRes, tickRes, audRes, recRes, teamRes] = await Promise.all([
+    const [tenRes, stuRes, profRes, tickRes, audRes, recRes, teamRes, planRes, subRes, invRes, intRes] = await Promise.all([
       fetch(
-        `${supabaseUrl}/rest/v1/tenant_settings?select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,updated_at&order=updated_at.desc`,
+        `${supabaseUrl}/rest/v1/tenant_settings?select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,enabled_modules,max_students,dns_verified,dns_checked_at,updated_at&order=updated_at.desc`,
         { headers: restHeaders }
       ),
       fetch(`${supabaseUrl}/rest/v1/students?select=id,college_id`, { headers: restHeaders }).catch(() => null),
@@ -124,6 +124,10 @@ serve(async (req: Request) => {
       fetch(`${supabaseUrl}/rest/v1/audit_logs?select=id,college_id,actor_id,actor_role,action,entity_type,entity_id,timestamp&order=timestamp.desc&limit=120`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/official_receipts?select=college_id,amount_kobo`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/platform_owners?select=id,email,full_name,phone,avatar_url,company_name,company_logo_url,role,status,created_at&order=created_at.asc`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/saas_plans?select=*&order=price_kobo.asc`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/school_subscriptions?select=*&order=updated_at.desc`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/saas_invoices?select=*&order=created_at.desc&limit=200`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/integration_settings?select=college_id,gateway_type,is_enabled,public_key`, { headers: restHeaders }).catch(() => null),
     ]);
 
     if (!tenRes.ok) {
@@ -137,10 +141,17 @@ serve(async (req: Request) => {
     const audits: any[] = audRes && audRes.ok ? await audRes.json() : [];
     const receipts: any[] = recRes && recRes.ok ? await recRes.json() : [];
     const team: any[] = teamRes && teamRes.ok ? await teamRes.json() : [];
+    const plans: any[] = planRes && planRes.ok ? await planRes.json() : [];
+    const subscriptions: any[] = subRes && subRes.ok ? await subRes.json() : [];
+    const invoices: any[] = invRes && invRes.ok ? await invRes.json() : [];
+    const integrations: any[] = intRes && intRes.ok ? await intRes.json() : [];
 
     const enrichedSchools = tenants.map((t) => {
       const cid = String(t.college_id);
       const schoolReceipts = receipts.filter((r) => String(r?.college_id || 'bethsaida') === cid);
+      const schoolInts = integrations.filter((i) => String(i?.college_id || '') === cid);
+      const hasGw = (type: string) =>
+        schoolInts.some((i) => i.gateway_type === type && i.is_enabled === true);
       return {
         ...t,
         student_count: students.filter((s) => String(s?.college_id || 'bethsaida') === cid).length,
@@ -149,6 +160,12 @@ serve(async (req: Request) => {
           (tk) => String(tk?.college_id || 'bethsaida') === cid && tk?.status !== 'RESOLVED' && tk?.status !== 'CLOSED'
         ).length,
         revenue_kobo: schoolReceipts.reduce((sum, r) => sum + Number(r?.amount_kobo || 0), 0),
+        integrations_status: {
+          paystack: hasGw('payment_paystack'),
+          useoneid: hasGw('identity_useoneid'),
+          email: hasGw('email_resend'),
+          sms: hasGw('sms_termii'),
+        },
       };
     });
 
@@ -159,6 +176,12 @@ serve(async (req: Request) => {
       totalUsers: profiles.filter((p) => p?.status !== 'EXITED').length,
       openTickets: tickets.filter((tk) => tk?.status !== 'RESOLVED' && tk?.status !== 'CLOSED').length,
       totalRevenueKobo: receipts.reduce((sum, r) => sum + Number(r?.amount_kobo || 0), 0),
+      saasCollectedKobo: invoices
+        .filter((i) => i.status === 'PAID')
+        .reduce((sum, i) => sum + Number(i.amount_kobo || 0), 0),
+      saasPendingKobo: invoices
+        .filter((i) => i.status === 'ISSUED' || i.status === 'OVERDUE')
+        .reduce((sum, i) => sum + Number(i.amount_kobo || 0), 0),
     };
 
     return jsonResponse({
@@ -171,6 +194,9 @@ serve(async (req: Request) => {
         tickets,
         audits,
         team,
+        plans,
+        subscriptions,
+        invoices,
       },
     });
   }
@@ -227,6 +253,73 @@ serve(async (req: Request) => {
         return jsonResponse({ success: false, error: { code: 'TEAM_ADD_FAILED', message: errText || 'Could not add team member.' } }, 500);
       }
       const saved = await insertOwnerRes.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved }, 201);
+    }
+
+    if (body.action === 'CREATE_INVOICE') {
+      const collegeId = sanitizeSlug(String(body.collegeId || ''));
+      const amountKobo = Math.max(0, Number(body.amountKobo || 0));
+      const description = String(body.description || 'OneCampusOS Subscription Invoice').trim();
+      const dueDate = String(body.dueDate || '').trim() || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+      if (!collegeId || amountKobo <= 0) {
+        return jsonResponse({ success: false, error: { code: 'VALIDATION_ERROR', message: 'School and valid amount are required.' } }, 400);
+      }
+      const invNo = `INV-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
+      const res = await fetch(`${supabaseUrl}/rest/v1/saas_invoices`, {
+        method: 'POST',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({
+          id: `inv-${Date.now()}`,
+          invoice_number: invNo,
+          college_id: collegeId,
+          subscription_id: body.subscriptionId || `sub-${collegeId}`,
+          description,
+          amount_kobo: amountKobo,
+          status: 'ISSUED',
+          due_date: dueDate,
+        }),
+      });
+      if (!res.ok) {
+        return jsonResponse({ success: false, error: { code: 'INVOICE_CREATE_FAILED', message: await res.text() } }, 500);
+      }
+      const saved = await res.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved }, 201);
+    }
+
+    if (body.action === 'SAVE_PLAN') {
+      const name = String(body.name || '').trim();
+      const code = String(body.code || name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')).trim();
+      const priceKobo = Math.max(0, Number(body.priceKobo || 0));
+      const billingCycle = ['MONTHLY', 'TERMLY', 'ANNUAL'].includes(String(body.billingCycle || '').toUpperCase())
+        ? String(body.billingCycle).toUpperCase()
+        : 'TERMLY';
+      const maxStudents = Math.max(50, Number(body.maxStudents || 500));
+      const maxStaff = Math.max(10, Number(body.maxStaff || 50));
+      if (!name) {
+        return jsonResponse({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Plan name is required.' } }, 400);
+      }
+      const id = String(body.id || `plan-${code.toLowerCase()}-${Date.now()}`);
+      const res = await fetch(`${supabaseUrl}/rest/v1/saas_plans`, {
+        method: 'POST',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify({
+          id,
+          code,
+          name,
+          description: String(body.description || '').trim(),
+          price_kobo: priceKobo,
+          billing_cycle: billingCycle,
+          max_students: maxStudents,
+          max_staff: maxStaff,
+          custom_domain_allowed: body.customDomainAllowed !== false,
+          is_active: true,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      if (!res.ok) {
+        return jsonResponse({ success: false, error: { code: 'PLAN_SAVE_FAILED', message: await res.text() } }, 500);
+      }
+      const saved = await res.json();
       return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved }, 201);
     }
 
@@ -424,6 +517,96 @@ serve(async (req: Request) => {
       return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved });
     }
 
+    if (body.action === 'ASSIGN_SUBSCRIPTION') {
+      const collegeId = sanitizeSlug(String(body.collegeId || ''));
+      const planId = String(body.planId || '').trim() || null;
+      const status = ['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(String(body.status || '').toUpperCase())
+        ? String(body.status).toUpperCase()
+        : 'ACTIVE';
+      const billingCycle = ['MONTHLY', 'TERMLY', 'ANNUAL'].includes(String(body.billingCycle || '').toUpperCase())
+        ? String(body.billingCycle).toUpperCase()
+        : 'TERMLY';
+      const amountKobo = Math.max(0, Number(body.amountKobo || 0));
+      const periodEnd = String(body.currentPeriodEnd || '').trim() || new Date(Date.now() + 120 * 86400000).toISOString();
+      if (!collegeId) {
+        return jsonResponse({ success: false, error: { code: 'COLLEGE_ID_REQUIRED', message: 'collegeId is required.' } }, 400);
+      }
+      const res = await fetch(`${supabaseUrl}/rest/v1/school_subscriptions`, {
+        method: 'POST',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify({
+          id: `sub-${collegeId}`,
+          college_id: collegeId,
+          plan_id: planId,
+          status,
+          billing_cycle: billingCycle,
+          amount_kobo: amountKobo,
+          current_period_end: periodEnd,
+          notes: String(body.notes || '').trim() || null,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      if (!res.ok) {
+        return jsonResponse({ success: false, error: { code: 'SUB_SAVE_FAILED', message: await res.text() } }, 500);
+      }
+      const saved = await res.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved });
+    }
+
+    if (body.action === 'MARK_INVOICE_PAID') {
+      const invoiceId = String(body.invoiceId || '').trim();
+      const paymentReference = String(body.paymentReference || `HQ-PAID-${Date.now()}`).trim();
+      if (!invoiceId) {
+        return jsonResponse({ success: false, error: { code: 'INVOICE_ID_REQUIRED', message: 'invoiceId is required.' } }, 400);
+      }
+      const res = await fetch(`${supabaseUrl}/rest/v1/saas_invoices?id=eq.${encodeURIComponent(invoiceId)}`, {
+        method: 'PATCH',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({
+          status: 'PAID',
+          paid_at: new Date().toISOString(),
+          payment_reference: paymentReference,
+        }),
+      });
+      if (!res.ok) {
+        return jsonResponse({ success: false, error: { code: 'INVOICE_UPDATE_FAILED', message: await res.text() } }, 500);
+      }
+      const saved = await res.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved });
+    }
+
+    if (body.action === 'VERIFY_CUSTOM_DOMAIN') {
+      const collegeId = sanitizeSlug(String(body.collegeId || ''));
+      const domain = String(body.customDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (!collegeId || !domain) {
+        return jsonResponse({ success: false, error: { code: 'DOMAIN_REQUIRED', message: 'collegeId and customDomain are required.' } }, 400);
+      }
+      let verified = false;
+      let records: string[] = [];
+      try {
+        const [cnameRes, aRes] = await Promise.all([
+          fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=CNAME`).then((r) => r.json()).catch(() => ({})),
+          fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=A`).then((r) => r.json()).catch(() => ({})),
+        ]);
+        const answers = [...(cnameRes?.Answer || []), ...(aRes?.Answer || [])];
+        records = answers.map((a: any) => String(a?.data || '').toLowerCase());
+        verified = records.some((val) => val.includes('vercel-dns.com') || val.includes('76.76.21.21'));
+      } catch {
+        verified = false;
+      }
+      await fetch(`${supabaseUrl}/rest/v1/tenant_settings?college_id=eq.${encodeURIComponent(collegeId)}`, {
+        method: 'PATCH',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({
+          custom_domain: domain,
+          dns_verified: verified,
+          dns_checked_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      return jsonResponse({ success: true, data: { collegeId, customDomain: domain, verified, records } });
+    }
+
     const collegeId = sanitizeSlug(String(body.collegeId || body.college_id || ''));
     if (!collegeId) {
       return jsonResponse({ success: false, error: { code: 'COLLEGE_ID_REQUIRED', message: 'collegeId is required.' } }, 400);
@@ -434,7 +617,16 @@ serve(async (req: Request) => {
     const patch: Record<string, any> = { updated_at: new Date().toISOString() };
     if (typeof body.isActive === 'boolean') patch.is_active = body.isActive;
     if (typeof body.institutionName === 'string' && body.institutionName.trim()) patch.institution_name = body.institutionName.trim();
-    if (body.customDomain !== undefined) patch.custom_domain = String(body.customDomain || '').trim().toLowerCase() || null;
+    if (typeof body.institutionAcronym === 'string' && body.institutionAcronym.trim()) patch.institution_acronym = body.institutionAcronym.trim().toUpperCase();
+    if (typeof body.institutionType === 'string' && body.institutionType.trim()) patch.institution_type = body.institutionType.trim().toUpperCase();
+    if (typeof body.primaryColor === 'string' && /^#[0-9a-f]{3,8}$/i.test(body.primaryColor.trim())) patch.primary_color = body.primaryColor.trim();
+    if (typeof body.sidebarColor === 'string' && /^#[0-9a-f]{3,8}$/i.test(body.sidebarColor.trim())) patch.sidebar_color = body.sidebarColor.trim();
+    if (body.customDomain !== undefined) {
+      patch.custom_domain = String(body.customDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') || null;
+      if (!patch.custom_domain) patch.dns_verified = false;
+    }
+    if (Array.isArray(body.enabledModules)) patch.enabled_modules = body.enabledModules;
+    if (typeof body.maxStudents === 'number' && body.maxStudents >= 50) patch.max_students = Math.round(body.maxStudents);
 
     const updateRes = await fetch(
       `${supabaseUrl}/rest/v1/tenant_settings?college_id=eq.${encodeURIComponent(collegeId)}`,

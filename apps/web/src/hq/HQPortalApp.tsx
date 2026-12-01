@@ -57,11 +57,14 @@ import {
   type HQSnapshot,
   type HQSchool,
 } from './hqApi.ts';
+import { HQBillingSection } from './HQBillingSection.tsx';
+import { HQDomainsAndFeaturesSection } from './HQDomainsAndFeaturesSection.tsx';
+import { HQSchoolInspectorModal } from './HQSchoolInspectorModal.tsx';
 
 const SCHOOL_PORTAL_BASE_URL =
-  typeof window !== 'undefined' ? window.location.origin : 'https://becontech.vercel.app';
+  typeof window !== 'undefined' ? window.location.origin : 'https://onecampusos.vercel.app';
 
-type HQRoute = 'overview' | 'schools' | 'users' | 'support' | 'audit' | 'team' | 'profile';
+type HQRoute = 'overview' | 'schools' | 'billing' | 'domains' | 'users' | 'support' | 'audit' | 'team' | 'profile';
 
 const INSTITUTION_TYPE_OPTIONS = [
   { value: 'HEALTH_COLLEGE', label: 'College of Health Technology (4.00 CGPA + Clinicals)' },
@@ -176,6 +179,7 @@ const HQShell: React.FC = () => {
 
   // HQ Team Modal state
   const [showAddTeamModal, setShowAddTeamModal] = useState(false);
+  const [inspectSchool, setInspectSchool] = useState<HQSchool | null>(null);
   const [addingTeam, setAddingTeam] = useState(false);
   const [teamForm, setTeamForm] = useState({
     fullName: '',
@@ -578,6 +582,8 @@ const HQShell: React.FC = () => {
       items: [
         { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={19} /> },
         { id: 'schools', label: 'Institutions', icon: <Building2 size={19} />, badge: schools.length },
+        { id: 'billing', label: 'Subscriptions & Billing', icon: <CreditCard size={19} /> },
+        { id: 'domains', label: 'Domains & Features', icon: <Globe size={19} /> },
       ],
     },
     {
@@ -1046,6 +1052,13 @@ const HQShell: React.FC = () => {
                     header: 'Actions',
                     render: (s) => (
                       <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setInspectSchool(s)}
+                        >
+                          Inspect
+                        </Button>
                         <a
                           href={getSchoolUrl(s)}
                           target="_blank"
@@ -1070,6 +1083,25 @@ const HQShell: React.FC = () => {
                 ]}
               />
             </Card>
+          )}
+
+          {/* ─── SUBSCRIPTIONS, PLANS & BILLING ─── */}
+          {activeRoute === 'billing' && (
+            <HQBillingSection
+              schools={schools}
+              plans={snapshot?.plans || []}
+              subscriptions={snapshot?.subscriptions || []}
+              invoices={snapshot?.invoices || []}
+              onRefresh={loadSnapshot}
+            />
+          )}
+
+          {/* ─── CUSTOM DOMAINS & MODULE ENTITLEMENTS ─── */}
+          {activeRoute === 'domains' && (
+            <HQDomainsAndFeaturesSection
+              schools={schools}
+              onRefresh={loadSnapshot}
+            />
           )}
 
           {/* ─── ALL USERS & SCHOOL ADMINS ─── */}
@@ -1726,6 +1758,13 @@ const HQShell: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      {/* ─── 360° SCHOOL INSPECTOR MODAL ─── */}
+      <HQSchoolInspectorModal
+        school={inspectSchool}
+        onClose={() => setInspectSchool(null)}
+        onRefresh={loadSnapshot}
+      />
 
       {/* ─── ADD HQ TEAM MEMBER MODAL ─── */}
       <Modal

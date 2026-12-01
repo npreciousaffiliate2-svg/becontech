@@ -29,11 +29,62 @@ export interface HQSchool {
   is_active: boolean;
   official_email?: string | null;
   official_phone?: string | null;
+  logo_url?: string | null;
+  enabled_modules?: string[] | null;
+  max_students?: number | null;
+  dns_verified?: boolean | null;
+  dns_checked_at?: string | null;
   updated_at?: string;
   student_count: number;
   user_count: number;
   open_ticket_count: number;
   revenue_kobo: number;
+  integrations_status?: {
+    paystack: boolean;
+    useoneid: boolean;
+    email: boolean;
+    sms: boolean;
+  };
+}
+
+export interface HQPlan {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  price_kobo: number;
+  billing_cycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL';
+  max_students: number;
+  max_staff: number;
+  custom_domain_allowed: boolean;
+  default_modules?: string[];
+  is_active: boolean;
+}
+
+export interface HQSubscription {
+  id: string;
+  college_id: string;
+  plan_id: string | null;
+  status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED';
+  billing_cycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL';
+  amount_kobo: number;
+  current_period_start: string;
+  current_period_end: string;
+  notes?: string | null;
+}
+
+export interface HQInvoice {
+  id: string;
+  invoice_number: string;
+  college_id: string;
+  subscription_id?: string | null;
+  description: string;
+  amount_kobo: number;
+  status: 'DRAFT' | 'ISSUED' | 'PAID' | 'OVERDUE' | 'VOID';
+  due_date: string;
+  paid_at?: string | null;
+  payment_reference?: string | null;
+  created_at: string;
 }
 
 export interface HQUser {
@@ -78,12 +129,17 @@ export interface HQSnapshot {
     totalUsers: number;
     openTickets: number;
     totalRevenueKobo: number;
+    saasCollectedKobo?: number;
+    saasPendingKobo?: number;
   };
   schools: HQSchool[];
   users: HQUser[];
   tickets: HQTicket[];
   audits: HQAudit[];
   team: PlatformOwner[];
+  plans?: HQPlan[];
+  subscriptions?: HQSubscription[];
+  invoices?: HQInvoice[];
 }
 
 async function getAuthHeaders() {
@@ -149,6 +205,123 @@ export async function updateSchoolStatus(collegeId: string, isActive: boolean) {
     throw new Error(json?.error?.message || 'Could not update institution status.');
   }
   return json.data;
+}
+
+export async function updateSchoolDetails(payload: {
+  collegeId: string;
+  institutionName?: string;
+  institutionAcronym?: string;
+  institutionType?: string;
+  primaryColor?: string;
+  sidebarColor?: string;
+  customDomain?: string;
+  enabledModules?: string[];
+  maxStudents?: number;
+}) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not update school settings.');
+  }
+  return json.data;
+}
+
+export async function verifyCustomDomain(collegeId: string, customDomain: string) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ action: 'VERIFY_CUSTOM_DOMAIN', collegeId, customDomain }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'DNS verification failed.');
+  }
+  return json.data as { collegeId: string; customDomain: string; verified: boolean; records: string[] };
+}
+
+export async function assignSubscription(payload: {
+  collegeId: string;
+  planId: string;
+  status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED';
+  billingCycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL';
+  amountKobo: number;
+  currentPeriodEnd?: string;
+  notes?: string;
+}) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ action: 'ASSIGN_SUBSCRIPTION', ...payload }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not update subscription.');
+  }
+  return json.data as HQSubscription;
+}
+
+export async function createInvoice(payload: {
+  collegeId: string;
+  description: string;
+  amountKobo: number;
+  dueDate: string;
+}) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action: 'CREATE_INVOICE', ...payload }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not create invoice.');
+  }
+  return json.data as HQInvoice;
+}
+
+export async function markInvoicePaid(invoiceId: string, paymentReference?: string) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ action: 'MARK_INVOICE_PAID', invoiceId, paymentReference }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not mark invoice paid.');
+  }
+  return json.data as HQInvoice;
+}
+
+export async function savePlan(payload: {
+  id?: string;
+  code: string;
+  name: string;
+  description?: string;
+  priceKobo: number;
+  billingCycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL';
+  maxStudents: number;
+  maxStaff: number;
+  customDomainAllowed: boolean;
+}) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action: 'SAVE_PLAN', ...payload }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not save plan.');
+  }
+  return json.data as HQPlan;
 }
 
 export async function updateHQProfile(payload: {
