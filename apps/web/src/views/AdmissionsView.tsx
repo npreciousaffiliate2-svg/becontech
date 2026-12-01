@@ -976,7 +976,7 @@ export const AdmissionsView: React.FC = () => {
                     onClick={() => {
                       const admitted = candidates.filter((c) => c.status === 'ADMITTED' || c.status === 'ENROLLED');
                       exportToCsv({
-                        filename: `BCHT_Admission_List_Batch1_${new Date().toISOString().slice(0, 10)}.csv`,
+                        filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Admission_List_Batch1_${new Date().toISOString().slice(0, 10)}.csv`,
                         columns: [
                           { key: 'applicationNumber', header: 'Application Number' },
                           { key: 'matricNumber', header: 'Matriculation Number', format: (v) => v || 'Pending' },
@@ -1653,12 +1653,12 @@ export const AdmissionsView: React.FC = () => {
         isOpen={Boolean(letterCandidate)}
         onClose={() => setLetterCandidate(null)}
         title="Official Provisional Admission Letter"
-        description="Bethsaida College of Health Tech formal offer of provisional admission."
+        description={`${schoolProfile?.institutionName || 'Official School Portal'} formal offer of provisional admission.`}
         size="lg"
         footer={
           <div className="flex items-center justify-between w-full">
             <span className="text-xs text-slate-500 font-medium">
-              Reference: {schoolProfile?.institutionAcronym || 'BCHT'}/ADM/{schoolProfile?.activeSession?.split('/')[0] || '2026'}/{letterCandidate?.applicationNumber.replace('APP/2026/', '')}
+              Reference: {schoolProfile?.institutionAcronym || 'SCH'}/ADM/{schoolProfile?.activeSession?.split('/')[0] || '2026'}/{letterCandidate?.applicationNumber.replace('APP/2026/', '')}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -1666,7 +1666,7 @@ export const AdmissionsView: React.FC = () => {
                 leftIcon={<Printer className="w-3.5 h-3.5" />}
                 onClick={async () => {
                   if (!letterCandidate) return;
-                  const refNo = `${schoolProfile?.institutionAcronym || 'BCHT'}/ADM/${schoolProfile?.activeSession?.split('/')[0] || '2026'}/${letterCandidate.applicationNumber.replace('APP/2026/', '')}`;
+                  const refNo = `${schoolProfile?.institutionAcronym || 'SCH'}/ADM/${schoolProfile?.activeSession?.split('/')[0] || '2026'}/${letterCandidate.applicationNumber.replace('APP/2026/', '')}`;
                   const digitalSeal = await requestDocumentDigitalSeal({
                     documentTitle: `Provisional Admission Letter — ${letterCandidate.fullName}`,
                     referenceNo: refNo,
@@ -1695,7 +1695,7 @@ export const AdmissionsView: React.FC = () => {
                         OFFER OF PROVISIONAL ADMISSION FOR ${escapeHtml(schoolProfile?.activeSession || '2026/2027')} ACADEMIC SESSION
                       </p>
                       <p>
-                        I am pleased to inform you that following your satisfactory performance in the College Entrance &amp; Screening Examination and verification of your O'Level qualifications, the Academic Board of <strong>${escapeHtml(schoolProfile?.institutionName || 'Bethsaida College of Health Technology')}</strong> has offered you provisional admission into the:
+                        I am pleased to inform you that following your satisfactory performance in the College Entrance &amp; Screening Examination and verification of your O'Level qualifications, the Academic Board of <strong>${escapeHtml(schoolProfile?.institutionName || 'Official School Portal')}</strong> has offered you provisional admission into the:
                       </p>
                       <div class="callout-green" style="text-align:center;">
                         <div style="font-size:13px; font-weight:800; color:#093322;">${escapeHtml(letterCandidate.programme)}</div>
@@ -1706,14 +1706,14 @@ export const AdmissionsView: React.FC = () => {
                         <li style="margin-bottom:4px;">Payment of the non-refundable Acceptance Fee of <strong>₦25,000 (Twenty-Five Thousand Naira)</strong> within two (2) weeks of this publication.</li>
                         <li style="margin-bottom:4px;">Presentation of original certificates of WAEC, NECO, or NABTEB for formal physical verification at the Academic Registry.</li>
                         <li style="margin-bottom:4px;">Submission of a Medical Fitness Certificate issued by the College Health Directorate.</li>
-                        <li style="margin-bottom:4px;">Strict adherence to the professional ethics and disciplinary codes of ${escapeHtml(schoolProfile?.institutionName || 'Bethsaida College of Health Technology')}.</li>
+                        <li style="margin-bottom:4px;">Strict adherence to the professional ethics and disciplinary codes of ${escapeHtml(schoolProfile?.institutionName || 'Official School Portal')}.</li>
                       </ol>
                       <p>Congratulations on your admission into the healthcare training community.</p>
                     `,
-                    stampText: `OFFICIAL ${schoolProfile?.institutionAcronym || 'BCHT'} SEAL`,
+                    stampText: `OFFICIAL ${schoolProfile?.institutionAcronym || 'SCH'} SEAL`,
                     signatures: [
                       { title: 'Mrs. A. Adeleke', subtitle: 'Registrar & Secretary to Academic Board' },
-                      { title: 'Dr. Timothy Balogun', subtitle: 'College Provost' },
+                      { title: 'Head of Institution', subtitle: schoolProfile?.institutionName || 'Office of the Head' },
                     ],
                   });
                 }}
@@ -1740,13 +1740,13 @@ export const AdmissionsView: React.FC = () => {
                 className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
               />
               <h2 className="text-base font-extrabold text-slate-900 uppercase tracking-wider">
-                Bethsaida College of Health Technology
+                {schoolProfile?.institutionName || 'Official School Portal'}
               </h2>
               <p className="text-[11px] text-slate-600">
-                {schoolProfile?.campusAddress || 'Ikolaba Aladan layout, off Ayegun Yemetu Road, along CAC grammar school, Ogbomoso, Oyo State'}
+                {schoolProfile?.campusAddress || ''}
               </p>
               <p className="text-[10px] text-slate-500">
-                Email: {schoolProfile?.officialEmail || 'info@becohtech.edu.ng'} • Phone: {schoolProfile?.officialPhone || '+234 907 578 9045, +234 907 451 7476'} • Web: {schoolProfile?.websiteUrl || 'www.becohtech.edu.ng'}
+                Email: {schoolProfile?.officialEmail || ''} • Phone: {schoolProfile?.officialPhone || ''} • Web: {schoolProfile?.websiteUrl || ''}
               </p>
               <div className="mt-2 text-[10px] font-bold text-[#0F7640] uppercase tracking-widest bg-emerald-50 px-3 py-0.5 rounded-[4px] border border-emerald-200">
                 Office of the Registrar • Admissions Board
@@ -1756,7 +1756,7 @@ export const AdmissionsView: React.FC = () => {
             {/* Letter Metadata */}
             <div className="flex justify-between items-start text-xs pt-1">
               <div>
-                <p className="text-slate-500">Ref: <span className="font-bold text-slate-900">BCHT/ADM/2026/{letterCandidate.applicationNumber.replace('APP/2026/', '')}</span></p>
+                <p className="text-slate-500">Ref: <span className="font-bold text-slate-900">{schoolProfile?.institutionAcronym || 'SCH'}/ADM/{schoolProfile?.activeSession?.split('/')[0] || '2026'}/{letterCandidate.applicationNumber.replace('APP/2026/', '')}</span></p>
                 <p className="text-slate-500 mt-0.5">Date: <span className="font-semibold text-slate-800">02 November 2026</span></p>
               </div>
               <div className="text-right">
@@ -1782,7 +1782,7 @@ export const AdmissionsView: React.FC = () => {
             {/* Body Text */}
             <div className="space-y-2 text-justify leading-relaxed text-slate-700">
               <p>
-                I am pleased to inform you that following your satisfactory performance in the College Entrance & Screening Examination and verification of your O'Level qualifications, the Academic Board of Bethsaida College of Health Technology has offered you provisional admission into the:
+                I am pleased to inform you that following your satisfactory performance in the College Entrance & Screening Examination and verification of your O'Level qualifications, the Academic Board of {schoolProfile?.institutionName || 'the Institution'} has offered you provisional admission into the:
               </p>
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] text-center my-2">
                 <p className="font-extrabold text-slate-900 text-sm">{letterCandidate.programme}</p>
@@ -1791,13 +1791,13 @@ export const AdmissionsView: React.FC = () => {
                 </span>
               </div>
               <p>
-                This offer is subject to your acceptance of the terms and conditions governing admission into Bethsaida College of Health Technology, including:
+                This offer is subject to your acceptance of the terms and conditions governing admission into {schoolProfile?.institutionName || 'the Institution'}, including:
               </p>
               <ol className="list-decimal pl-5 space-y-1 text-slate-700">
                 <li>Payment of the non-refundable Acceptance Fee of <strong>₦25,000 (Twenty-Five Thousand Naira)</strong> within two (2) weeks of this publication.</li>
                 <li>Presentation of original certificates of WAEC, NECO, or NABTEB for formal physical verification at the Academic Registry.</li>
                 <li>Submission of a Medical Fitness Certificate issued by the College Health Directorate.</li>
-                <li>Strict adherence to the professional ethics and disciplinary codes of Bethsaida College.</li>
+                <li>Strict adherence to the professional ethics and disciplinary codes of {schoolProfile?.institutionName || 'the Institution'}.</li>
               </ol>
               <p>
                 Congratulations on your admission into the healthcare training community.
@@ -1813,7 +1813,7 @@ export const AdmissionsView: React.FC = () => {
               </div>
               <div className="text-right">
                 <div className="w-16 h-16 border-2 border-dashed border-emerald-400/60 rounded-[4px] flex items-center justify-center text-[9px] text-emerald-800 font-bold uppercase text-center p-1">
-                  OFFICIAL {schoolProfile?.institutionAcronym || 'BCHT'} SEAL
+                  OFFICIAL {schoolProfile?.institutionAcronym || 'SCH'} SEAL
                 </div>
               </div>
             </div>

@@ -79,7 +79,7 @@ export const useOneIdService = {
       const serverRes = await fetch('/api/useoneid/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
+        body: JSON.stringify({ token, collegeId: getActiveCollegeId() }),
       });
 
       if (serverRes.ok) {
@@ -152,13 +152,24 @@ export const useOneIdService = {
       return { found: false };
     }
 
-    // 1. Live concurrent UseOneID wallet lookup via same-origin /api/useoneid/lookup proxy (zero CORS, works on Vercel & localhost)
+    // 1. Live per-school UseOneID wallet lookup via Supabase Edge Function (zero CORS, isolated by collegeId)
+    const supabaseUrl = ((import.meta.env.VITE_SUPABASE_URL as string) || '').replace(/\/$/, '');
+    const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string) || '';
+    const lookupEndpoint = supabaseUrl
+      ? `${supabaseUrl}/functions/v1/tenant-integrations`
+      : '/api/useoneid/lookup';
+    const activeCollegeId = getActiveCollegeId();
+
     const runLookup = async (payload: Record<string, string>): Promise<LookupResult | null> => {
       try {
-        const res = await fetch('/api/useoneid/lookup', {
+        const res = await fetch(lookupEndpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(payload),
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}),
+          },
+          body: JSON.stringify({ action: 'useoneid-lookup', collegeId: activeCollegeId, ...payload }),
         });
         if (!res.ok) return null;
         const data = await res.json();

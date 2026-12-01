@@ -219,9 +219,18 @@ export const AdmissionStatusView: React.FC = () => {
 
           <div className="p-4 bg-white border border-dashed border-slate-300 rounded-[4px] text-xs text-slate-600 leading-relaxed">
             <span className="font-semibold text-slate-800 block mb-1">Note:</span>
-            If you experience any difficulty checking your status, contact the Office of the Registrar at{' '}
-            <strong className="text-slate-800">{schoolProfile?.officialEmail || 'info@becohtech.edu.ng'}</strong> or call{' '}
-            <strong className="text-slate-800">{schoolProfile?.officialPhone || '+234 907 578 9045'}</strong>.
+            If you experience any difficulty checking your status, please contact the Admissions Office
+            {schoolProfile?.officialEmail ? (
+              <>
+                {' '}at <strong className="text-slate-800">{schoolProfile.officialEmail}</strong>
+              </>
+            ) : null}
+            {schoolProfile?.officialPhone ? (
+              <>
+                {' '}or call <strong className="text-slate-800">{schoolProfile.officialPhone}</strong>
+              </>
+            ) : null}
+            .
           </div>
         </div>
       </main>

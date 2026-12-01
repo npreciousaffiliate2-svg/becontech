@@ -1,0 +1,336 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-paystack-signature',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function json(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
+
+async function computeHmacSha512Hex(secret: string, payload: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-512' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payload));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+  if (req.method !== 'POST') {
+    return json(405, { success: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'Use POST' } });
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  if (!supabaseUrl || !serviceRoleKey) {
+    return json(500, { success: false, error: { code: 'SERVER_CONFIG_ERROR', message: 'Missing Supabase credentials.' } });
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const url = new URL(req.url);
+  const rawBody = await req.text();
+  let body: Record<string, any> = {};
+  try {
+    body = rawBody ? JSON.parse(rawBody) : {};
+  } catch {
+    return json(400, { success: false, error: { code: 'INVALID_JSON', message: 'Request body must be valid JSON.' } });
+  }
+
+  const action = String(url.searchParams.get('action') || body.action || '').trim().toLowerCase();
+
+  // Helper: fetch a specific school's integration row (strictly isolated by college_id)
+  async function getSchoolGateway(collegeId: string, gatewayType: string) {
+    const { data } = await admin
+      .from('integration_settings')
+      .select('is_enabled, is_live_mode, public_key, secret_key, webhook_secret, sender_email, sender_name')
+      .eq('college_id', collegeId)
+      .eq('gateway_type', gatewayType)
+      .maybeSingle();
+    return data;
+  }
+
+  // Helper: verify caller JWT belongs to the requested school (for authenticated actions)
+  async function verifySchoolStaffAuth(): Promise<{ userId: string; collegeId: string; role: string } | null> {
+    const authHeader = req.headers.get('authorization') || '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!token) return null;
+    const { data: userRes, error } = await admin.auth.getUser(token);
+    if (error || !userRes?.user) return null;
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('college_id, role')
+      .eq('id', userRes.user.id)
+      .maybeSingle();
+    if (!profile?.college_id) return null;
+    return {
+      userId: userRes.user.id,
+      collegeId: String(profile.college_id).toLowerCase(),
+      role: String(profile.role || 'STU'),
+    };
+  }
+
+  // 1. PAYSTACK WEBHOOK (per-school HMAC-SHA512 verification)
+  if (action === 'paystack-webhook' || req.headers.get('x-paystack-signature')) {
+    const collegeId = String(
+      url.searchParams.get('college_id') ||
+      url.searchParams.get('school') ||
+      body?.data?.metadata?.college_id ||
+      body?.data?.metadata?.collegeId ||
+      ''
+    ).trim().toLowerCase();
+
+    if (!collegeId) {
+      return json(400, { success: false, error: { code: 'COLLEGE_ID_REQUIRED', message: 'Include ?college_id=<slug> in webhook URL.' } });
+    }
+
+    const gw = await getSchoolGateway(collegeId, 'payment_paystack');
+    const secret = String(gw?.webhook_secret || gw?.secret_key || '').trim();
+    if (!secret) {
+      return json(503, { success: false, error: { code: 'SECRET_MISSING', message: `Paystack secret not configured for ${collegeId}.` } });
+    }
+
+    const sig = String(req.headers.get('x-paystack-signature') || '').trim().toLowerCase();
+    const expected = await computeHmacSha512Hex(secret, rawBody);
+    if (!sig || !timingSafeEqualHex(sig, expected)) {
+      return json(401, { success: false, error: { code: 'INVALID_SIGNATURE', message: 'Signature verification failed.' } });
+    }
+
+    if (body?.event === 'charge.success' && body?.data?.reference) {
+      await admin.from('audit_logs').insert({
+        id: `aud-paystack-${collegeId}-${Date.now()}`,
+        college_id: collegeId,
+        actor_id: 'paystack-webhook',
+        actor_role: 'SYSTEM',
+        action: 'PAYSTACK_WEBHOOK_CHARGE_SUCCESS',
+        entity_type: 'PAYMENT_TRANSACTION',
+        entity_id: String(body.data.reference),
+        after_snapshot: {
+          collegeId,
+          reference: body.data.reference,
+          amountKobo: Number(body.data.amount || 0),
+          email: body.data.customer?.email || '',
+          channel: body.data.channel || 'card',
+        },
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    return json(200, { success: true, received: true, collegeId });
+  }
+
+  // 2. PAYSTACK VERIFY (per-school secret key)
+  if (action === 'paystack-verify') {
+    const reference = String(body.reference || '').trim();
+    const collegeId = String(body.collegeId || '').trim().toLowerCase();
+    const expectedAmountKobo = Number(body.expectedAmountKobo || 0);
+
+    if (!reference || !collegeId) {
+      return json(400, { success: false, error: { code: 'PARAMS_REQUIRED', message: 'reference and collegeId are required.' } });
+    }
+
+    const gw = await getSchoolGateway(collegeId, 'payment_paystack');
+    const secretKey = String(gw?.secret_key || '').trim();
+    if (!secretKey) {
+      return json(503, {
+        success: false,
+        error: { code: 'PAYSTACK_SECRET_MISSING', message: `Paystack secret key is not configured for ${collegeId}.` },
+      });
+    }
+
+    const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+      headers: { Authorization: `Bearer ${secretKey}`, Accept: 'application/json' },
+    });
+    const result = await verifyRes.json();
+    if (!verifyRes.ok || !result?.status || result?.data?.status !== 'success') {
+      return json(400, {
+        success: false,
+        error: { code: 'PAYSTACK_VERIFY_FAILED', message: result?.message || 'Transaction not verified as paid.' },
+      });
+    }
+
+    const paidAmountKobo = Number(result.data.amount || 0);
+    if (expectedAmountKobo > 0 && paidAmountKobo < expectedAmountKobo) {
+      return json(400, {
+        success: false,
+        error: { code: 'AMOUNT_MISMATCH', message: `Paid amount (${paidAmountKobo}) is less than expected (${expectedAmountKobo}).` },
+      });
+    }
+
+    return json(200, {
+      success: true,
+      data: {
+        verified: true,
+        collegeId,
+        reference: result.data.reference,
+        status: result.data.status,
+        amountKobo: paidAmountKobo,
+        currency: result.data.currency || 'NGN',
+        channel: result.data.channel || 'card',
+        paidAt: result.data.paid_at || new Date().toISOString(),
+        customerEmail: result.data.customer?.email || '',
+      },
+    });
+  }
+
+  // 3. USEONEID LOOKUP (per-school client_id & secret_key)
+  if (action === 'useoneid-lookup') {
+    const collegeId = String(body.collegeId || '').trim().toLowerCase();
+    const email = String(body.email || '').trim().toLowerCase();
+    const phone = String(body.phone || '').trim().replace(/[\s-]/g, '');
+    const identifier = String(body.identifier || '').trim();
+    if (!collegeId || (!email && !phone && !identifier)) {
+      return json(200, { found: false });
+    }
+
+    const gw = await getSchoolGateway(collegeId, 'identity_useoneid');
+    const clientId = String(gw?.public_key || '').trim();
+    const secretKey = String(gw?.secret_key || '').trim();
+    const authBase = 'https://useoneid.com';
+
+    const check = async (payload: Record<string, string>) => {
+      try {
+        const res = await fetch(`${authBase}/api/v1/verify/lookup-user`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            ...(secretKey ? { Authorization: `Bearer ${secretKey}`, 'X-Client-Secret': secretKey } : {}),
+            ...(clientId ? { 'X-Client-Id': clientId } : {}),
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data?.found || data?.exists || data?.verified) {
+          return { found: true, matchedIdentifier: data.matchedIdentifier || payload.email || payload.phone || payload.identifier, user: data.user };
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    };
+
+    const checks: Promise<any>[] = [];
+    if (email && email.includes('@')) checks.push(check({ email, identifier: email }));
+    if (phone && phone.length >= 10) checks.push(check({ phone, identifier: phone }));
+    if (!checks.length && identifier) checks.push(check({ identifier }));
+    const results = await Promise.all(checks);
+    const matched = results.find((r) => r && r.found);
+    return json(200, matched || { found: false });
+  }
+
+  // 4. PER-SCHOOL EMAIL DISPATCH (Resend API using that school's own key & sender)
+  if (action === 'dispatch-email') {
+    const actor = await verifySchoolStaffAuth();
+    if (!actor || actor.role === 'STU' || actor.role === 'SPON') {
+      return json(403, { success: false, error: { code: 'FORBIDDEN', message: 'Staff authorization required.' } });
+    }
+    const to = Array.isArray(body.to) ? body.to : [String(body.to || '').trim()].filter(Boolean);
+    const subject = String(body.subject || '').trim();
+    const html = String(body.html || body.text || '').trim();
+    if (!to.length || !subject || !html) {
+      return json(400, { success: false, error: { code: 'PARAMS_REQUIRED', message: 'to, subject, and html/text are required.' } });
+    }
+
+    const gw = await getSchoolGateway(actor.collegeId, 'email_resend');
+    const apiKey = String(gw?.secret_key || '').trim();
+    const fromEmail = String(gw?.sender_email || '').trim();
+    const fromName = String(gw?.sender_name || actor.collegeId.toUpperCase()).trim();
+    if (!gw?.is_enabled || !apiKey || !fromEmail) {
+      return json(503, {
+        success: false,
+        error: { code: 'EMAIL_GATEWAY_NOT_CONFIGURED', message: `Email gateway is not configured for ${actor.collegeId}.` },
+      });
+    }
+
+    const sendRes = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: `${fromName} <${fromEmail}>`,
+        to,
+        subject,
+        html,
+      }),
+    });
+    const sendJson = await sendRes.json();
+    if (!sendRes.ok) {
+      return json(502, { success: false, error: { code: 'EMAIL_PROVIDER_ERROR', message: sendJson?.message || 'Resend rejected email.' } });
+    }
+    return json(200, { success: true, data: { id: sendJson.id, collegeId: actor.collegeId } });
+  }
+
+  // 5. PER-SCHOOL SMS DISPATCH (Termii API using that school's own key & sender ID)
+  if (action === 'dispatch-sms') {
+    const actor = await verifySchoolStaffAuth();
+    if (!actor || actor.role === 'STU' || actor.role === 'SPON') {
+      return json(403, { success: false, error: { code: 'FORBIDDEN', message: 'Staff authorization required.' } });
+    }
+    const to = String(body.to || '').trim();
+    const sms = String(body.message || '').trim();
+    if (!to || !sms) {
+      return json(400, { success: false, error: { code: 'PARAMS_REQUIRED', message: 'to and message are required.' } });
+    }
+
+    const gw = await getSchoolGateway(actor.collegeId, 'sms_termii');
+    const apiKey = String(gw?.secret_key || '').trim();
+    const senderId = String(gw?.sender_name || actor.collegeId.toUpperCase().slice(0, 11)).trim();
+    if (!gw?.is_enabled || !apiKey) {
+      return json(503, {
+        success: false,
+        error: { code: 'SMS_GATEWAY_NOT_CONFIGURED', message: `SMS gateway is not configured for ${actor.collegeId}.` },
+      });
+    }
+
+    const smsRes = await fetch('https://api.ng.termii.com/api/sms/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to,
+        from: senderId,
+        sms,
+        type: 'plain',
+        channel: 'generic',
+        api_key: apiKey,
+      }),
+    });
+    const smsJson = await smsRes.json();
+    if (!smsRes.ok) {
+      return json(502, { success: false, error: { code: 'SMS_PROVIDER_ERROR', message: smsJson?.message || 'Termii rejected SMS.' } });
+    }
+    return json(200, { success: true, data: { messageId: smsJson.message_id || null, collegeId: actor.collegeId } });
+  }
+
+  return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, dispatch-email, dispatch-sms.' } });
+});

@@ -10,9 +10,17 @@ export interface ResolvedTenantInfo {
   primaryColor: string;
   sidebarColor: string;
   logoUrl: string | null;
+  officialEmail?: string;
+  officialPhone?: string;
+  campusAddress?: string;
+  websiteUrl?: string;
   activeSession: string;
   activeSemester: string;
   isActive?: boolean;
+  maintenanceMode?: boolean;
+  maintenanceTitle?: string | null;
+  maintenanceMessage?: string | null;
+  maintenanceEta?: string | null;
 }
 
 const TENANT_STORAGE_KEY = 'campusone_active_college_id';

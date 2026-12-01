@@ -1623,7 +1623,7 @@ export const HostelsView: React.FC = () => {
                 onClick={() => {
                   if (!selectedRoomForDossier) return;
                   exportToCsv({
-                    filename: `BCHT_Room_Roster_${selectedRoomForDossier.roomCode}_${new Date().toISOString().slice(0, 10)}.csv`,
+                    filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Room_Roster_${selectedRoomForDossier.roomCode}_${new Date().toISOString().slice(0, 10)}.csv`,
                     columns: [
                       { key: 'roomCode', header: 'Room Code', format: () => selectedRoomForDossier.roomCode },
                       { key: 'blockName', header: 'Hall of Residence', format: () => selectedRoomForDossier.blockName },
@@ -1673,10 +1673,10 @@ export const HostelsView: React.FC = () => {
                   className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
                 />
                 <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
-                  {schoolProfile?.institutionName || 'Bethsaida College of Health Technology'}
+                  {schoolProfile?.institutionName || 'Official School Portal'}
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Division of Student Affairs & Directorate of Halls of Residence • {schoolProfile?.campusAddress || "Ogbomoso, Oyo State"}
+                  Division of Student Affairs & Directorate of Halls of Residence • {schoolProfile?.campusAddress || ""}
                 </p>
                 <div className="mt-2 inline-block px-3 py-1 bg-emerald-50 rounded-[4px] text-xs font-bold text-[#0F7640] border border-emerald-200 uppercase">
                   OFFICIAL HOSTEL RESIDENT PASS • {schoolProfile?.activeSession || "2026/2027"} ACADEMIC SESSION
@@ -1765,7 +1765,7 @@ export const HostelsView: React.FC = () => {
                   printInstitutionalDocument({
                     title: `Hostel Resident Pass — ${selectedAllocationForPass.studentName}`,
                     badgeText: `OFFICIAL HOSTEL RESIDENT PASS • ${schoolProfile?.activeSession || '2026/2027'} SESSION`,
-                    referenceNo: selectedAllocationForPass.allocationRef || `BCHT/HST/${selectedAllocationForPass.roomCode}`,
+                    referenceNo: selectedAllocationForPass.allocationRef || `${schoolProfile?.institutionAcronym || 'SCH'}/HST/${selectedAllocationForPass.roomCode}`,
                     issuedDate: selectedAllocationForPass.allocationDate,
                     schoolProfile,
                     officeSubtitle: 'Division of Student Affairs & Directorate of Halls of Residence',
@@ -1798,7 +1798,7 @@ export const HostelsView: React.FC = () => {
                     stampText: 'WARDEN & BURSARY CLEARED',
                     signatures: [
                       { title: 'Hall Warden / Matron', subtitle: 'Directorate of Halls of Residence' },
-                      { title: 'Dean of Student Affairs', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                      { title: 'Dean of Student Affairs', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     ],
                   });
                 }}

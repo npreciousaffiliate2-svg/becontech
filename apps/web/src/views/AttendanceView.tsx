@@ -384,7 +384,7 @@ export const AttendanceView: React.FC = () => {
       supportingDocument: 'MED-BCHT-2026-0889.pdf',
       status: 'APPROVED',
       dateFiled: '2026-11-04',
-      reviewedBy: 'Dr. Timothy Balogun (Provost)',
+      reviewedBy: session.fullName || 'Institution Administrator',
     },
     {
       id: 'wvr-02',
@@ -448,7 +448,7 @@ export const AttendanceView: React.FC = () => {
     setWaivers((prev) =>
       prev.map((w) =>
         w.id === waiver.id
-          ? { ...w, status: 'APPROVED', reviewedBy: 'Dr. Timothy Balogun (Provost)' }
+          ? { ...w, status: 'APPROVED', reviewedBy: session.fullName || 'Institution Administrator' }
           : w
       )
     );
@@ -477,7 +477,7 @@ export const AttendanceView: React.FC = () => {
     setWaivers((prev) =>
       prev.map((w) =>
         w.id === waiver.id
-          ? { ...w, status: 'REJECTED', reviewedBy: 'Dr. Timothy Balogun (Provost)' }
+          ? { ...w, status: 'REJECTED', reviewedBy: session.fullName || 'Institution Administrator' }
           : w
       )
     );
@@ -930,7 +930,7 @@ export const AttendanceView: React.FC = () => {
               size="sm"
               onClick={() => {
                 exportToCsv({
-                  filename: `BCHT_Exam_Cleared_Dockets_${new Date().toISOString().slice(0, 10)}.csv`,
+                  filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Exam_Cleared_Dockets_${new Date().toISOString().slice(0, 10)}.csv`,
                   columns: [
                     { key: 'matricNumber', header: 'Matriculation Number' },
                     { key: 'fullName', header: 'Candidate Full Name' },
@@ -1293,10 +1293,10 @@ export const AttendanceView: React.FC = () => {
                   className="w-12 h-12 mx-auto mb-2 object-contain"
                 />
                 <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
-                  {schoolProfile?.institutionName || 'Bethsaida College of Health Technology'}
+                  {schoolProfile?.institutionName || 'Official School Portal'}
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Approved by Federal Ministry of Health • {schoolProfile?.campusAddress || 'Ogbomoso, Oyo State, Nigeria'}
+                  {schoolProfile?.campusAddress || ''}
                 </p>
                 <div className="inline-block mt-2 px-3 py-0.5 rounded-[4px] bg-emerald-50 text-[#0F7640] border border-emerald-200 font-extrabold uppercase text-[11px]">
                   Official Examination Clearance Docket • 2026/2027 Session
@@ -1421,7 +1421,7 @@ export const AttendanceView: React.FC = () => {
                 <div className="text-right">
                   <div className="w-32 border-b border-slate-800 ml-auto mb-1"></div>
                   <span className="font-bold text-slate-900 text-xs block">Registrar & Academic Secretary</span>
-                  <span className="text-[10px] text-slate-400">Bethsaida College of Health Tech</span>
+                  <span className="text-[10px] text-slate-400">{schoolProfile?.institutionName || 'Official School Portal'}</span>
                 </div>
               </div>
             </div>
@@ -1440,7 +1440,7 @@ export const AttendanceView: React.FC = () => {
                   printInstitutionalDocument({
                     title: `Examination Clearance Docket — ${selectedDocketStudent.matricNumber}`,
                     badgeText: `OFFICIAL EXAMINATION CLEARANCE DOCKET • ${schoolProfile?.activeSession || '2026/2027'} SESSION`,
-                    referenceNo: `BCHT/EXM/DCK/${selectedDocketStudent.matricNumber.replace(/\//g, '-')}`,
+                    referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/EXM/DCK/${selectedDocketStudent.matricNumber.replace(/\//g, '-')}`,
                     schoolProfile,
                     officeSubtitle: 'Office of the Academic Registrar & Examination Directorate',
                     metaItems: [
@@ -1490,7 +1490,7 @@ export const AttendanceView: React.FC = () => {
                     stampText: 'FEES & ATTENDANCE CLEARED',
                     signatures: [
                       { title: 'College Bursar', subtitle: 'Bursary Clearance Verification' },
-                      { title: 'Registrar & Academic Secretary', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                      { title: 'Registrar & Academic Secretary', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     ],
                   });
                 }}

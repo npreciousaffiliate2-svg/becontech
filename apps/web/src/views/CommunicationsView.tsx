@@ -111,7 +111,7 @@ export interface NotificationTrigger {
 export const CommunicationsView: React.FC = () => {
   const { tab } = useParams<{ tab?: string }>();
   const navigate = useNavigate();
-  const { session, isDense, recordAudit, schoolProfile, addNotification } = useApp();
+  const { session, isDense, recordAudit, schoolProfile, activeCollegeId, addNotification } = useApp();
   const isStaff = session.activeRole !== 'STU' && session.activeRole !== 'SPON';
   const isStudent = !isStaff;
   const { showToast } = useToast();
@@ -302,7 +302,7 @@ export const CommunicationsView: React.FC = () => {
       id: 'log-06',
       dispatchId: 'MSG-2026-9817',
       recipientName: 'Dr. Kehinde Bello',
-      recipientContact: 'hod.che@bethsaida.edu.ng',
+      recipientContact: 'hod.che@school.edu.ng',
       recipientRole: 'Faculty (HOD Community Health)',
       channel: 'Email',
       messageSummary: 'Council peer review briefing memo.',
@@ -487,7 +487,7 @@ export const CommunicationsView: React.FC = () => {
     setBroadcasts((prev) => [newBatch, ...prev]);
     if (deliveryChannel === 'INAPP_ONLY' || deliveryChannel === 'SMS_AND_INAPP') {
       void addNotification({
-        collegeId: 'bethsaida',
+        collegeId: activeCollegeId,
         title: newBatch.title,
         desc: newBatch.messagePreview,
         type: 'info',
@@ -518,13 +518,13 @@ export const CommunicationsView: React.FC = () => {
 
     const newNotice: OfficialNotice = {
       id: `not-0${notices.length + 1}`,
-      memoRef: `BCHT/CIR/2026/0${notices.length + 45}`,
+      memoRef: `${schoolProfile?.institutionAcronym || activeCollegeId.toUpperCase()}/CIR/${new Date().getFullYear()}/0${notices.length + 45}`,
       title: newNoticeTitle.trim(),
       priority: newNoticePriority,
       category: newNoticeCategory,
       targetAudience: newNoticeAudience.trim() || 'All Registered Students & Faculty',
       publishedDate: new Date().toISOString().split('T')[0],
-      signedBy: 'Dr. Timothy Balogun (Provost) & Mrs. T. Adeleke (Academic Secretary)',
+      signedBy: session.fullName || 'Office of the Registrar',
       bodyContent: newNoticeBody.trim(),
       pinned: false,
       viewsCount: 1,
@@ -534,7 +534,7 @@ export const CommunicationsView: React.FC = () => {
     recordAudit('OFFICIAL_NOTICE_PUBLISHED', 'ACADEMIC_CIRCULAR', newNotice.memoRef);
     if (addNotification) {
       addNotification({
-        collegeId: 'bethsaida',
+        collegeId: activeCollegeId,
         title: `Circular: ${newNotice.title}`,
         desc: newNotice.bodyContent,
         type: 'info',
@@ -974,7 +974,7 @@ export const CommunicationsView: React.FC = () => {
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#13A348] font-semibold">{isStaff ? '35,625 Units' : 'Official seal'}</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{isStaff ? 'BETHSAIDA Sender ID' : 'Verified circular'}</span>
+              <span className="text-[11px] text-slate-400">{isStaff ? `${schoolProfile?.institutionAcronym || 'SCHOOL'} Sender ID` : 'Verified circular'}</span>
             </div>
           </div>
         </div>
@@ -1139,7 +1139,7 @@ export const CommunicationsView: React.FC = () => {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Registered Sender ID:</span>
-                      <span className="font-bold text-slate-900 font-sans">BETHSAIDA</span>
+                      <span className="font-bold text-slate-900 font-sans">{schoolProfile?.institutionAcronym || 'SCHOOL'}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Email Gateway:</span>
@@ -1361,10 +1361,10 @@ export const CommunicationsView: React.FC = () => {
                   className="w-12 h-12 mx-auto mb-2 object-contain"
                 />
                 <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
-                  {schoolProfile?.institutionName || 'Bethsaida College of Health Technology'}
+                  {schoolProfile?.institutionName || 'Official School Portal'}
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Office of the Registrar & Academic Secretary • {schoolProfile?.campusAddress || 'Ogbomoso, Oyo State, Nigeria'}
+                  Office of the Registrar & Academic Secretary • {schoolProfile?.campusAddress || ''}
                 </p>
                 <div className="mt-2 inline-block px-3 py-1 bg-emerald-50 rounded-[4px] text-xs font-bold text-[#0F7640] border border-emerald-200 uppercase">
                   OFFICIAL ADMINISTRATIVE CIRCULAR
@@ -1411,7 +1411,7 @@ export const CommunicationsView: React.FC = () => {
                 <div className="text-right">
                   <div className="w-28 border-b border-slate-700 ml-auto mb-1"></div>
                   <span className="font-bold text-slate-900 text-xs block">Provost</span>
-                  <span className="text-[10px] text-slate-400">Bethsaida College of Health Tech</span>
+                  <span className="text-[10px] text-slate-400">{schoolProfile?.institutionName || 'Official School Portal'}</span>
                 </div>
               </div>
             </div>
@@ -1474,7 +1474,7 @@ export const CommunicationsView: React.FC = () => {
                     stampText: 'OFFICIAL REGISTRY SEAL',
                     signatures: [
                       { title: 'Registrar & Academic Secretary', subtitle: 'Academic Affairs Directorate' },
-                      { title: 'College Provost', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                      { title: 'College Provost', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     ],
                   });
                 }}

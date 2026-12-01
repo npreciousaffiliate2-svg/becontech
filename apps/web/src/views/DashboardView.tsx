@@ -527,7 +527,7 @@ export const DashboardView: React.FC = () => {
       overallAttendance: 88.5,
       attendanceThreshold: 75.0,
       attendanceStatus: 'CLEARED',
-      clinicalHospital: 'General Hospital Ijebu-Ode',
+      clinicalHospital: 'Assigned Placement Site',
       clinicalWard: 'Maternal & Child Health / Immunization Clinic',
       clinicalShift: 'Morning Duty (07:30 – 14:00)',
       proceduresVerified: 14,
@@ -695,7 +695,7 @@ export const DashboardView: React.FC = () => {
                   70% Completed
                 </span>
                 <span className="text-slate-400">•</span>
-                <span className="text-xs text-slate-500">Gen Hosp Ijebu-Ode</span>
+                <span className="text-xs text-slate-500">{studentData.clinicalHospital || 'Assigned Site'}</span>
               </div>
             </div>
           </div>

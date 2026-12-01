@@ -185,7 +185,7 @@ export const StaffView: React.FC = () => {
       licenseNumber: 'MDCN/R/48291',
       licenseExpiry: '2028-04-30',
       licenseStatus: 'VERIFIED_CURRENT',
-      email: 'hod.che@bethsaida.edu.ng',
+      email: 'hod.che@school.edu.ng',
       phone: '+234 803 124 5590',
       dateJoined: '2021-09-01',
       salaryGrade: 'CONPCASS 15/4',
@@ -208,7 +208,7 @@ export const StaffView: React.FC = () => {
       licenseNumber: 'MLSCN/P/19402',
       licenseExpiry: '2027-11-15',
       licenseStatus: 'VERIFIED_CURRENT',
-      email: 'hod.mlt@bethsaida.edu.ng',
+      email: 'hod.mlt@school.edu.ng',
       phone: '+234 802 771 9021',
       dateJoined: '2022-01-15',
       salaryGrade: 'CONPCASS 14/3',
@@ -231,7 +231,7 @@ export const StaffView: React.FC = () => {
       licenseNumber: 'PCN/REG/88120',
       licenseExpiry: '2027-08-20',
       licenseStatus: 'VERIFIED_CURRENT',
-      email: 'hod.pht@bethsaida.edu.ng',
+      email: 'hod.pht@school.edu.ng',
       phone: '+234 805 443 1892',
       dateJoined: '2022-06-10',
       salaryGrade: 'CONPCASS 13/2',
@@ -254,7 +254,7 @@ export const StaffView: React.FC = () => {
       licenseNumber: 'HRORBN/LIC/3041',
       licenseExpiry: '2027-03-31',
       licenseStatus: 'VERIFIED_CURRENT',
-      email: 'hod.him@bethsaida.edu.ng',
+      email: 'hod.him@school.edu.ng',
       phone: '+234 809 332 7611',
       dateJoined: '2023-02-01',
       salaryGrade: 'CONPCASS 13/1',
@@ -277,7 +277,7 @@ export const StaffView: React.FC = () => {
       licenseNumber: 'EHOR/LIC/5519',
       licenseExpiry: '2026-12-31',
       licenseStatus: 'RENEWAL_DUE',
-      email: 'hod.eht@bethsaida.edu.ng',
+      email: 'hod.eht@school.edu.ng',
       phone: '+234 807 551 2290',
       dateJoined: '2021-11-15',
       salaryGrade: 'CONPCASS 14/2',
@@ -300,7 +300,7 @@ export const StaffView: React.FC = () => {
       licenseNumber: 'MDCN/R/33912',
       licenseExpiry: '2028-09-30',
       licenseStatus: 'VERIFIED_CURRENT',
-      email: 'olukoya.cln@bethsaida.edu.ng',
+      email: 'olukoya.cln@school.edu.ng',
       phone: '+234 802 334 1920',
       dateJoined: '2023-08-01',
       salaryGrade: 'Honorarium Scale',
@@ -327,7 +327,7 @@ export const StaffView: React.FC = () => {
       reason: 'Statutory annual leave entitlement for 2026 academic calendar.',
       status: 'APPROVED',
       appliedDate: '2026-11-08',
-      approvedBy: 'Dr. Timothy Balogun (Provost)',
+      approvedBy: 'Institution Administrator',
     },
     {
       id: 'lev-02',
@@ -356,7 +356,7 @@ export const StaffView: React.FC = () => {
       reason: 'Urgent family engagement in Oyo town.',
       status: 'APPROVED',
       appliedDate: '2026-11-02',
-      approvedBy: 'Dr. Timothy Balogun (Provost)',
+      approvedBy: 'Institution Administrator',
     },
   ]);
 
@@ -390,7 +390,7 @@ export const StaffView: React.FC = () => {
     setLeaves((prev) =>
       prev.map((l) =>
         l.id === leave.id
-          ? { ...l, status: 'APPROVED', approvedBy: 'Dr. Timothy Balogun (Provost)' }
+          ? { ...l, status: 'APPROVED', approvedBy: 'Institution Administrator' }
           : l
       )
     );
@@ -420,7 +420,7 @@ export const StaffView: React.FC = () => {
     setIsProvisioningStaff(true);
     const newStaff: StaffMember = {
       id: `stf-${Date.now().toString().slice(-6)}`,
-      staffId: `${schoolProfile?.institutionAcronym || 'BCHT'}/ACAD/${String(staffMembers.length + 1).padStart(4, '0')}`,
+      staffId: `${schoolProfile?.institutionAcronym || 'SCH'}/ACAD/${String(staffMembers.length + 1).padStart(4, '0')}`,
       fullName: newStaffName.trim(),
       credentials: newStaffCredentials.trim() || 'BSc, MSc',
       designation: newStaffDesignation.trim() || 'Lecturer II',
@@ -1310,7 +1310,7 @@ export const StaffView: React.FC = () => {
                   printInstitutionalDocument({
                     title: `Staff Personnel Dossier — ${selectedStaff.fullName}`,
                     badgeText: `OFFICIAL PERSONNEL & LICENSING RECORD • ${selectedStaff.staffId}`,
-                    referenceNo: `BCHT/HR/${selectedStaff.staffId.replace(/\//g, '-')}`,
+                    referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/HR/${selectedStaff.staffId.replace(/\//g, '-')}`,
                     schoolProfile,
                     officeSubtitle: 'Human Resources & Establishment Directorate',
                     metaItems: [
@@ -1330,7 +1330,7 @@ export const StaffView: React.FC = () => {
                     stampText: 'HR & REGISTRY VERIFIED',
                     signatures: [
                       { title: 'Director of Establishment & HR', subtitle: 'Human Resources Division' },
-                      { title: 'Academic Registrar', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                      { title: 'Academic Registrar', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     ],
                   });
                 }}
@@ -1365,10 +1365,10 @@ export const StaffView: React.FC = () => {
                   className="w-12 h-12 mx-auto mb-2 object-contain"
                 />
                 <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
-                  {schoolProfile?.institutionName || 'Bethsaida College of Health Technology'}
+                  {schoolProfile?.institutionName || 'Official School Portal'}
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Approved by Federal Ministry of Health • {schoolProfile?.campusAddress || 'Ogbomoso, Oyo State, Nigeria'}
+                  {schoolProfile?.campusAddress || ''}
                 </p>
                 <div className="mt-2 inline-block px-3 py-1 bg-emerald-50 rounded-[4px] text-xs font-bold text-[#0F7640] border border-emerald-200 uppercase">
                   OFFICIAL SALARY PAYSLIP • NOVEMBER 2026
@@ -1491,7 +1491,7 @@ export const StaffView: React.FC = () => {
                   printInstitutionalDocument({
                     title: `Salary Payslip — ${selectedPayslipStaff.fullName}`,
                     badgeText: 'OFFICIAL MONTHLY SALARY PAYSLIP • NOVEMBER 2026',
-                    referenceNo: `BCHT/PAY/2026-11/${selectedPayslipStaff.staffId.replace(/\//g, '-')}`,
+                    referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/PAY/2026-11/${selectedPayslipStaff.staffId.replace(/\//g, '-')}`,
                     schoolProfile,
                     officeSubtitle: 'Bursary & Payroll Disbursement Directorate',
                     metaItems: [
@@ -1558,7 +1558,7 @@ export const StaffView: React.FC = () => {
                     stampText: 'PAYROLL AUDITED & PAID',
                     signatures: [
                       { title: 'Chief Internal Auditor', subtitle: 'Audit & Compliance Unit' },
-                      { title: 'College Bursar', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                      { title: 'College Bursar', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     ],
                   });
                 }}
@@ -1662,7 +1662,7 @@ export const StaffView: React.FC = () => {
               <label className="font-bold text-slate-900 block">Official Email Address:</label>
               <input
                 type="email"
-                placeholder="name@bethsaida.edu.ng"
+                placeholder="name@school.edu.ng"
                 value={newStaffEmail}
                 onChange={(e) => setNewStaffEmail(e.target.value)}
                 className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"

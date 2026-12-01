@@ -753,7 +753,7 @@ export const AcademicsView: React.FC = () => {
                     signatures: [
                       { title: 'Head of Department', subtitle: `${broadsheetDept} Department` },
                       { title: 'Chief Examination Officer', subtitle: 'Senate Examination Committee' },
-                      { title: 'College Provost', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                      { title: 'College Provost', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     ],
                   });
                 }}
@@ -771,7 +771,7 @@ export const AcademicsView: React.FC = () => {
                       )
                     : broadsheetData;
                   exportToCsv({
-                    filename: `BCHT_Broadsheet_${broadsheetDept}_${broadsheetLevel.replace(/\s+/g, '')}_${new Date().toISOString().slice(0, 10)}.csv`,
+                    filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Broadsheet_${broadsheetDept}_${broadsheetLevel.replace(/\s+/g, '')}_${new Date().toISOString().slice(0, 10)}.csv`,
                     columns: [
                       { key: 'matricNumber', header: 'Matric Number' },
                       { key: 'studentName', header: 'Candidate Full Name' },
@@ -928,10 +928,10 @@ export const AcademicsView: React.FC = () => {
                 className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
               />
               <h2 className="text-base font-extrabold text-slate-900 uppercase tracking-wider">
-                Bethsaida College of Health Technology
+                {schoolProfile?.institutionName || 'Official School Portal'}
               </h2>
               <p className="text-[11px] text-slate-600">
-                {schoolProfile?.campusAddress || 'Ikolaba Aladan layout, off Ayegun Yemetu Road, along CAC grammar school, Ogbomoso, Oyo State'}
+                {schoolProfile?.campusAddress || ''}
               </p>
               <p className="text-[10px] text-slate-500">
                 Official Statement of Academic Record & Transcript
@@ -1165,7 +1165,7 @@ export const AcademicsView: React.FC = () => {
                 onClick={async () => {
                   const matchedRow =
                     broadsheetData.find((b) => b.matricNumber === transcriptMatric) || broadsheetData[0];
-                  const refNo = `BCHT/TRN/${new Date().getFullYear()}/${transcriptMatric.replace(/\//g, '-')}`;
+                  const refNo = `${schoolProfile?.institutionAcronym || 'SCH'}/TRN/${new Date().getFullYear()}/${transcriptMatric.replace(/\//g, '-')}`;
                   const digitalSeal = await requestDocumentDigitalSeal({
                     documentTitle: `Official Academic Transcript — ${transcriptMatric}`,
                     referenceNo: refNo,
@@ -1226,7 +1226,7 @@ export const AcademicsView: React.FC = () => {
                     stampText: 'SEALED & VERIFIED',
                     signatures: [
                       { title: 'Academic Registrar', subtitle: 'Custodian of Academic Records' },
-                      { title: 'College Provost', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                      { title: 'College Provost', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     ],
                   });
                 }}
@@ -1242,7 +1242,7 @@ export const AcademicsView: React.FC = () => {
       >
         <div className="bg-white p-6 border border-slate-200 rounded-[4px] space-y-5 text-xs text-slate-800 font-sans shadow-sm">
           <div className="border-b-2 border-[#0F7640] pb-3 text-center">
-            <h3 className="font-extrabold text-sm text-slate-900 uppercase">Bethsaida College of Health Technology</h3>
+            <h3 className="font-extrabold text-sm text-slate-900 uppercase">{schoolProfile?.institutionName || 'Official School Portal'}</h3>
             <p className="text-[11px] text-slate-500">Official Academic Transcript & Statement of Result</p>
           </div>
 

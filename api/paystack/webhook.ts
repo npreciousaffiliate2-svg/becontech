@@ -6,6 +6,8 @@ export const config = {
 
 interface ApiRequest {
   method?: string;
+  url?: string;
+  query?: Record<string, string | string[] | undefined>;
   headers: Record<string, string | string[] | undefined>;
   body?: any;
   on?: (event: string, cb: (chunk?: any) => void) => void;
@@ -64,29 +66,72 @@ function timingSafeEqualHex(a: string, b: string): boolean {
   return diff === 0;
 }
 
+async function resolveSchoolWebhookSecret(collegeId: string): Promise<string> {
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (supabaseUrl && serviceRoleKey && collegeId) {
+    try {
+      const url = `${supabaseUrl}/rest/v1/integration_settings?college_id=eq.${encodeURIComponent(
+        collegeId
+      )}&gateway_type=eq.payment_paystack&select=webhook_secret,secret_key&limit=1`;
+      const res = await fetch(url, {
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+      });
+      if (res.ok) {
+        const rows = await res.json();
+        const row = Array.isArray(rows) ? rows[0] : null;
+        const secret = String(row?.webhook_secret || row?.secret_key || '').trim();
+        if (secret) return secret;
+      }
+    } catch {
+      // Fall through strictly for flagship tenant only
+    }
+  }
+  return collegeId === 'bethsaida' ? String(process.env.PAYSTACK_SECRET_KEY || '').trim() : '';
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'Use POST' } });
   }
 
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey) {
-    return res.status(503).json({ success: false, error: { code: 'SECRET_MISSING', message: 'Webhook secret not configured.' } });
-  }
-
   const rawBody = await readRawBody(req);
-  const signature = String(req.headers['x-paystack-signature'] || '').trim().toLowerCase();
-  const expectedHash = await computeHmacSha512Hex(secretKey, rawBody);
-
-  if (!signature || !timingSafeEqualHex(signature, expectedHash)) {
-    return res.status(401).json({ success: false, error: { code: 'INVALID_SIGNATURE', message: 'Signature verification failed.' } });
-  }
-
   let event: Record<string, any> = {};
   try {
     event = JSON.parse(rawBody || '{}');
   } catch {
     return res.status(400).json({ success: false, error: { code: 'INVALID_JSON', message: 'Malformed webhook payload.' } });
+  }
+
+  const querySchool =
+    (typeof req.query?.college_id === 'string' ? req.query.college_id : '') ||
+    (typeof req.query?.school === 'string' ? req.query.school : '') ||
+    String(event?.data?.metadata?.college_id || event?.data?.metadata?.collegeId || '');
+  const collegeId = querySchool.trim().toLowerCase();
+
+  if (!collegeId) {
+    return res.status(400).json({
+      success: false,
+      error: { code: 'COLLEGE_ID_REQUIRED', message: 'Include ?college_id=<slug> in the school Paystack webhook URL.' },
+    });
+  }
+
+  const secretKey = await resolveSchoolWebhookSecret(collegeId);
+  if (!secretKey) {
+    return res.status(503).json({
+      success: false,
+      error: { code: 'SECRET_MISSING', message: `Webhook secret not configured for ${collegeId}.` },
+    });
+  }
+
+  const signature = String(req.headers['x-paystack-signature'] || '').trim().toLowerCase();
+  const expectedHash = await computeHmacSha512Hex(secretKey, rawBody);
+
+  if (!signature || !timingSafeEqualHex(signature, expectedHash)) {
+    return res.status(401).json({ success: false, error: { code: 'INVALID_SIGNATURE', message: 'Signature verification failed.' } });
   }
 
   if (event?.event === 'charge.success') {
@@ -107,14 +152,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             Prefer: 'return=minimal',
           },
           body: JSON.stringify({
-            id: `aud-paystack-${Date.now()}`,
-            college_id: 'bethsaida',
+            id: `aud-paystack-${collegeId}-${Date.now()}`,
+            college_id: collegeId,
             actor_id: 'paystack-webhook',
             actor_role: 'SYSTEM',
             action: 'PAYSTACK_WEBHOOK_CHARGE_SUCCESS',
             entity_type: 'PAYMENT_TRANSACTION',
             entity_id: ref,
-            after_snapshot: { reference: ref, amountKobo, email, channel: event?.data?.channel },
+            after_snapshot: { collegeId, reference: ref, amountKobo, email, channel: event?.data?.channel },
             timestamp: new Date().toISOString(),
           }),
         });
@@ -124,5 +169,5 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
   }
 
-  return res.status(200).json({ success: true, received: true });
+  return res.status(200).json({ success: true, received: true, collegeId });
 }

@@ -109,7 +109,7 @@ interface StudentAttempt {
 }
 
 export const LearningView: React.FC = () => {
-  const { session, recordAudit, isDense, persona, schoolProfile, departments, courses } = useApp();
+  const { session, recordAudit, isDense, persona, schoolProfile, activeCollegeId, departments, courses } = useApp();
   const isStaff = session.activeRole !== 'STU' && session.activeRole !== 'SPON';
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -846,7 +846,7 @@ export const LearningView: React.FC = () => {
     printInstitutionalDocument({
       title: `${m.courseCode} — ${m.title}`,
       badgeText: `OFFICIAL COURSE LECTURE MATERIAL • ${m.courseCode}`,
-      referenceNo: `BCHT/LMS/${m.courseCode.replace(/\s+/g, '')}/${m.id.toUpperCase()}`,
+      referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/LMS/${m.courseCode.replace(/\s+/g, '')}/${m.id.toUpperCase()}`,
       issuedDate: m.uploadDate,
       schoolProfile,
       officeSubtitle: `Department of ${m.departmentCode} • E-Learning & Digital Library`,
@@ -867,7 +867,7 @@ export const LearningView: React.FC = () => {
       `,
       signatures: [
         { title: m.uploadedBy, subtitle: 'Course Lecturer / Author' },
-        { title: 'Director of E-Learning & Academic Planning', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+        { title: 'Director of E-Learning & Academic Planning', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
       ],
     });
   };
@@ -889,7 +889,7 @@ export const LearningView: React.FC = () => {
       departmentCode: newMatCourse.substring(0, 3),
       type: newMatType,
       fileSize: 'File pending',
-      uploadedBy: 'Dr. Timothy Balogun (Provost)',
+      uploadedBy: persona?.fullName || session.fullName || 'Academic Staff',
       uploadDate: new Date().toISOString().split('T')[0],
       downloadCount: 0,
       description: newMatDesc.trim() || 'Official curriculum learning material.',
@@ -902,7 +902,7 @@ export const LearningView: React.FC = () => {
       .from('course_materials')
       .upsert({
         id: newMaterial.id,
-        college_id: 'bethsaida',
+        college_id: activeCollegeId,
         course_code: newMaterial.courseCode,
         title: newMaterial.title,
         department_code: newMaterial.departmentCode,
@@ -1060,7 +1060,7 @@ export const LearningView: React.FC = () => {
       .from('cbt_questions')
       .upsert({
         id: createdQ.id,
-        college_id: 'bethsaida',
+        college_id: activeCollegeId,
         course_code: createdQ.courseCode,
         question_text: createdQ.questionText,
         options: createdQ.options,
@@ -1528,7 +1528,7 @@ export const LearningView: React.FC = () => {
                 size="sm"
                 onClick={() => {
                   exportToCsv({
-                    filename: `BCHT_CBT_Question_Pool_${new Date().toISOString().slice(0, 10)}.csv`,
+                    filename: `${schoolProfile?.institutionAcronym || 'SCH'}_CBT_Question_Pool_${new Date().toISOString().slice(0, 10)}.csv`,
                     columns: [
                       { key: 'id', header: 'Question ID' },
                       { key: 'courseCode', header: 'Course Code' },
@@ -1665,7 +1665,7 @@ export const LearningView: React.FC = () => {
                 Chapter 1: Standard Protocols & Statutory Guidelines
               </h4>
               <p>
-                This official college manual is approved by the Academic Board of {schoolProfile?.institutionName || "Bethsaida College of Health Technology"} for training in accordance with the regulatory curricula of the Federal Ministry of Health.
+                This official college manual is approved by the Academic Board of {schoolProfile?.institutionName || "Official School Portal"} for training in accordance with the regulatory curricula of the Federal Ministry of Health.
               </p>
               <p>
                 All students must review the diagnostic and clinical procedures contained herein prior to posting in accredited teaching hospitals and rural health centers. Trainees are responsible for understanding sterile techniques, infection control procedures, and ethical patient engagement protocols.
@@ -2099,7 +2099,7 @@ export const LearningView: React.FC = () => {
                 printInstitutionalDocument({
                   title: `CBT Examination Result Slip — ${selectedAttemptForModal.studentName}`,
                   badgeText: `OFFICIAL CBT ASSESSMENT RESULT SLIP`,
-                  referenceNo: `BCHT/CBT/${selectedAttemptForModal.id.toUpperCase()}`,
+                  referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/CBT/${selectedAttemptForModal.id.toUpperCase()}`,
                   issuedDate: selectedAttemptForModal.dateAttempted,
                   schoolProfile,
                   officeSubtitle: 'Directorate of Computer-Based Testing & Academic Examinations',

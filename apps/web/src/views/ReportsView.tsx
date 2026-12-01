@@ -422,12 +422,12 @@ export const ReportsView: React.FC = () => {
         stampText: 'OFFICIAL COLLEGE SEAL',
         signatures: [
           { title: 'Director of Academic Planning', subtitle: 'Quality Assurance & Compliance' },
-          { title: 'College Provost', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+          { title: 'College Provost', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
         ],
       });
     } else {
       exportToCsv({
-        filename: `BCHT_${title.replace(/[^a-zA-Z0-9]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`,
+        filename: `${schoolProfile?.institutionAcronym || 'SCH'}_${title.replace(/[^a-zA-Z0-9]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`,
         columns: [
           { key: 'matricNo', header: 'Matriculation Number' },
           { key: 'fullName', header: 'Candidate Full Name' },
@@ -686,7 +686,7 @@ export const ReportsView: React.FC = () => {
             size="sm"
             onClick={() => {
               exportToCsv({
-                filename: `BCHT_Accreditation_Dossiers_${new Date().toISOString().slice(0, 10)}.csv`,
+                filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Accreditation_Dossiers_${new Date().toISOString().slice(0, 10)}.csv`,
                 columns: [
                   { key: 'councilCode', header: 'Council Code' },
                   { key: 'councilName', header: 'Regulatory Body' },
@@ -1083,7 +1083,7 @@ export const ReportsView: React.FC = () => {
                   printInstitutionalDocument({
                     title: `Accreditation Dossier — ${selectedAccreditation.councilCode}`,
                     badgeText: `OFFICIAL REGULATORY ACCREDITATION CERTIFICATE • ${selectedAccreditation.councilCode}`,
-                    referenceNo: `BCHT/ACC/${selectedAccreditation.councilCode}/2026`,
+                    referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/ACC/${selectedAccreditation.councilCode}/2026`,
                     issuedDate: selectedAccreditation.accreditedDate,
                     schoolProfile,
                     officeSubtitle: selectedAccreditation.councilName,
@@ -1106,7 +1106,7 @@ export const ReportsView: React.FC = () => {
                     stampText: 'FULL ACCREDITATION',
                     signatures: [
                       { title: selectedAccreditation.chiefInspector, subtitle: `Lead Inspector, ${selectedAccreditation.councilCode}` },
-                      { title: 'Dr. Timothy Balogun (Provost)', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                      { title: 'Head of Institution', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     ],
                   });
                 }}
@@ -1140,10 +1140,10 @@ export const ReportsView: React.FC = () => {
                 className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
               />
               <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
-                {schoolProfile?.institutionName || 'Bethsaida College of Health Technology'}
+                {schoolProfile?.institutionName || 'Official School Portal'}
               </h2>
               <p className="text-[11px] text-slate-500">
-                Directorate of Academic Planning & Regulatory Council Examination Board • {schoolProfile?.campusAddress || "Ogbomoso, Oyo State"}
+                Directorate of Academic Planning & Regulatory Council Examination Board • {schoolProfile?.campusAddress || ""}
               </p>
               <div className="mt-2 inline-block px-3 py-1 bg-emerald-50 rounded-[4px] text-xs font-bold text-[#0F7640] border border-emerald-200 uppercase">
                 OFFICIAL NATIONAL BOARD CANDIDATE NOMINAL ROLL • {schoolProfile?.activeSession || "2026/2027"} SESSION
@@ -1205,7 +1205,7 @@ export const ReportsView: React.FC = () => {
                 printInstitutionalDocument({
                   title: 'Official Regulatory Council Examination Nominal Roll',
                   badgeText: `OFFICIAL NATIONAL BOARD CANDIDATE NOMINAL ROLL • ${schoolProfile?.activeSession || '2026/2027'} SESSION`,
-                  referenceNo: `BCHT/EXM/NOM/${schoolProfile?.activeSession?.split('/')[0] || '2026'}/01`,
+                  referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/EXM/NOM/${schoolProfile?.activeSession?.split('/')[0] || '2026'}/01`,
                   schoolProfile,
                   officeSubtitle: 'Directorate of Academic Planning & Regulatory Council Examination Board',
                   metaItems: [
@@ -1226,7 +1226,7 @@ export const ReportsView: React.FC = () => {
                   tableData: qualified,
                   stampText: 'BOARD CLEARED SEAL',
                   signatures: [
-                    { title: 'College Examination Officer', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                    { title: 'College Examination Officer', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     { title: 'Registrar & Provost', subtitle: 'National Board Sign-Off Seal' },
                   ],
                 });

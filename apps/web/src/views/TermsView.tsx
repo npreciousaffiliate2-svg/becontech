@@ -5,9 +5,8 @@ import { PortalShell } from '../components/layout/PortalShell.tsx';
 export const TermsView: React.FC = () => {
   const { schoolProfile } = useApp();
   const institutionName =
-    schoolProfile?.institutionName?.replace(' Ltd', '') ||
-    'Bethsaida College of Health Technology';
-  const officialEmail = schoolProfile?.officialEmail || 'info@becohtech.edu.ng';
+    schoolProfile?.institutionName?.replace(' Ltd', '') || 'Official School Portal';
+  const officialEmail = schoolProfile?.officialEmail || 'the institution administration office';
 
   return (
     <PortalShell>

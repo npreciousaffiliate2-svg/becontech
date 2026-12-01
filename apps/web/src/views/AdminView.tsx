@@ -734,7 +734,7 @@ export const AdminView: React.FC = () => {
             variant="secondary"
             onClick={() => {
               exportToCsv({
-                filename: `BCHT_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`,
+                filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`,
                 columns: [
                   { key: 'timestamp', header: 'Date & Time', format: (v) => String(v || '').replace('T', ' ').slice(0, 19) },
                   { key: 'actorId', header: 'Actor ID' },
@@ -903,7 +903,7 @@ export const AdminView: React.FC = () => {
                   variant="secondary"
                   onClick={() => {
                     exportToCsv({
-                      filename: `BCHT_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`,
+                      filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`,
                       columns: [
                         { key: 'timestamp', header: 'Date & Time', format: (v) => String(v || '').replace('T', ' ').slice(0, 19) },
                         { key: 'actorId', header: 'Actor ID' },
@@ -2528,7 +2528,7 @@ export const AdminView: React.FC = () => {
                     onChange={(e) =>
                       setEditingGateway({ ...editingGateway, sender_email: e.target.value })
                     }
-                    placeholder="e.g. info@becohtech.edu.ng"
+                    placeholder="e.g. info@school.edu.ng"
                     className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
                   />
                 </div>
@@ -2540,7 +2540,7 @@ export const AdminView: React.FC = () => {
                     onChange={(e) =>
                       setEditingGateway({ ...editingGateway, sender_name: e.target.value })
                     }
-                    placeholder="e.g. BETHSAIDA"
+                    placeholder="e.g. SCHOOL"
                     className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
                   />
                 </div>

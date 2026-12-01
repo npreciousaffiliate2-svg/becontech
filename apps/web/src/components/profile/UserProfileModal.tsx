@@ -46,10 +46,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   // Form states initialized from active persona/session
   const [fullName, setFullName] = useState(session.fullName || persona?.fullName || '');
-  const [phone, setPhone] = useState(persona?.phone || '+234 814 555 0192');
-  const [address, setAddress] = useState(persona?.address || 'Bethsaida College Campus, Ijebu-Ode');
+  const [phone, setPhone] = useState(persona?.phone || '');
+  const [address, setAddress] = useState(persona?.address || '');
   const [bio, setBio] = useState(persona?.bio || '');
-  const [emergencyContact, setEmergencyContact] = useState(persona?.emergencyContact || '+234 803 999 1122 (Next of Kin)');
+  const [emergencyContact, setEmergencyContact] = useState(persona?.emergencyContact || '');
   const [avatarPreview, setAvatarPreview] = useState<string | null>(persona?.avatarUrl || null);
 
   // Security Form States

@@ -1051,7 +1051,7 @@ export const ClinicalPostingsView: React.FC = () => {
               size="sm"
               onClick={() => {
                 exportToCsv({
-                  filename: `BCHT_Clinical_Clearance_Dossier_${new Date().toISOString().slice(0, 10)}.csv`,
+                  filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Clinical_Clearance_Dossier_${new Date().toISOString().slice(0, 10)}.csv`,
                   columns: [
                     { key: 'matricNumber', header: 'Matriculation Number' },
                     { key: 'studentName', header: 'Trainee Full Name' },
@@ -1258,7 +1258,7 @@ export const ClinicalPostingsView: React.FC = () => {
       {activeTab === 'sites' && (
         <div className="space-y-4">
           <p className="text-xs text-slate-500">
-            Accredited health facilities partnered with Bethsaida College of Health Technology for statutory student clinical postings.
+            Accredited health facilities partnered with {schoolProfile?.institutionName || 'the Institution'} for statutory student practical/clinical postings.
           </p>
           <Card>
             <Table
@@ -1337,13 +1337,13 @@ export const ClinicalPostingsView: React.FC = () => {
                   className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
                 />
                 <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
-                  {schoolProfile?.institutionName || 'Bethsaida College of Health Technology'}
+                  {schoolProfile?.institutionName || 'Official School Portal'}
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Approved by Federal Ministry of Health • {schoolProfile?.campusAddress || 'Ogbomoso, Oyo State, Nigeria'}
+                  {schoolProfile?.campusAddress || ''}
                 </p>
                 <div className="mt-2 inline-block px-3 py-0.5 rounded-[4px] bg-slate-100 text-slate-800 font-bold text-[10px] uppercase">
-                  Ref: {schoolProfile?.institutionAcronym || "BCHT"}/CLN/POST/{schoolProfile?.activeSession?.split("/")[0] || "2026"}/0491
+                  Ref: {schoolProfile?.institutionAcronym || "SCH"}/CLN/POST/{schoolProfile?.activeSession?.split("/")[0] || "2026"}/0491
                 </div>
               </div>
 
@@ -1364,7 +1364,7 @@ export const ClinicalPostingsView: React.FC = () => {
               {/* Body */}
               <div className="mt-3 space-y-3 text-slate-700 leading-relaxed text-[12px]">
                 <p>
-                  We write to formally introduce <strong>{selectedLetterRecord.studentName}</strong> with Matriculation Number <strong>{selectedLetterRecord.matricNumber}</strong>, a bona fide {selectedLetterRecord.level} student of the <strong>{selectedLetterRecord.departmentName}</strong> at Bethsaida College of Health Technology.
+                  We write to formally introduce <strong>{selectedLetterRecord.studentName}</strong> with Matriculation Number <strong>{selectedLetterRecord.matricNumber}</strong>, a bona fide {selectedLetterRecord.level} student of the <strong>{selectedLetterRecord.departmentName}</strong> at {schoolProfile?.institutionName || 'the Institution'}.
                 </p>
                 <p>
                   The candidate has been duly allocated to your esteemed institution for mandatory clinical practical rotation in the specialty unit of <strong>{selectedLetterRecord.clinicalUnit}</strong> for the period spanning <strong>{selectedLetterRecord.rotationPeriod}</strong>.
@@ -1383,8 +1383,8 @@ export const ClinicalPostingsView: React.FC = () => {
                 </div>
                 <div className="text-right">
                   <div className="w-32 border-b border-slate-800 ml-auto mb-1"></div>
-                  <span className="font-bold text-slate-900 text-xs block">Dr. Timothy Balogun</span>
-                  <span className="text-[10px] text-slate-500">College Provost, {schoolProfile?.institutionAcronym || "BCHT"}</span>
+                  <span className="font-bold text-slate-900 text-xs block">Head of Institution</span>
+                  <span className="text-[10px] text-slate-500">College Provost, {schoolProfile?.institutionAcronym || "SCH"}</span>
                 </div>
               </div>
             </div>
@@ -1399,7 +1399,7 @@ export const ClinicalPostingsView: React.FC = () => {
                   printInstitutionalDocument({
                     title: `Clinical Posting Introduction Letter — ${selectedLetterRecord.studentName}`,
                     badgeText: 'DIRECTORATE OF CLINICAL TRAINING • HOSPITAL ROTATION PLACEMENT',
-                    referenceNo: `${schoolProfile?.institutionAcronym || 'BCHT'}/CLN/POST/${schoolProfile?.activeSession?.split('/')[0] || '2026'}/0491`,
+                    referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/CLN/POST/${schoolProfile?.activeSession?.split('/')[0] || '2026'}/0491`,
                     schoolProfile,
                     officeSubtitle: 'Directorate of Clinical Training & Hospital Postings',
                     metaItems: [
@@ -1416,7 +1416,7 @@ export const ClinicalPostingsView: React.FC = () => {
                         Subject: Clinical Hospital Rotation &amp; Trainee Placement — ${escapeHtml(selectedLetterRecord.studentName.toUpperCase())} (${escapeHtml(selectedLetterRecord.matricNumber)})
                       </p>
                       <p>
-                        We write to formally introduce <strong>${escapeHtml(selectedLetterRecord.studentName)}</strong> with Matriculation Number <strong>${escapeHtml(selectedLetterRecord.matricNumber)}</strong>, a bona fide ${escapeHtml(selectedLetterRecord.level)} student of the <strong>${escapeHtml(selectedLetterRecord.departmentName)}</strong> at ${escapeHtml(schoolProfile?.institutionName || 'Bethsaida College of Health Technology')}.
+                        We write to formally introduce <strong>${escapeHtml(selectedLetterRecord.studentName)}</strong> with Matriculation Number <strong>${escapeHtml(selectedLetterRecord.matricNumber)}</strong>, a bona fide ${escapeHtml(selectedLetterRecord.level)} student of the <strong>${escapeHtml(selectedLetterRecord.departmentName)}</strong> at ${escapeHtml(schoolProfile?.institutionName || 'Official School Portal')}.
                       </p>
                       <p>
                         The candidate has been duly allocated to your esteemed institution for mandatory clinical practical rotation in the specialty unit of <strong>${escapeHtml(selectedLetterRecord.clinicalUnit)}</strong> for the period spanning <strong>${escapeHtml(selectedLetterRecord.rotationPeriod)}</strong>.
@@ -1428,7 +1428,7 @@ export const ClinicalPostingsView: React.FC = () => {
                     stampText: 'CLINICAL DIRECTORATE SEAL',
                     signatures: [
                       { title: 'Dr. K. Bello, FWACP', subtitle: 'Director of Clinical Training & Postings' },
-                      { title: 'Dr. Timothy Balogun', subtitle: `College Provost, ${schoolProfile?.institutionAcronym || 'BCHT'}` },
+                      { title: 'Head of Institution', subtitle: `College Provost, ${schoolProfile?.institutionAcronym || 'SCH'}` },
                     ],
                   });
                 }}
@@ -1462,10 +1462,10 @@ export const ClinicalPostingsView: React.FC = () => {
                   className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
                 />
                 <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
-                  {schoolProfile?.institutionName || 'Bethsaida College of Health Technology'}
+                  {schoolProfile?.institutionName || 'Official School Portal'}
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Approved by Federal Ministry of Health • {schoolProfile?.campusAddress || 'Ogbomoso, Oyo State, Nigeria'}
+                  {schoolProfile?.campusAddress || ''}
                 </p>
                 <div className="mt-3 inline-block px-4 py-1 rounded-[4px] bg-emerald-50 text-[#0F7640] border border-emerald-300 font-extrabold uppercase text-xs tracking-wider">
                   Certificate of Clinical Training Completion
@@ -1507,8 +1507,8 @@ export const ClinicalPostingsView: React.FC = () => {
                 </div>
                 <div className="text-right">
                   <div className="w-28 border-b border-slate-800 ml-auto mb-1"></div>
-                  <span className="font-bold text-slate-900 text-[11px] block">Dr. Timothy Balogun</span>
-                  <span className="text-[10px] text-slate-500">Provost, {schoolProfile?.institutionAcronym || "BCHT"}</span>
+                  <span className="font-bold text-slate-900 text-[11px] block">Head of Institution</span>
+                  <span className="text-[10px] text-slate-500">Provost, {schoolProfile?.institutionAcronym || "SCH"}</span>
                 </div>
               </div>
             </div>
@@ -1524,7 +1524,7 @@ export const ClinicalPostingsView: React.FC = () => {
                   printInstitutionalDocument({
                     title: `Clinical Completion Certificate — ${selectedCertRecord.studentName}`,
                     badgeText: 'CERTIFICATE OF CLINICAL TRAINING COMPLETION',
-                    referenceNo: `BCHT/CLN/CERT/${selectedCertRecord.matricNumber.replace(/\//g, '-')}`,
+                    referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/CLN/CERT/${selectedCertRecord.matricNumber.replace(/\//g, '-')}`,
                     schoolProfile,
                     officeSubtitle: 'Approved by Federal Ministry of Health & National Regulatory Councils',
                     certificateStyle: true,
@@ -1555,7 +1555,7 @@ export const ClinicalPostingsView: React.FC = () => {
                     stampText: 'SEAL CERTIFIED',
                     signatures: [
                       { title: 'Hospital Clinical Preceptor', subtitle: selectedCertRecord.siteName },
-                      { title: 'Dr. Timothy Balogun', subtitle: `Provost, ${schoolProfile?.institutionAcronym || 'BCHT'}` },
+                      { title: 'Head of Institution', subtitle: `Provost, ${schoolProfile?.institutionAcronym || 'SCH'}` },
                     ],
                   });
                 }}

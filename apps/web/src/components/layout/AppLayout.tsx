@@ -158,16 +158,21 @@ export const AppLayout: React.FC = () => {
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 font-sans text-slate-800">
         <div className="w-full max-w-lg bg-white border border-slate-200 rounded-[4px] shadow-sm overflow-hidden">
           <div className="bg-[#093322] text-white p-6 text-center space-y-2">
-            <img
-              src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
-              alt="College Crest"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
-              }}
-              className="w-14 h-14 mx-auto rounded-[4px] bg-white object-contain p-1 shadow-xs"
-            />
+            {schoolProfile?.logoUrl ? (
+              <img
+                src={schoolProfile.logoUrl}
+                alt={`${schoolProfile?.institutionName || 'School'} Logo`}
+                className="w-14 h-14 mx-auto rounded-[4px] bg-white object-contain p-1 shadow-xs"
+              />
+            ) : (
+              <div
+                className="w-14 h-14 mx-auto rounded-[4px] bg-white/15 border border-white/25 flex items-center justify-center text-white text-sm font-extrabold"
+              >
+                {(schoolProfile?.institutionAcronym || 'SCH').slice(0, 4).toUpperCase()}
+              </div>
+            )}
             <h1 className="text-base font-extrabold uppercase tracking-wider">
-              {schoolProfile?.institutionName?.replace(' Ltd', '') || 'Bethsaida College of Health Technology'}
+              {schoolProfile?.institutionName?.replace(' Ltd', '') || 'Official School Portal'}
             </h1>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500 text-slate-950 rounded-[4px] text-[11px] font-extrabold uppercase">
               <Wrench className="w-3.5 h-3.5" />
@@ -182,7 +187,7 @@ export const AppLayout: React.FC = () => {
               </h2>
               <p className="text-slate-600 leading-relaxed">
                 {schoolProfile?.maintenanceMessage ||
-                  'The college portal is currently undergoing scheduled maintenance and system upgrades. Normal access will resume shortly.'}
+                  'The school portal is currently undergoing scheduled maintenance and system upgrades. Normal access will resume shortly.'}
               </p>
             </div>
 
@@ -194,21 +199,27 @@ export const AppLayout: React.FC = () => {
               <span className="font-extrabold">{schoolProfile?.maintenanceEta || 'Within 2 hours'}</span>
             </div>
 
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[4px] space-y-1.5 text-[11px] text-slate-600">
-              <span className="font-bold text-slate-900 uppercase tracking-wider text-[10px] block">
-                Need Urgent Assistance?
-              </span>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="flex items-center gap-1">
-                  <Phone className="w-3.5 h-3.5 text-[#0F7640]" />
-                  {schoolProfile?.officialPhone || '+234 907 578 9045'}
+            {(schoolProfile?.officialPhone || schoolProfile?.officialEmail) && (
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[4px] space-y-1.5 text-[11px] text-slate-600">
+                <span className="font-bold text-slate-900 uppercase tracking-wider text-[10px] block">
+                  Need Urgent Assistance?
                 </span>
-                <span className="flex items-center gap-1">
-                  <Mail className="w-3.5 h-3.5 text-[#0F7640]" />
-                  {schoolProfile?.officialEmail || 'info@becohtech.edu.ng'}
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {schoolProfile?.officialPhone && (
+                    <span className="flex items-center gap-1">
+                      <Phone className="w-3.5 h-3.5 text-[#0F7640]" />
+                      {schoolProfile.officialPhone}
+                    </span>
+                  )}
+                  {schoolProfile?.officialEmail && (
+                    <span className="flex items-center gap-1">
+                      <Mail className="w-3.5 h-3.5 text-[#0F7640]" />
+                      {schoolProfile.officialEmail}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
               <button

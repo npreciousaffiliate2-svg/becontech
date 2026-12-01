@@ -704,11 +704,12 @@ export const BursaryView: React.FC = () => {
       try {
         const handler = (window as any).PaystackPop.setup({
           key: paystackKey,
-          email: persona?.email || 'info@becohtech.edu.ng',
+          email: persona?.email || schoolProfile?.officialEmail || '',
           amount: amountKobo,
           currency: 'NGN',
-          ref: `BCHT_PAY_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          ref: `${schoolProfile?.institutionAcronym || 'SCH'}_PAY_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
           metadata: {
+            college_id: activeCid,
             custom_fields: [
               {
                 display_name: 'Student Name',
@@ -739,13 +740,26 @@ export const BursaryView: React.FC = () => {
               return;
             }
 
-            // Server-side cryptographic payment verification (prevents client-side spoofing)
+            // Server-side cryptographic payment verification via per-school Supabase Edge Function
             (async () => {
               try {
-                const verifyRes = await fetch('/api/paystack/verify', {
+                const supabaseUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+                const supabaseAnonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
+                const verifyEndpoint = supabaseUrl
+                  ? `${supabaseUrl}/functions/v1/tenant-integrations`
+                  : '/api/paystack/verify';
+                const verifyRes = await fetch(verifyEndpoint, {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ reference: ref, expectedAmountKobo: amountKobo }),
+                  headers: {
+                    'Content-Type': 'application/json',
+                    ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}),
+                  },
+                  body: JSON.stringify({
+                    action: 'paystack-verify',
+                    collegeId: activeCid,
+                    reference: ref,
+                    expectedAmountKobo: amountKobo,
+                  }),
                 });
                 const verifyPayload = await verifyRes.json().catch(() => null);
                 if (!verifyRes.ok || !verifyPayload?.success || !verifyPayload?.data?.verified) {
@@ -1671,7 +1685,7 @@ export const BursaryView: React.FC = () => {
                 variant="secondary"
                 onClick={() => {
                   exportToCsv({
-                    filename: `BCHT_Bank_Reconciliation_Statement_${new Date().toISOString().slice(0, 10)}.csv`,
+                    filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Bank_Reconciliation_Statement_${new Date().toISOString().slice(0, 10)}.csv`,
                     columns: [
                       { key: 'date', header: 'Settlement Date' },
                       { key: 'gatewayReference', header: 'Settlement Reference' },
@@ -1824,13 +1838,13 @@ export const BursaryView: React.FC = () => {
                   className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
                 />
                 <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
-                  {schoolProfile?.institutionName || 'Bethsaida College of Health Technology'}
+                  {schoolProfile?.institutionName || 'Official School Portal'}
                 </h2>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  {schoolProfile?.campusAddress || 'Ikolaba Aladan layout, off Ayegun Yemetu Road, along CAC grammar school, Ogbomoso, Oyo State'}
+                  {schoolProfile?.campusAddress || ''}
                 </p>
                 <p className="text-[10px] text-slate-400 mt-0.5">
-                  Email: {schoolProfile?.officialEmail || 'info@becohtech.edu.ng'} &bull; Tel: {schoolProfile?.officialPhone || '+234 907 578 9045'} &bull; Web: {schoolProfile?.websiteUrl || 'www.becohtech.edu.ng'}
+                  Email: {schoolProfile?.officialEmail || ''} &bull; Tel: {schoolProfile?.officialPhone || ''} &bull; Web: {schoolProfile?.websiteUrl || ''}
                 </p>
                 <p className="text-[10px] font-bold text-[#0F7640] uppercase tracking-wider mt-1">
                   Bursary &amp; Treasury Directorate &bull; Official Payment Receipt
@@ -1893,7 +1907,7 @@ export const BursaryView: React.FC = () => {
                       <ShieldCheck className="w-3.5 h-3.5 text-[#13A348]" /> Officially Verified Receipt
                     </p>
                     <p className="text-[10px] text-slate-500 font-sans">
-                      Ref: {selectedReceipt.gatewayReference || `PSTK-${schoolProfile?.institutionAcronym || 'BCHT'}-8890214`}
+                      Ref: {selectedReceipt.gatewayReference || `PSTK-${schoolProfile?.institutionAcronym || 'SCH'}-8890214`}
                     </p>
                   </div>
                 </div>
@@ -1922,7 +1936,7 @@ export const BursaryView: React.FC = () => {
                     : '2026-11-13 14:20';
                   const gatewayRef =
                     selectedReceipt.gatewayReference ||
-                    `PSTK-${schoolProfile?.institutionAcronym || 'BCHT'}-8890214`;
+                    `PSTK-${schoolProfile?.institutionAcronym || 'SCH'}-8890214`;
                   printInstitutionalDocument({
                     title: `Official Payment Receipt — ${selectedReceipt.receiptNumber}`,
                     badgeText: `OFFICIAL BURSARY RECEIPT NO: ${selectedReceipt.receiptNumber}`,
@@ -1961,7 +1975,7 @@ export const BursaryView: React.FC = () => {
                     stampText: 'OFFICIALLY PAID & CLEARED',
                     signatures: [
                       { title: 'Student / Payer Signature', subtitle: selectedReceipt.studentName },
-                      { title: 'College Bursar', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                      { title: 'College Bursar', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     ],
                   });
                 }}

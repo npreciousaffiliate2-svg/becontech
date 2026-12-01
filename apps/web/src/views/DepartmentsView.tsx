@@ -439,7 +439,7 @@ export const DepartmentsView: React.FC = () => {
       code: newDeptForm.code.toUpperCase(),
       hod: fullHod,
       hodTitle: 'Head of Department',
-      hodEmail: newDeptForm.hodEmail || `hod.${newDeptForm.code.toLowerCase()}@bethsaida.edu.ng`,
+      hodEmail: newDeptForm.hodEmail || `hod.${newDeptForm.code.toLowerCase()}@school.edu.ng`,
       hodPhone: newDeptForm.hodPhone || '+234 800 000 0000',
       hodAvatarUrl: newDeptForm.hodAvatarUrl || undefined,
       office: newDeptForm.office || 'Main Academic Wing',
@@ -663,7 +663,7 @@ export const DepartmentsView: React.FC = () => {
       name: newFacultyForm.name,
       title: newFacultyForm.title,
       departmentCode: newFacultyForm.departmentCode,
-      email: newFacultyForm.email || `${newFacultyForm.name.toLowerCase().replace(/[^a-z]/g, '')}@bethsaida.edu.ng`,
+      email: newFacultyForm.email || `${newFacultyForm.name.toLowerCase().replace(/[^a-z]/g, '')}@school.edu.ng`,
       phone: newFacultyForm.phone || '+234 800 000 0000',
       coursesCount: Number.isNaN(parsedCourses) ? 0 : Math.max(0, parsedCourses),
       qualification: newFacultyForm.qualification,
@@ -887,7 +887,7 @@ export const DepartmentsView: React.FC = () => {
                 newHodPhone: '',
                 newHodAvatarUrl: '',
                 effectiveDate: new Date().toISOString().slice(0, 10),
-                memoRef: `BCHT/PROV/HOD/2026/${d.code}`,
+                memoRef: `${schoolProfile?.institutionAcronym || 'SCH'}/PROV/HOD/2026/${d.code}`,
               });
               setIsReassignHODOpen(true);
             }}
@@ -1416,7 +1416,7 @@ export const DepartmentsView: React.FC = () => {
                         newHodPhone: '',
                         newHodAvatarUrl: '',
                         effectiveDate: new Date().toISOString().slice(0, 10),
-                        memoRef: `BCHT/PROV/HOD/2026/${d.code}`,
+                        memoRef: `${schoolProfile?.institutionAcronym || 'SCH'}/PROV/HOD/2026/${d.code}`,
                       });
                       setIsReassignHODOpen(true);
                     }}
@@ -1944,7 +1944,7 @@ export const DepartmentsView: React.FC = () => {
           <Input
             label="Official HOD Email"
             type="email"
-            placeholder="hod.dhs@bethsaida.edu.ng"
+            placeholder="hod@school.edu.ng"
             value={newDeptForm.hodEmail}
             onChange={(e) => setNewDeptForm({ ...newDeptForm, hodEmail: e.target.value })}
           />
@@ -2159,7 +2159,7 @@ export const DepartmentsView: React.FC = () => {
             />
             <Input
               label="Provost Memo Reference"
-              placeholder="BCHT/PROV/HOD/2026/04"
+              placeholder="SCH/HOD/2026/04"
               value={reassignForm.memoRef}
               onChange={(e) => setReassignForm({ ...reassignForm, memoRef: e.target.value })}
             />
@@ -2168,7 +2168,7 @@ export const DepartmentsView: React.FC = () => {
           <Input
             label="Official Email Address"
             type="email"
-            placeholder="hod.new@bethsaida.edu.ng"
+            placeholder="hod@school.edu.ng"
             value={reassignForm.newHodEmail}
             onChange={(e) => setReassignForm({ ...reassignForm, newHodEmail: e.target.value })}
           />
@@ -2401,7 +2401,7 @@ export const DepartmentsView: React.FC = () => {
             <Input
               label="Official Email"
               type="email"
-              placeholder="e.g. s.adebayo@bethsaida.edu.ng"
+              placeholder="e.g. staff@school.edu.ng"
               value={newFacultyForm.email}
               onChange={(e) => setNewFacultyForm({ ...newFacultyForm, email: e.target.value })}
             />

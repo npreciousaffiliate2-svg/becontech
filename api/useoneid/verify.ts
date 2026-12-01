@@ -170,6 +170,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const token = String(body.token || '').trim();
+  const collegeId = String(body.collegeId || '').trim().toLowerCase();
   if (!token) {
     return res.status(400).json({
       success: false,
@@ -177,7 +178,33 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     });
   }
 
-  const secretKey = process.env.USEONEID_SECRET_KEY || '';
+  let secretKey = collegeId === 'bethsaida' ? process.env.USEONEID_SECRET_KEY || '' : '';
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (supabaseUrl && serviceRoleKey && collegeId) {
+    try {
+      const cfgRes = await fetch(
+        `${supabaseUrl}/rest/v1/integration_settings?college_id=eq.${encodeURIComponent(
+          collegeId
+        )}&gateway_type=eq.identity_useoneid&select=secret_key&limit=1`,
+        {
+          headers: {
+            apikey: serviceRoleKey,
+            Authorization: `Bearer ${serviceRoleKey}`,
+          },
+        }
+      );
+      if (cfgRes.ok) {
+        const rows = await cfgRes.json();
+        const row = Array.isArray(rows) ? rows[0] : null;
+        if (row?.secret_key && String(row.secret_key).trim()) {
+          secretKey = String(row.secret_key).trim();
+        }
+      }
+    } catch {
+      // Keep flagship-only fallback
+    }
+  }
   const authBase = (process.env.VITE_USEONEID_AUTH_URL || 'https://useoneid.com').replace(/\/$/, '');
 
   // 1. Primary: Cryptographic RS256 JWKS verification against https://useoneid.com/.well-known/jwks.json

@@ -316,6 +316,51 @@ export interface RealNotificationItem {
   createdAt: string;
 }
 
+const NEUTRAL_SCHOOL_PROFILE: SchoolProfile = {
+  institutionName: 'Official School Portal',
+  logoUrl: '',
+  institutionType: 'UNIVERSITY',
+  institutionalSector: 'Higher Institution',
+  subdomain: '',
+  customDomain: null,
+  primaryColor: '#0F7640',
+  sidebarColor: '#093322',
+  institutionAcronym: '',
+  institutionCode: '',
+  campusAddress: '',
+  officialEmail: '',
+  officialPhone: '',
+  websiteUrl: '',
+  accreditationRegNo: '',
+  regulatoryCouncils: [],
+  academicLevels: ['100 Level', '200 Level', '300 Level', '400 Level'],
+  academicSemesters: ['First Semester', 'Second Semester'],
+  academicSessions: ['2025/2026', '2026/2027', '2027/2028'],
+  activeSession: '2026/2027 Academic Session',
+  activeSemester: 'First Semester',
+  attendanceCutoffPct: 75,
+  caWeightPct: 30,
+  examWeightPct: 70,
+  twoFactorEnforced: false,
+  sessionTimeoutMins: 90,
+  admissionsOpen: true,
+  admissionBatch: 'Batch 1',
+  applicationFeeKobo: 1000000,
+  acceptanceFeeKobo: 3500000,
+  minimumCutoffScore: 50,
+  onlineCbtEnabled: true,
+  physicalCbtEnabled: true,
+  installmentsEnabled: true,
+  minInstallmentPercent: 50,
+  maxInstallments: 2,
+  studentIdCardFeeKobo: 500000,
+  maintenanceMode: false,
+  maintenanceTitle: 'Scheduled System Maintenance',
+  maintenanceMessage:
+    'The school portal is currently undergoing scheduled maintenance and system upgrades. Normal access will resume shortly.',
+  maintenanceEta: 'Within 2 hours',
+};
+
 const DEFAULT_SCHOOL_PROFILE: SchoolProfile = {
   institutionName: 'Bethsaida College of Health Technology Ltd',
   logoUrl: '/BeonTech-Logo.png',
@@ -931,7 +976,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     cid === 'bethsaida' ? base : `${base}_${cid}`;
 
   const [activeCollegeId, setActiveCollegeIdState] = useState<string>(() => getActiveCollegeId());
-  const [schoolProfile, setSchoolProfileState] = useState<SchoolProfile>(DEFAULT_SCHOOL_PROFILE);
+  const [schoolProfile, setSchoolProfileState] = useState<SchoolProfile>(() =>
+    getActiveCollegeId() === 'bethsaida' ? DEFAULT_SCHOOL_PROFILE : NEUTRAL_SCHOOL_PROFILE
+  );
   const institutionProfile = getInstitutionProfile(schoolProfile.institutionType);
   const [departments, setDepartmentsState] = useState<DepartmentItem[]>(() => {
     const cid = getActiveCollegeId();
@@ -1182,55 +1229,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const cleanId = setActiveCollegeId(t.college_id);
         setActiveCollegeIdState(cleanId);
       }
+      const isBethsaidaTenant = t.college_id === 'bethsaida';
       applyTenantBrandColors(t.primary_color, t.sidebar_color);
       const normalizedType = normalizeInstitutionType(t.institution_type);
-      setSchoolProfile((prev) => ({
-        ...prev,
-        institutionName: t.institution_name || prev.institutionName,
-        institutionType: normalizedType,
-        institutionalSector: getInstitutionProfile(normalizedType).label,
-        subdomain: t.subdomain || t.college_id || prev.subdomain,
-        customDomain: t.custom_domain ?? prev.customDomain,
-        primaryColor: t.primary_color || prev.primaryColor || '#0F7640',
-        sidebarColor: t.sidebar_color || prev.sidebarColor || '#093322',
-        institutionAcronym: t.institution_acronym || prev.institutionAcronym,
-        institutionCode: t.institution_code || prev.institutionCode,
-        campusAddress: t.campus_address || prev.campusAddress,
-        officialEmail: t.official_email || prev.officialEmail,
-        officialPhone: t.official_phone || prev.officialPhone,
-        websiteUrl: t.website_url || prev.websiteUrl,
-        accreditationRegNo: t.accreditation_reg_no || prev.accreditationRegNo,
-        regulatoryCouncils: t.regulatory_councils && t.regulatory_councils.length > 0 ? t.regulatory_councils : prev.regulatoryCouncils,
-        academicLevels: t.academic_levels && t.academic_levels.length > 0 ? t.academic_levels : prev.academicLevels,
-        academicSemesters: t.academic_semesters && t.academic_semesters.length > 0 ? t.academic_semesters : prev.academicSemesters,
-        academicSessions: t.academic_sessions && t.academic_sessions.length > 0 ? t.academic_sessions : prev.academicSessions,
-        activeSession: t.active_session || prev.activeSession,
-        activeSemester: t.active_semester || prev.activeSemester,
-        attendanceCutoffPct: t.attendance_cutoff_pct ?? prev.attendanceCutoffPct,
-        caWeightPct: t.ca_weight_pct ?? prev.caWeightPct,
-        examWeightPct: t.exam_weight_pct ?? prev.examWeightPct,
-        twoFactorEnforced: t.two_factor_enforced ?? prev.twoFactorEnforced,
-        sessionTimeoutMins: t.session_timeout_mins ?? prev.sessionTimeoutMins,
-        admissionsOpen: t.admissions_open ?? prev.admissionsOpen,
-        admissionBatch: t.admission_batch || prev.admissionBatch,
-        applicationFeeKobo: Number(t.application_fee_kobo || prev.applicationFeeKobo),
-        acceptanceFeeKobo: Number(t.acceptance_fee_kobo || prev.acceptanceFeeKobo),
-        minimumCutoffScore: t.minimum_cutoff_score ?? prev.minimumCutoffScore,
-        onlineCbtEnabled: t.online_cbt_enabled ?? prev.onlineCbtEnabled,
-        physicalCbtEnabled: t.physical_cbt_enabled ?? prev.physicalCbtEnabled,
-        installmentsEnabled: t.installments_enabled ?? prev.installmentsEnabled,
-        minInstallmentPercent: Number(t.min_installment_percent) || prev.minInstallmentPercent,
-        maxInstallments: Number(t.max_installments) || prev.maxInstallments,
-        studentIdCardFeeKobo: Number(t.student_id_card_fee_kobo) || prev.studentIdCardFeeKobo,
-        logoUrl: t.logo_url || (t.college_id === 'bethsaida' ? prev.logoUrl : ''),
-        maintenanceMode: t.maintenance_mode ?? prev.maintenanceMode ?? false,
-        maintenanceTitle: t.maintenance_title || prev.maintenanceTitle || 'Scheduled System Maintenance',
-        maintenanceMessage:
-          t.maintenance_message ||
-          prev.maintenanceMessage ||
-          'The college portal is currently undergoing scheduled maintenance and system upgrades. Normal access will resume shortly.',
-        maintenanceEta: t.maintenance_eta || prev.maintenanceEta || 'Within 2 hours',
-      }));
+      setSchoolProfile((prev) => {
+        const base = isBethsaidaTenant ? prev : { ...NEUTRAL_SCHOOL_PROFILE };
+        return {
+          ...base,
+          institutionName: t.institution_name || base.institutionName,
+          institutionType: normalizedType,
+          institutionalSector: getInstitutionProfile(normalizedType).label,
+          subdomain: t.subdomain || t.college_id || base.subdomain,
+          customDomain: t.custom_domain ?? null,
+          primaryColor: t.primary_color || base.primaryColor || '#0F7640',
+          sidebarColor: t.sidebar_color || base.sidebarColor || '#093322',
+          institutionAcronym: t.institution_acronym || (t.college_id || '').slice(0, 4).toUpperCase(),
+          institutionCode: t.institution_code || '',
+          campusAddress: t.campus_address || (isBethsaidaTenant ? base.campusAddress : ''),
+          officialEmail: t.official_email || (isBethsaidaTenant ? base.officialEmail : ''),
+          officialPhone: t.official_phone || (isBethsaidaTenant ? base.officialPhone : ''),
+          websiteUrl: t.website_url || (isBethsaidaTenant ? base.websiteUrl : ''),
+          accreditationRegNo: t.accreditation_reg_no || (isBethsaidaTenant ? base.accreditationRegNo : ''),
+          regulatoryCouncils: t.regulatory_councils && t.regulatory_councils.length > 0 ? t.regulatory_councils : base.regulatoryCouncils,
+          academicLevels: t.academic_levels && t.academic_levels.length > 0 ? t.academic_levels : base.academicLevels,
+          academicSemesters: t.academic_semesters && t.academic_semesters.length > 0 ? t.academic_semesters : base.academicSemesters,
+          academicSessions: t.academic_sessions && t.academic_sessions.length > 0 ? t.academic_sessions : base.academicSessions,
+          activeSession: t.active_session || base.activeSession,
+          activeSemester: t.active_semester || base.activeSemester,
+          attendanceCutoffPct: t.attendance_cutoff_pct ?? base.attendanceCutoffPct,
+          caWeightPct: t.ca_weight_pct ?? base.caWeightPct,
+          examWeightPct: t.exam_weight_pct ?? base.examWeightPct,
+          twoFactorEnforced: t.two_factor_enforced ?? base.twoFactorEnforced,
+          sessionTimeoutMins: t.session_timeout_mins ?? base.sessionTimeoutMins,
+          admissionsOpen: t.admissions_open ?? base.admissionsOpen,
+          admissionBatch: t.admission_batch || base.admissionBatch,
+          applicationFeeKobo: Number(t.application_fee_kobo || base.applicationFeeKobo),
+          acceptanceFeeKobo: Number(t.acceptance_fee_kobo || base.acceptanceFeeKobo),
+          minimumCutoffScore: t.minimum_cutoff_score ?? base.minimumCutoffScore,
+          onlineCbtEnabled: t.online_cbt_enabled ?? base.onlineCbtEnabled,
+          physicalCbtEnabled: t.physical_cbt_enabled ?? base.physicalCbtEnabled,
+          installmentsEnabled: t.installments_enabled ?? base.installmentsEnabled,
+          minInstallmentPercent: Number(t.min_installment_percent) || base.minInstallmentPercent,
+          maxInstallments: Number(t.max_installments) || base.maxInstallments,
+          studentIdCardFeeKobo: Number(t.student_id_card_fee_kobo) || base.studentIdCardFeeKobo,
+          logoUrl: t.logo_url || (isBethsaidaTenant ? base.logoUrl : ''),
+          maintenanceMode: t.maintenance_mode ?? false,
+          maintenanceTitle: t.maintenance_title || 'Scheduled System Maintenance',
+          maintenanceMessage:
+            t.maintenance_message ||
+            'The school portal is currently undergoing scheduled maintenance and system upgrades. Normal access will resume shortly.',
+          maintenanceEta: t.maintenance_eta || 'Within 2 hours',
+        };
+      });
   };
 
   const loadTenantSettings = async (collegeIdOverride?: string) => {
@@ -1253,21 +1303,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (hostTenant) {
           resolvedCollegeId = hostTenant.collegeId;
           setActiveCollegeIdState(resolvedCollegeId);
+          const isBethsaidaTenant = resolvedCollegeId === 'bethsaida';
           const normalizedType = normalizeInstitutionType(hostTenant.institutionType);
-          setSchoolProfile((prev) => ({
-            ...prev,
-            institutionName: hostTenant.institutionName || prev.institutionName,
-            institutionAcronym: hostTenant.institutionAcronym || prev.institutionAcronym,
-            institutionType: normalizedType,
-            institutionalSector: getInstitutionProfile(normalizedType).label,
-            subdomain: hostTenant.subdomain || resolvedCollegeId,
-            customDomain: hostTenant.customDomain,
-            primaryColor: hostTenant.primaryColor || prev.primaryColor,
-            sidebarColor: hostTenant.sidebarColor || prev.sidebarColor,
-            logoUrl: hostTenant.logoUrl || (resolvedCollegeId === 'bethsaida' ? prev.logoUrl : ''),
-            activeSession: hostTenant.activeSession || prev.activeSession,
-            activeSemester: hostTenant.activeSemester || prev.activeSemester,
-          }));
+          setSchoolProfile((prev) => {
+            const base = isBethsaidaTenant ? prev : { ...NEUTRAL_SCHOOL_PROFILE };
+            const cleanPhone = (hostTenant.officialPhone || '').trim();
+            const cleanEmail = (hostTenant.officialEmail || '').trim();
+            const cleanAddr = (hostTenant.campusAddress || '').trim();
+            const isPlaceholderPhone = cleanPhone.toLowerCase() === 'pending configuration';
+            const isPlaceholderAddr = cleanAddr.toLowerCase() === 'pending configuration';
+            return {
+              ...base,
+              institutionName: hostTenant.institutionName || base.institutionName,
+              institutionAcronym: hostTenant.institutionAcronym || resolvedCollegeId.slice(0, 4).toUpperCase(),
+              institutionType: normalizedType,
+              institutionalSector: getInstitutionProfile(normalizedType).label,
+              subdomain: hostTenant.subdomain || resolvedCollegeId,
+              customDomain: hostTenant.customDomain,
+              primaryColor: hostTenant.primaryColor || base.primaryColor,
+              sidebarColor: hostTenant.sidebarColor || base.sidebarColor,
+              logoUrl: hostTenant.logoUrl || (isBethsaidaTenant ? base.logoUrl : ''),
+              officialEmail: cleanEmail || (isBethsaidaTenant ? base.officialEmail : ''),
+              officialPhone: isPlaceholderPhone ? '' : cleanPhone || (isBethsaidaTenant ? base.officialPhone : ''),
+              campusAddress: isPlaceholderAddr ? '' : cleanAddr || (isBethsaidaTenant ? base.campusAddress : ''),
+              websiteUrl: (hostTenant.websiteUrl || '').trim() || (isBethsaidaTenant ? base.websiteUrl : ''),
+              activeSession: hostTenant.activeSession || base.activeSession,
+              activeSemester: hostTenant.activeSemester || base.activeSemester,
+              maintenanceMode: hostTenant.maintenanceMode ?? false,
+              maintenanceTitle: hostTenant.maintenanceTitle || base.maintenanceTitle,
+              maintenanceMessage: hostTenant.maintenanceMessage || base.maintenanceMessage,
+              maintenanceEta: hostTenant.maintenanceEta || base.maintenanceEta,
+            };
+          });
         }
       } catch (err) {
         console.warn('[CampusOne] Host tenant resolution note:', err);

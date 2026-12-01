@@ -416,7 +416,7 @@ export const UserAccountsTab: React.FC = () => {
               required
               value={createForm.email}
               onChange={(e) => setCreateForm((p) => ({ ...p, email: e.target.value }))}
-              placeholder="name@becohtech.edu.ng"
+              placeholder="name@school.edu.ng"
             />
           </div>
 

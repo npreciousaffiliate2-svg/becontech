@@ -515,7 +515,7 @@ export const AnalyticsView: React.FC = () => {
             onClick={() => {
               if (activeTab === 'financial') {
                 exportToCsv({
-                  filename: `BCHT_Fee_Recovery_Analytics_${new Date().toISOString().slice(0, 10)}.csv`,
+                  filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Fee_Recovery_Analytics_${new Date().toISOString().slice(0, 10)}.csv`,
                   columns: [
                     { key: 'level', header: 'Academic Level' },
                     { key: 'enrolledStudents', header: 'Enrolled Students' },
@@ -530,7 +530,7 @@ export const AnalyticsView: React.FC = () => {
                 });
               } else if (activeTab === 'clinical') {
                 exportToCsv({
-                  filename: `BCHT_Clinical_Posting_Compliance_${new Date().toISOString().slice(0, 10)}.csv`,
+                  filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Clinical_Posting_Compliance_${new Date().toISOString().slice(0, 10)}.csv`,
                   columns: [
                     { key: 'hospitalName', header: 'Hospital Facility' },
                     { key: 'hospitalType', header: 'Facility Tier' },
@@ -545,7 +545,7 @@ export const AnalyticsView: React.FC = () => {
                 });
               } else {
                 exportToCsv({
-                  filename: `BCHT_Board_Pass_Rates_${new Date().toISOString().slice(0, 10)}.csv`,
+                  filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Board_Pass_Rates_${new Date().toISOString().slice(0, 10)}.csv`,
                   columns: [
                     { key: 'departmentCode', header: 'Department Code' },
                     { key: 'departmentName', header: 'Academic Programme' },
@@ -954,10 +954,10 @@ export const AnalyticsView: React.FC = () => {
                 className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
               />
               <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
-                {schoolProfile?.institutionName || 'Bethsaida College of Health Technology'}
+                {schoolProfile?.institutionName || 'Official School Portal'}
               </h2>
               <p className="text-[11px] text-slate-500">
-                Directorate of Academic Planning & Quality Assurance • {schoolProfile?.campusAddress || 'Ogbomoso, Oyo State'}
+                Directorate of Academic Planning & Quality Assurance • {schoolProfile?.campusAddress || ''}
               </p>
               <div className="mt-2 inline-block px-3 py-1 bg-emerald-50 rounded-[4px] text-xs font-bold text-[#0F7640] border border-emerald-200 uppercase">
                 EXECUTIVE ACADEMIC & FINANCIAL SUMMARY • {schoolProfile?.activeSession || "2026/2027"} ACADEMIC SESSION
@@ -991,7 +991,7 @@ export const AnalyticsView: React.FC = () => {
               <div className="text-right">
                 <div className="w-28 border-b border-slate-700 ml-auto mb-1"></div>
                 <span className="font-bold text-slate-900 text-xs block">Dr. Timothy Balogun (Provost)</span>
-                <span className="text-[10px] text-slate-400">Bethsaida College of Health Tech</span>
+                <span className="text-[10px] text-slate-400">{schoolProfile?.institutionName || 'Official School Portal'}</span>
               </div>
             </div>
           </div>
@@ -1037,7 +1037,7 @@ export const AnalyticsView: React.FC = () => {
                   stampText: 'SENATE & PROVOST VERIFIED',
                   signatures: [
                     { title: 'Director of Academic Planning', subtitle: 'Planning & Quality Assurance' },
-                    { title: 'Dr. Timothy Balogun (Provost)', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                    { title: 'Head of Institution', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                   ],
                 });
               }}

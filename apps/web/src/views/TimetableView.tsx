@@ -1078,7 +1078,7 @@ export const TimetableView: React.FC = () => {
             variant="secondary"
             onClick={() => {
               exportToCsv({
-                filename: `BCHT_Master_Timetable_${new Date().toISOString().slice(0, 10)}.csv`,
+                filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Master_Timetable_${new Date().toISOString().slice(0, 10)}.csv`,
                 columns: [
                   { key: 'day', header: 'Day of Week' },
                   { key: 'time', header: 'Time Slot', format: (_, s) => `${s.startTime} – ${s.endTime}` },
@@ -1682,10 +1682,10 @@ export const TimetableView: React.FC = () => {
                 className="w-12 h-12 mx-auto mb-2 object-contain"
               />
               <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
-                {schoolProfile?.institutionName || 'Bethsaida College of Health Technology'}
+                {schoolProfile?.institutionName || 'Official School Portal'}
               </h2>
               <p className="text-[11px] text-slate-500">
-                Approved by Federal Ministry of Health • {schoolProfile?.campusAddress || 'Ogbomoso, Oyo State, Nigeria'}
+                {schoolProfile?.campusAddress || ''}
               </p>
               <div className="mt-2 inline-block px-3 py-1 bg-emerald-50 rounded-[4px] text-xs font-bold text-[#0F7640] border border-emerald-200 uppercase">
                 OFFICIAL MASTER LECTURE TIMETABLE • HARMATTAN SEMESTER 2026/2027
@@ -1725,7 +1725,7 @@ export const TimetableView: React.FC = () => {
               <div>
                 <div className="w-28 border-b border-slate-700 mb-1"></div>
                 <span className="font-bold text-slate-900 text-xs block">Chairman, College Timetable Committee</span>
-                <span className="text-[10px] text-slate-400">Bethsaida College of Health Tech</span>
+                <span className="text-[10px] text-slate-400">{schoolProfile?.institutionName || 'Official School Portal'}</span>
               </div>
               <div className="text-right">
                 <div className="w-28 border-b border-slate-700 ml-auto mb-1"></div>
@@ -1744,7 +1744,7 @@ export const TimetableView: React.FC = () => {
                 printInstitutionalDocument({
                   title: 'Official Master Lecture Timetable',
                   badgeText: `OFFICIAL MASTER LECTURE TIMETABLE • ${schoolProfile?.activeSemester?.toUpperCase() || 'HARMATTAN'} SEMESTER ${schoolProfile?.activeSession || '2026/2027'}`,
-                  referenceNo: `BCHT/TT/${schoolProfile?.activeSession?.split('/')[0] || '2026'}/MASTER`,
+                  referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/TT/${schoolProfile?.activeSession?.split('/')[0] || '2026'}/MASTER`,
                   orientation: 'landscape',
                   schoolProfile,
                   officeSubtitle: 'College Timetable & Academic Scheduling Committee',
@@ -1767,7 +1767,7 @@ export const TimetableView: React.FC = () => {
                   tableData: schedules,
                   stampText: 'TIMETABLE RATIFIED',
                   signatures: [
-                    { title: 'Chairman, College Timetable Committee', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Tech' },
+                    { title: 'Chairman, College Timetable Committee', subtitle: schoolProfile?.institutionName || 'Official School Portal' },
                     { title: 'Registrar & Academic Secretary', subtitle: 'Academic Affairs Division' },
                   ],
                 });

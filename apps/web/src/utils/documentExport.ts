@@ -124,8 +124,13 @@ export async function requestDocumentDigitalSeal(params: {
     hashHex = `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.padEnd(64, '0').slice(0, 64);
   }
 
+  const prefix = (typeof window !== 'undefined'
+    ? (sessionStorage.getItem('campusone_active_college_id') || localStorage.getItem('campusone_active_college_id') || 'SCH')
+    : 'SCH'
+  ).replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase() || 'SCH';
+
   return {
-    sealId: `BCHT-${hashHex.slice(0, 12).toUpperCase()}`,
+    sealId: `${prefix}-${hashHex.slice(0, 12).toUpperCase()}`,
     sha256Hash: hashHex,
     signedAt,
     provider: 'CampusOne SHA-256 Institutional Seal',
@@ -152,7 +157,8 @@ export interface PrintDocumentOptions<T = any> {
 }
 
 function resolveLogoUrl(logoUrl?: string): string {
-  const raw = logoUrl || '/BeonTech-Logo.png';
+  const raw = (logoUrl || '').trim();
+  if (!raw) return '';
   if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) {
     return raw;
   }
@@ -280,19 +286,18 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
     stampText,
     signatures = [
       { title: 'Registrar & Academic Secretary', subtitle: 'Academic Affairs Directorate' },
-      { title: 'College Provost', subtitle: schoolProfile?.institutionName || 'Bethsaida College of Health Technology' },
+      { title: 'Head of Institution', subtitle: schoolProfile?.institutionName || 'Official Institutional Authority' },
     ],
     digitalSeal,
     certificateStyle = false,
   } = options;
 
-  const institutionName = schoolProfile?.institutionName || 'Bethsaida College of Health Technology';
-  const campusAddress =
-    schoolProfile?.campusAddress ||
-    'Ikolaba Aladan layout, off Ayegun Yemetu Road, along CAC grammar school, Ogbomoso, Oyo State';
-  const officialEmail = schoolProfile?.officialEmail || 'info@becohtech.edu.ng';
-  const officialPhone = schoolProfile?.officialPhone || '+234 907 578 9045';
-  const websiteUrl = schoolProfile?.websiteUrl || 'www.becohtech.edu.ng';
+  const institutionName = schoolProfile?.institutionName || 'Official School Portal';
+  const acronym = (schoolProfile?.institutionAcronym || 'SCH').toUpperCase();
+  const campusAddress = schoolProfile?.campusAddress || '';
+  const officialEmail = schoolProfile?.officialEmail || '';
+  const officialPhone = schoolProfile?.officialPhone || '';
+  const websiteUrl = schoolProfile?.websiteUrl || '';
   const logoSrc = resolveLogoUrl(schoolProfile?.logoUrl);
 
   const metaGridHtml =
@@ -665,7 +670,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
     </div>
 
     <div class="ref-bar">
-      <span>Document Ref: <strong>${escapeHtml(referenceNo || `BCHT/${new Date().getFullYear()}/${Math.floor(100000 + Math.random() * 900000)}`)}</strong></span>
+      <span>Document Ref: <strong>${escapeHtml(referenceNo || `${acronym}/${new Date().getFullYear()}/${Math.floor(100000 + Math.random() * 900000)}`)}</strong></span>
       <span>Date Issued: <strong>${escapeHtml(issuedDate)}</strong></span>
     </div>
 
@@ -716,10 +721,8 @@ export interface PrintableGraduationCertificate {
  */
 export function printGraduationCertificate(options: PrintableGraduationCertificate): void {
   const { fullName, matricNumber, programme, cgpa, diplomaClass, certSerial, schoolProfile } = options;
-  const institutionName = (schoolProfile?.institutionName || 'Bethsaida College of Health Technology').replace(' Ltd', '');
-  const campusAddress =
-    schoolProfile?.campusAddress ||
-    'Ikolaba Aladan layout, off Ayegun Yemetu Road, along CAC grammar school, Ogbomoso, Oyo State, Nigeria';
+  const institutionName = (schoolProfile?.institutionName || 'Official School Portal').replace(' Ltd', '');
+  const campusAddress = schoolProfile?.campusAddress || '';
   const logoSrc = resolveLogoUrl(schoolProfile?.logoUrl);
 
   const html = `<!DOCTYPE html>
@@ -949,15 +952,13 @@ export function printStudentIdCards(
   cards: PrintableIdCardStudent[],
   schoolProfile?: Partial<SchoolProfile> | null
 ): void {
-  const institutionName = (schoolProfile?.institutionName || 'Bethsaida College of Health Technology').replace(' Ltd', '');
-  const sector = schoolProfile?.institutionalSector || 'College of Health Technology';
+  const institutionName = (schoolProfile?.institutionName || 'Official School Portal').replace(' Ltd', '');
+  const sector = schoolProfile?.institutionalSector || 'Higher Institution';
   const session = (schoolProfile?.activeSession || '2026/2027').replace(' Academic Session', '');
-  const campusAddress =
-    schoolProfile?.campusAddress ||
-    'Ikolaba Aladan layout, off Ayegun Yemetu Road, Ogbomoso, Oyo State';
-  const officialPhone = schoolProfile?.officialPhone || '+234 907 578 9045';
-  const officialEmail = schoolProfile?.officialEmail || 'registrar@becohtech.edu.ng';
-  const websiteUrl = schoolProfile?.websiteUrl || 'www.becohtech.edu.ng';
+  const campusAddress = schoolProfile?.campusAddress || '';
+  const officialPhone = schoolProfile?.officialPhone || '';
+  const officialEmail = schoolProfile?.officialEmail || '';
+  const websiteUrl = schoolProfile?.websiteUrl || '';
   const logoSrc = resolveLogoUrl(schoolProfile?.logoUrl);
 
   const barcodeWidths = [

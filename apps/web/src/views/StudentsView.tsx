@@ -789,7 +789,7 @@ export const StudentsView: React.FC = () => {
                 leftIcon={<Download className="w-3.5 h-3.5" />}
                 onClick={() => {
                   exportToCsv({
-                    filename: `BCHT_Student_Directory_${new Date().toISOString().slice(0, 10)}.csv`,
+                    filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Student_Directory_${new Date().toISOString().slice(0, 10)}.csv`,
                     columns: [
                       { key: 'matricNumber', header: 'Matriculation Number' },
                       { key: 'fullName', header: 'Student Full Name' },
@@ -1264,7 +1264,7 @@ export const StudentsView: React.FC = () => {
               const isBack = flippedCards[s.id] !== undefined ? flippedCards[s.id] : showAllBackSides;
               const hasMatric = Boolean(s.matricNumber && s.matricNumber.trim() && s.matricNumber !== '—');
               const matricDisplay = hasMatric ? s.matricNumber : 'MATRIC PENDING';
-              const instName = schoolProfile?.institutionName?.replace(' Ltd', '') || 'Bethsaida College of Health Technology';
+              const instName = schoolProfile?.institutionName?.replace(' Ltd', '') || 'Official School Portal';
 
               return (
                 <div
@@ -1374,8 +1374,8 @@ export const StudentsView: React.FC = () => {
                           <strong className="text-slate-900 uppercase">If Found / Return Notice:</strong> This card is
                           non-transferable and must be presented on demand to College Security or Exam Officers. If lost and
                           found, please return to the <strong>Office of the Registrar</strong> at{' '}
-                          {schoolProfile?.campusAddress || 'Ogbomoso, Oyo State'} or call{' '}
-                          <strong>{schoolProfile?.officialPhone || '+234 907 578 9045'}</strong>.
+                          {schoolProfile?.campusAddress || ''} or call{' '}
+                          <strong>{schoolProfile?.officialPhone || ''}</strong>.
                         </div>
                         <div className="pt-2 border-t border-slate-200 grid grid-cols-2 gap-3 items-end">
                           <div>
@@ -2067,7 +2067,7 @@ export const StudentsView: React.FC = () => {
         {selectedIdCard && (() => {
           const hasMatric = Boolean(selectedIdCard.matricNumber && selectedIdCard.matricNumber.trim() && selectedIdCard.matricNumber !== '—');
           const matricDisplay = hasMatric ? selectedIdCard.matricNumber : 'MATRIC PENDING';
-          const instName = schoolProfile?.institutionName?.replace(' Ltd', '') || 'Bethsaida College of Health Technology';
+          const instName = schoolProfile?.institutionName?.replace(' Ltd', '') || 'Official School Portal';
 
           return (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-2">
@@ -2156,9 +2156,9 @@ export const StudentsView: React.FC = () => {
                       card remains the official property of <strong>{instName}</strong>. It is non-transferable and must be
                       presented on demand to College Security, Clinical Preceptors, or Examination Invigilators. If found,
                       please return to the <strong>Office of the Registrar</strong> at{' '}
-                      {schoolProfile?.campusAddress || 'Ogbomoso, Oyo State'}, the nearest Police Station, or call{' '}
-                      <strong>{schoolProfile?.officialPhone || '+234 907 578 9045'}</strong> (
-                      {schoolProfile?.officialEmail || 'registrar@becohtech.edu.ng'}).
+                      {schoolProfile?.campusAddress || ''}, the nearest Police Station, or call{' '}
+                      <strong>{schoolProfile?.officialPhone || ''}</strong> (
+                      {schoolProfile?.officialEmail || ''}).
                     </div>
 
                     {/* UseOneID Verified Identity Trust Badge */}
@@ -2326,7 +2326,7 @@ export const StudentsView: React.FC = () => {
             <Input
               label="College Email"
               type="email"
-              placeholder="v.olusola@becohtech.edu.ng"
+              placeholder="student@school.edu.ng"
               value={newStudentForm.email}
               onChange={(e) => setNewStudentForm({ ...newStudentForm, email: e.target.value })}
               required
@@ -2456,7 +2456,7 @@ export const StudentsView: React.FC = () => {
               onClick={() => {
                 if (!certificateStudent) return;
                 const diplomaClass = computeDiplomaClass(certificateStudent.cgpa);
-                const certSerial = `CERT/${schoolProfile?.institutionAcronym || 'BCHT'}/${new Date().getFullYear()}/${certificateStudent.matricNumber.replace(/\//g, '-')}`;
+                const certSerial = `CERT/${schoolProfile?.institutionAcronym || 'SCH'}/${new Date().getFullYear()}/${certificateStudent.matricNumber.replace(/\//g, '-')}`;
                 printGraduationCertificate({
                   fullName: certificateStudent.fullName,
                   matricNumber: certificateStudent.matricNumber,
@@ -2478,7 +2478,7 @@ export const StudentsView: React.FC = () => {
       >
         {certificateStudent && (() => {
           const diplomaClass = computeDiplomaClass(certificateStudent.cgpa);
-          const certSerial = `CERT/${schoolProfile?.institutionAcronym || 'BCHT'}/${new Date().getFullYear()}/${certificateStudent.matricNumber.replace(/\//g, '-')}`;
+          const certSerial = `CERT/${schoolProfile?.institutionAcronym || 'SCH'}/${new Date().getFullYear()}/${certificateStudent.matricNumber.replace(/\//g, '-')}`;
           return (
             <div className="p-6 bg-white border-4 border-double border-[#0F7640] rounded-[4px] text-center space-y-4 font-sans text-xs text-slate-800">
               <img
@@ -2491,10 +2491,10 @@ export const StudentsView: React.FC = () => {
               />
               <div>
                 <h2 className="text-base font-extrabold uppercase tracking-wider text-[#093322]">
-                  {schoolProfile?.institutionName?.replace(' Ltd', '') || 'Bethsaida College of Health Technology'}
+                  {schoolProfile?.institutionName?.replace(' Ltd', '') || 'Official School Portal'}
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  {schoolProfile?.campusAddress || 'Ogbomoso, Oyo State, Nigeria'}
+                  {schoolProfile?.campusAddress || ''}
                 </p>
                 <div className="mt-2 inline-block px-3 py-1 bg-emerald-50 border border-emerald-200 rounded-[4px] text-[#0F7640] font-extrabold uppercase text-[11px]">
                   Official Diploma of Graduation &bull; {certSerial}

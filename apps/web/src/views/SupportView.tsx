@@ -55,6 +55,7 @@ export const SupportView: React.FC = () => {
   const {
     session,
     persona,
+    schoolProfile,
     supportTickets,
     createSupportTicket,
     replyToSupportTicket,
@@ -308,43 +309,46 @@ export const SupportView: React.FC = () => {
         id: 'faq-05',
         category: 'Portal Logins & Access',
         question: 'I cannot sign in to my student or staff portal account. How do I regain access?',
-        answer: 'Ensure you are using your official college email address (e.g., name@bethsaida.edu.ng) or matriculation number. If you forgot your password, click "Forgot Password" on the login screen to receive a secure password reset link. For locked accounts, contact the ICT Support Desk.',
+        answer: `Ensure you are using your official school email address or student ID. If you forgot your password, click "Forgot Password" on the login screen to receive a secure password reset link. For locked accounts, contact the ICT Support Desk.`,
       },
   ]);
 
   /* ─── DYNAMIC CONTACT DIRECTORY STATE ─── */
+  const defaultEmail = schoolProfile?.officialEmail || '';
+  const defaultPhone = schoolProfile?.officialPhone || '';
+  const defaultAddress = schoolProfile?.campusAddress || 'Main Administrative Campus';
   const [contactOffices, setContactOffices] = useSharedRecords<ContactOfficeItem>('support.contacts', [
       {
         id: 'off-01',
         name: 'Central Administration & Admissions Office',
         description: 'Admissions verification, registrar inquiries, statement of results, academic transcripts, and institutional administration.',
-        email: 'info@becohtech.edu.ng',
-        phone: '+234 907 578 9045, +234 907 451 7476',
-        location: 'Ikolaba Aladan layout, off Ayegun Yemetu Road, along CAC grammar school, Ogbomoso, Oyo State',
+        email: defaultEmail,
+        phone: defaultPhone,
+        location: defaultAddress,
       },
       {
         id: 'off-02',
         name: 'Bursary & Student Accounts Desk',
-        description: 'Assistance with fee payments, Paystack/Remita reconciliation, official payment receipts, and installment clearances.',
-        email: 'info@becohtech.edu.ng',
-        phone: '+234 907 578 9045',
-        location: 'Bursary Complex, Ogbomoso Campus',
+        description: 'Assistance with fee payments, online payment reconciliation, official payment receipts, and installment clearances.',
+        email: defaultEmail,
+        phone: defaultPhone,
+        location: `Bursary Office, ${defaultAddress}`,
       },
       {
         id: 'off-03',
         name: 'ICT & Digital Portal Support',
         description: 'Technical assistance with student and staff portal logins, course registration forms, and examination slips.',
-        email: 'info@becohtech.edu.ng',
-        phone: '+234 907 451 7476',
-        location: 'ICT Innovation Center, Ogbomoso Campus',
+        email: defaultEmail,
+        phone: defaultPhone,
+        location: `ICT Support Center, ${defaultAddress}`,
       },
       {
         id: 'off-04',
-        name: 'Campus Clinic & Emergency Medical Response',
-        description: '24-Hour urgent healthcare, student health emergency triage, clinical checkups, and campus clinic response.',
-        email: 'info@becohtech.edu.ng',
-        phone: '+234 907 578 9045 (Emergency Hotline)',
-        location: 'College Health Center, Ogbomoso Campus',
+        name: 'Student Welfare & Emergency Response',
+        description: 'Urgent student welfare assistance, campus clinic response, and emergency triage.',
+        email: defaultEmail,
+        phone: defaultPhone,
+        location: `Campus Health Center, ${defaultAddress}`,
         isEmergency: true,
       },
   ]);
@@ -1068,7 +1072,7 @@ export const SupportView: React.FC = () => {
                   type="email"
                   value={editingContact.email}
                   onChange={(e) => setEditingContact({ ...editingContact, email: e.target.value })}
-                  placeholder="e.g. planning@bethsaida.edu.ng"
+                  placeholder="e.g. support@school.edu.ng"
                   required
                 />
               </div>
