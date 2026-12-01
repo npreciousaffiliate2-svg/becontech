@@ -6,24 +6,56 @@ import { PortalHomeView } from '../../views/PortalHomeView.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { useToast } from '@campusone/ui';
 import { SAVE_ERROR_EVENT } from '../../lib/sharedRecords.ts';
-import { ShieldAlert, LogOut, Wrench, RefreshCw, Clock, Phone, Mail } from 'lucide-react';
+import { supabase } from '../../lib/supabase.ts';
+import { ShieldAlert, LogOut, Wrench, RefreshCw, Clock, Phone, Mail, Megaphone, X } from 'lucide-react';
 
 export const AppLayout: React.FC = () => {
   const location = useLocation();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [platformNotice, setPlatformNotice] = useState<{ id: string; title: string; body: string; severity: string } | null>(null);
   const {
     isImpersonating,
     stopImpersonating,
     session,
     persona,
     schoolProfile,
+    activeCollegeId,
     updateSchoolProfile,
     isSuperAdmin,
     authReady,
     isAuthenticated,
     signOut,
   } = useApp();
+
+  // Fetch active HQ platform broadcast for School Admins (strictly filtered by RLS to all schools or this school)
+  useEffect(() => {
+    const isAdminRole = ['SADMIN', 'PROV', 'REG', 'BUR'].includes(session.activeRole);
+    if (!isAuthenticated || !isAdminRole) {
+      setPlatformNotice(null);
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from('platform_announcements')
+      .select('id, title, body, severity')
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .then(({ data }) => {
+        if (cancelled) return;
+        const first = Array.isArray(data) ? data[0] : null;
+        if (first) {
+          const dismissed = sessionStorage.getItem(`dismissed_hq_notice_${first.id}`);
+          if (!dismissed) setPlatformNotice(first);
+        } else {
+          setPlatformNotice(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, session.activeRole, activeCollegeId]);
 
   // Dynamic Browser Title Bar & Favicon Synchronization
   useEffect(() => {
@@ -307,6 +339,34 @@ export const AppLayout: React.FC = () => {
         }`}
       >
         <div className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 overflow-x-hidden">
+          {platformNotice && (
+            <div
+              className={`mb-4 px-4 py-3 rounded-[4px] border text-xs flex items-start justify-between gap-3 ${
+                platformNotice.severity === 'MAINTENANCE' || platformNotice.severity === 'BILLING'
+                  ? 'bg-amber-50 border-amber-200 text-amber-950'
+                  : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+              }`}
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Megaphone className="w-4 h-4 shrink-0 mt-0.5 text-[#0F7640]" />
+                <div className="min-w-0">
+                  <span className="font-bold block">{platformNotice.title}</span>
+                  <span className="opacity-90 leading-relaxed">{platformNotice.body}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss notice"
+                onClick={() => {
+                  sessionStorage.setItem(`dismissed_hq_notice_${platformNotice.id}`, '1');
+                  setPlatformNotice(null);
+                }}
+                className="p-1 rounded-[4px] hover:bg-black/5 shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
           <Outlet />
         </div>
       </main>

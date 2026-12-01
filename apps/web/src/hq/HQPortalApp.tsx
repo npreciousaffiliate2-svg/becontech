@@ -58,6 +58,7 @@ import {
   updateHQProfile,
   addHQTeamMember,
   toggleHQTeamMember,
+  updateLeadStage,
   type HQSnapshot,
   type HQSchool,
   type HQTeamRole,
@@ -201,6 +202,7 @@ const HQShell: React.FC = () => {
   // HQ Team Modal state
   const [showAddTeamModal, setShowAddTeamModal] = useState(false);
   const [inspectSchool, setInspectSchool] = useState<HQSchool | null>(null);
+  const [convertingLeadId, setConvertingLeadId] = useState<string | null>(null);
   const [addingTeam, setAddingTeam] = useState(false);
   const [teamForm, setTeamForm] = useState({
     fullName: '',
@@ -314,6 +316,12 @@ const HQShell: React.FC = () => {
     setProvisioning(true);
     try {
       const result = await provisionNewSchool(form);
+      if (convertingLeadId) {
+        try {
+          await updateLeadStage(convertingLeadId, 'CONVERTED', result.data?.college_id || form.slug);
+        } catch {}
+        setConvertingLeadId(null);
+      }
       showToast({
         type: result.warning ? 'warning' : 'success',
         title: result.warning ? 'School Provisioned with Notice' : 'School Provisioned Successfully',
@@ -1118,6 +1126,7 @@ const HQShell: React.FC = () => {
               onConvertLead={(lead: HQLead) => {
                 const words = lead.school_name.trim().split(/\s+/);
                 const acronym = words.map((w) => w[0] || '').join('').slice(0, 4).toUpperCase();
+                setConvertingLeadId(lead.id);
                 setForm((prev) => ({
                   ...prev,
                   institutionName: lead.school_name,

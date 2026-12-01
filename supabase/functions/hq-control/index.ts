@@ -221,6 +221,31 @@ serve(async (req: Request) => {
     return jsonResponse({ success: false, error: { code: 'INVALID_JSON', message: 'Invalid JSON body.' } }, 400);
   }
 
+  // Server-side Granular HQ RBAC Enforcement (never UI-only)
+  const actorRole = String(authCheck.owner.role || 'SUPPORT').toUpperCase();
+  const actionName = String(body.action || (req.method === 'POST' ? 'PROVISION_SCHOOL' : 'UPDATE_SCHOOL')).toUpperCase();
+  if (actionName !== 'UPDATE_PROFILE' && actorRole !== 'OWNER') {
+    const allowedByRole: Record<string, string[]> = {
+      BILLING: ['ASSIGN_SUBSCRIPTION', 'CREATE_INVOICE', 'MARK_INVOICE_PAID', 'SAVE_PLAN'],
+      ONBOARDING: ['PROVISION_SCHOOL', 'CREATE_LEAD', 'UPDATE_LEAD_STAGE', 'VERIFY_CUSTOM_DOMAIN', 'UPDATE_SCHOOL'],
+      SUPPORT: ['CREATE_ANNOUNCEMENT', 'TOGGLE_ANNOUNCEMENT'],
+      ANALYST: [],
+    };
+    const allowed = allowedByRole[actorRole] || [];
+    if (!allowed.includes(actionName)) {
+      return jsonResponse(
+        {
+          success: false,
+          error: {
+            code: 'FORBIDDEN_ROLE',
+            message: `Your HQ role (${actorRole}) does not have permission to perform ${actionName}.`,
+          },
+        },
+        403
+      );
+    }
+  }
+
   // ─── POST: Provision School OR Add HQ Team Member ───
   if (req.method === 'POST') {
     if (body.action === 'ADD_TEAM_MEMBER') {

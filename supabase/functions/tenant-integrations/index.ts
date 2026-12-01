@@ -77,6 +77,30 @@ Deno.serve(async (req: Request) => {
     return data;
   }
 
+  // Helper: record real telemetry into integration_events (non-blocking)
+  async function logIntegrationEvent(
+    collegeId: string,
+    gatewayType: string,
+    eventType: string,
+    status: 'SUCCESS' | 'FAILED',
+    recipientOrRef?: string,
+    errorMessage?: string
+  ) {
+    try {
+      await admin.from('integration_events').insert({
+        id: `iev-${collegeId}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        college_id: collegeId,
+        gateway_type: gatewayType,
+        event_type: eventType,
+        status,
+        recipient_or_ref: recipientOrRef || null,
+        error_message: errorMessage || null,
+      });
+    } catch {
+      // Non-blocking telemetry
+    }
+  }
+
   // Helper: verify caller JWT belongs to the requested school (for authenticated actions)
   async function verifySchoolStaffAuth(): Promise<{ userId: string; collegeId: string; role: string } | null> {
     const authHeader = req.headers.get('authorization') || '';
@@ -141,6 +165,7 @@ Deno.serve(async (req: Request) => {
         },
         timestamp: new Date().toISOString(),
       });
+      await logIntegrationEvent(collegeId, 'payment_paystack', 'webhook.charge.success', 'SUCCESS', String(body.data.reference));
     }
 
     return json(200, { success: true, received: true, collegeId });
@@ -170,6 +195,7 @@ Deno.serve(async (req: Request) => {
     });
     const result = await verifyRes.json();
     if (!verifyRes.ok || !result?.status || result?.data?.status !== 'success') {
+      await logIntegrationEvent(collegeId, 'payment_paystack', 'transaction.verify', 'FAILED', reference, result?.message || 'Not verified');
       return json(400, {
         success: false,
         error: { code: 'PAYSTACK_VERIFY_FAILED', message: result?.message || 'Transaction not verified as paid.' },
@@ -178,12 +204,14 @@ Deno.serve(async (req: Request) => {
 
     const paidAmountKobo = Number(result.data.amount || 0);
     if (expectedAmountKobo > 0 && paidAmountKobo < expectedAmountKobo) {
+      await logIntegrationEvent(collegeId, 'payment_paystack', 'transaction.verify', 'FAILED', reference, 'Amount mismatch');
       return json(400, {
         success: false,
         error: { code: 'AMOUNT_MISMATCH', message: `Paid amount (${paidAmountKobo}) is less than expected (${expectedAmountKobo}).` },
       });
     }
 
+    await logIntegrationEvent(collegeId, 'payment_paystack', 'transaction.verify', 'SUCCESS', reference);
     return json(200, {
       success: true,
       data: {
@@ -286,8 +314,10 @@ Deno.serve(async (req: Request) => {
     });
     const sendJson = await sendRes.json();
     if (!sendRes.ok) {
+      await logIntegrationEvent(actor.collegeId, 'email_resend', 'email.send', 'FAILED', to.join(', '), sendJson?.message || 'Rejected');
       return json(502, { success: false, error: { code: 'EMAIL_PROVIDER_ERROR', message: sendJson?.message || 'Resend rejected email.' } });
     }
+    await logIntegrationEvent(actor.collegeId, 'email_resend', 'email.send', 'SUCCESS', to.join(', '));
     return json(200, { success: true, data: { id: sendJson.id, collegeId: actor.collegeId } });
   }
 
@@ -327,8 +357,10 @@ Deno.serve(async (req: Request) => {
     });
     const smsJson = await smsRes.json();
     if (!smsRes.ok) {
+      await logIntegrationEvent(actor.collegeId, 'sms_termii', 'sms.send', 'FAILED', to, smsJson?.message || 'Rejected');
       return json(502, { success: false, error: { code: 'SMS_PROVIDER_ERROR', message: smsJson?.message || 'Termii rejected SMS.' } });
     }
+    await logIntegrationEvent(actor.collegeId, 'sms_termii', 'sms.send', 'SUCCESS', to);
     return json(200, { success: true, data: { messageId: smsJson.message_id || null, collegeId: actor.collegeId } });
   }
 

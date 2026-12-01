@@ -79,6 +79,7 @@ export interface SchoolProfile {
   maintenanceEta?: string;
   privacyPolicyText?: string;
   termsOfServiceText?: string;
+  enabledModules?: string[];
 }
 
 export interface DepartmentItem {
@@ -1290,6 +1291,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           maintenanceEta: t.maintenance_eta || 'Within 2 hours',
           privacyPolicyText: t.privacy_policy_text || '',
           termsOfServiceText: t.terms_of_service_text || '',
+          enabledModules: Array.isArray(t.enabled_modules) ? t.enabled_modules : undefined,
         };
       });
   };

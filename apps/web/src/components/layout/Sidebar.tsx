@@ -365,12 +365,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
-  // Filter navigation groups based on active persona's allowedModules
+  // Filter navigation groups based on active persona's allowedModules AND HQ per-school enabledModules entitlements
+  const PATH_TO_ENTITLEMENT: Record<string, string> = {
+    '/admissions': 'admissions',
+    '/students': 'students',
+    '/academics': 'academics',
+    '/bursary': 'bursary',
+    '/attendance': 'attendance',
+    '/learning': 'learning',
+    '/clinical': 'clinical_postings',
+    '/hostels': 'hostels',
+    '/staff': 'staff',
+    '/timetable': 'timetable',
+    '/messages': 'communications',
+    '/reports': 'reports',
+  };
+  const schoolEnabledSet =
+    Array.isArray(schoolProfile?.enabledModules) && schoolProfile.enabledModules.length > 0
+      ? new Set(schoolProfile.enabledModules)
+      : null;
+
   const allowedPaths = new Set(persona?.allowedModules || ['/']);
   const filteredNavGroups: NavGroup[] = navGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => allowedPaths.has(item.path)),
+      items: group.items.filter((item) => {
+        if (!allowedPaths.has(item.path)) return false;
+        const entitlementKey = PATH_TO_ENTITLEMENT[item.path];
+        if (entitlementKey && schoolEnabledSet && !schoolEnabledSet.has(entitlementKey)) {
+          return false;
+        }
+        return true;
+      }),
     }))
     .filter((group) => group.items.length > 0);
 
