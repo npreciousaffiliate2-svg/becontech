@@ -269,22 +269,41 @@ export const BursaryView: React.FC = () => {
   const [selectedStructure, setSelectedStructure] = useState<FeeStructureItem | null>(null);
 
   /* ─── PAYMENT FORM STATE ─── */
-  const [studentId, setStudentId] = useState('stu-001');
-  const [matricNumber, setMatricNumber] = useState('CHE/2026/0014');
-  const [studentName, setStudentName] = useState('Blessing Adeyemi');
-  const [amountNaira, setAmountNaira] = useState('55000');
+  const [studentId, setStudentId] = useState('');
+  const [matricNumber, setMatricNumber] = useState('');
+  const [studentName, setStudentName] = useState('');
+  const [amountNaira, setAmountNaira] = useState('');
   const [category, setCategory] = useState<FeeCategory>('tuition');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('paystack');
 
-  /* ─── PRE-CONFIGURED ACTIVE STUDENTS FOR EASY PAYMENT POSTING ─── */
-  const registeredStudents = [
-    { id: 'stu-001', matric: 'CHE/2026/0014', name: 'Blessing Adeyemi', dept: 'CHE', defaultAmount: '55000' },
-    { id: 'stu-002', matric: 'MLT/2026/0029', name: 'Emmanuel Chukwuma', dept: 'MLT', defaultAmount: '60000' },
-    { id: 'stu-003', matric: 'PHT/2026/0009', name: 'Khadijat Sani', dept: 'PHT', defaultAmount: '40000' },
-    { id: 'stu-004', matric: 'CHE/2026/0017', name: 'Chinedu Eze', dept: 'CHE', defaultAmount: '75000' },
-    { id: 'stu-005', matric: 'HIM/2026/0005', name: 'Rukayat Sanusi', dept: 'HIM', defaultAmount: '35000' },
-    { id: 'stu-006', matric: 'EHT/2026/0012', name: 'Solomon Giwa', dept: 'EHT', defaultAmount: '50000' },
-  ];
+  /* ─── LIVE TENANT-ISOLATED REGISTERED STUDENTS FOR PAYMENT POSTING ─── */
+  const [sisStudents] = useSharedRecords<any>('sis.students', []);
+  const registeredStudents = useMemo(() => {
+    const map = new Map<string, { id: string; matric: string; name: string; dept: string; defaultAmount: string }>();
+    for (const s of sisStudents) {
+      if (s?.matricNumber) {
+        map.set(s.matricNumber, {
+          id: s.id || `stu-${s.matricNumber}`,
+          matric: s.matricNumber,
+          name: s.fullName || s.name || s.matricNumber,
+          dept: s.departmentCode || s.department || 'General',
+          defaultAmount: '',
+        });
+      }
+    }
+    for (const e of ledgerEntries) {
+      if (e?.matricNumber && !map.has(e.matricNumber)) {
+        map.set(e.matricNumber, {
+          id: e.studentId || `stu-${e.matricNumber}`,
+          matric: e.matricNumber,
+          name: (e as any).studentName || e.matricNumber,
+          dept: 'Student',
+          defaultAmount: '',
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [sisStudents, ledgerEntries]);
 
   const handleSelectStudentForPayment = (matric: string) => {
     const s = registeredStudents.find((item) => item.matric === matric);
@@ -1874,27 +1893,30 @@ export const BursaryView: React.FC = () => {
           size="md"
         >
           <form onSubmit={handlePostPayment} className="space-y-4 text-xs text-slate-800">
-            <div className="space-y-1.5">
-              <label className="font-bold text-slate-900 block">Select Student Candidate:</label>
-              <Select
-                value={matricNumber}
-                onChange={(val) => handleSelectStudentForPayment(val)}
-                options={registeredStudents.map((s) => ({
-                  value: s.matric,
-                  label: `${s.name} (${s.matric}) — ${s.dept}`,
-                }))}
-              />
-            </div>
+            {registeredStudents.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="font-bold text-slate-900 block">Select Student:</label>
+                <Select
+                  value={matricNumber}
+                  onChange={(val) => handleSelectStudentForPayment(val)}
+                  options={registeredStudents.map((s) => ({
+                    value: s.matric,
+                    label: `${s.name} (${s.matric}) — ${s.dept}`,
+                  }))}
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="font-bold text-slate-900 block">Matriculation No.:</label>
+                <label className="font-bold text-slate-900 block">Student ID / Matric No.:</label>
                 <input
                   type="text"
                   value={matricNumber}
                   onChange={(e) => setMatricNumber(e.target.value)}
-                  className="w-full h-9 px-3 text-xs bg-slate-50 border border-slate-300 rounded-[4px] font-bold text-slate-900"
-                  readOnly
+                  placeholder="Enter student ID or matric no."
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] font-bold text-slate-900"
+                  required
                 />
               </div>
               <div className="space-y-1.5">
@@ -1903,8 +1925,9 @@ export const BursaryView: React.FC = () => {
                   type="text"
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
-                  className="w-full h-9 px-3 text-xs bg-slate-50 border border-slate-300 rounded-[4px] font-semibold text-slate-900"
-                  readOnly
+                  placeholder="Enter full name"
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] font-semibold text-slate-900"
+                  required
                 />
               </div>
             </div>
@@ -1923,18 +1946,33 @@ export const BursaryView: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="font-bold text-slate-900 block">Fee Category:</label>
+                <label className="font-bold text-slate-900 block">Fee Item / Category:</label>
                 <Select
                   value={category}
-                  onChange={(v) => setCategory(v as FeeCategory)}
-                  options={[
-                    { value: 'tuition', label: 'Tuition Fee' },
-                    { value: 'clinical_posting', label: 'Clinical Posting Levy' },
-                    { value: 'acceptance', label: 'Acceptance Fee' },
-                    { value: 'exam', label: 'Board Examination Levy' },
-                    { value: 'hostel', label: 'Hostel Accommodation' },
-                    { value: 'uniform_kit', label: 'Uniform & Clinical Kit' },
-                  ]}
+                  onChange={(v) => {
+                    const matched = activeFeeItems.find((f) => f.id === v);
+                    if (matched) {
+                      setCategory(matched.category);
+                      setAmountNaira(String(Math.round(matched.amountKobo / 100)));
+                    } else {
+                      setCategory(v as FeeCategory);
+                    }
+                  }}
+                  options={
+                    activeFeeItems.length > 0
+                      ? activeFeeItems.map((f) => ({
+                          value: f.id,
+                          label: `${f.title} (${formatNaira(f.amountKobo)})`,
+                        }))
+                      : [
+                          { value: 'tuition', label: 'Tuition Fee' },
+                          { value: 'student_id_card', label: 'Student ID Card Fee' },
+                          { value: 'acceptance', label: 'Acceptance Fee' },
+                          { value: 'hostel', label: 'Hostel / Accommodation' },
+                          { value: 'exam', label: 'Examination Fee' },
+                          { value: 'other', label: 'Other Fee / Levy' },
+                        ]
+                  }
                 />
               </div>
               <div className="space-y-1.5">
