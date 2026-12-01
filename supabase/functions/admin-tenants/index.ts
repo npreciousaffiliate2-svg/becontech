@@ -153,8 +153,10 @@ serve(async (req: Request) => {
       String(body.activeSemester || '').trim() ||
       DEFAULT_PERIOD_BY_TYPE[institutionType] ||
       'First Semester';
-    const officialEmail = String(body.officialEmail || body.adminEmail || '').trim().toLowerCase() || null;
-    const officialPhone = String(body.officialPhone || '').trim() || null;
+    const officialEmail = String(body.officialEmail || body.adminEmail || '').trim().toLowerCase();
+    const officialPhone = String(body.officialPhone || '').trim() || 'Not provided yet';
+    const campusAddress = String(body.campusAddress || '').trim() || 'Campus address to be updated in School Settings';
+    const shortAcronym = institutionAcronym || slug.toUpperCase().slice(0, 6);
 
     const adminEmail = String(body.adminEmail || '').trim().toLowerCase();
     const adminName = String(body.adminName || '').trim();
@@ -179,22 +181,61 @@ serve(async (req: Request) => {
       return jsonResponse({ success: false, error: { code: 'SLUG_EXISTS', message: `A school with slug "${slug}" is already onboarded.` } }, 409);
     }
 
+    // 1. Create parent row in public.colleges (required by tenant_settings_college_id_fkey)
+    const insertCollegeRes = await fetch(`${supabaseUrl}/rest/v1/colleges`, {
+      method: 'POST',
+      headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        id: slug,
+        name: institutionName,
+        short_name: shortAcronym,
+        domain: customDomain || `${slug}.campusone.ng`,
+        active_session: activeSession,
+        active_semester: activeSemester,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+
+    if (!insertCollegeRes.ok) {
+      const errText = await insertCollegeRes.text();
+      return jsonResponse({ success: false, error: { code: 'COLLEGE_CREATE_FAILED', message: errText || 'Failed to register school in colleges table.' } }, 500);
+    }
+
+    const levelsByType: Record<string, string[]> = {
+      HEALTH_COLLEGE: ['100 Level', '200 Level', '300 Level', '400 Level'],
+      POLYTECHNIC: ['ND 1', 'ND 2', 'HND 1', 'HND 2'],
+      UNIVERSITY: ['100 Level', '200 Level', '300 Level', '400 Level', '500 Level'],
+      SECONDARY_SCHOOL: ['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6', 'JSS 1', 'JSS 2', 'JSS 3', 'SS 1', 'SS 2', 'SS 3'],
+    };
+    const periodsByType: Record<string, string[]> = {
+      HEALTH_COLLEGE: ['Harmattan Semester', 'Rain Semester'],
+      POLYTECHNIC: ['First Semester', 'Second Semester'],
+      UNIVERSITY: ['First Semester', 'Second Semester'],
+      SECONDARY_SCHOOL: ['First Term', 'Second Term', 'Third Term'],
+    };
+
+    // 2. Create tenant_settings row (satisfying all NOT NULL columns)
     const insertTenantRes = await fetch(`${supabaseUrl}/rest/v1/tenant_settings`, {
       method: 'POST',
       headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
       body: JSON.stringify({
+        id: `tenant-${slug}`,
         college_id: slug,
         institution_name: institutionName,
-        institution_acronym: institutionAcronym || slug.toUpperCase().slice(0, 6),
+        institution_acronym: shortAcronym,
+        institution_code: shortAcronym,
         institution_type: institutionType,
         subdomain: slug,
         custom_domain: customDomain,
         primary_color: primaryColor,
         sidebar_color: sidebarColor,
+        campus_address: campusAddress,
+        official_email: officialEmail || adminEmail,
+        official_phone: officialPhone,
         active_session: activeSession,
         active_semester: activeSemester,
-        official_email: officialEmail,
-        official_phone: officialPhone,
+        academic_levels: levelsByType[institutionType] || levelsByType.HEALTH_COLLEGE,
+        academic_semesters: periodsByType[institutionType] || periodsByType.HEALTH_COLLEGE,
         session_timeout_mins: 90,
         is_active: true,
         updated_at: new Date().toISOString(),

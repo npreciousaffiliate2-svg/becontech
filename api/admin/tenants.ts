@@ -259,11 +259,43 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
     }
 
-    // 1. Create tenant_settings row
+    const shortAcronym = institutionAcronym || slug.toUpperCase().slice(0, 6);
+
+    // 1. Create parent row in public.colleges (required by tenant_settings_college_id_fkey)
+    const insertCollegeRes = await fetch(`${supabaseUrl}/rest/v1/colleges`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify({
+        id: slug,
+        name: institutionName,
+        short_name: shortAcronym,
+        domain: customDomain || `${slug}.campusone.ng`,
+        active_session: activeSession,
+        active_semester: activeSemester,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+
+    if (!insertCollegeRes.ok) {
+      const errText = await insertCollegeRes.text();
+      return res.status(500).json({
+        success: false,
+        error: { code: 'COLLEGE_CREATE_FAILED', message: errText || 'Failed to register school in colleges table.' },
+      });
+    }
+
+    // 2. Create tenant_settings row (satisfying all NOT NULL columns)
     const tenantPayload = {
+      id: `tenant-${slug}`,
       college_id: slug,
       institution_name: institutionName,
-      institution_acronym: institutionAcronym || slug.toUpperCase().slice(0, 6),
+      institution_acronym: shortAcronym,
+      institution_code: shortAcronym,
       institution_type: institutionType,
       subdomain: slug,
       custom_domain: customDomain,
@@ -271,9 +303,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       sidebar_color: sidebarColor,
       active_session: activeSession,
       active_semester: activeSemester,
-      official_email: officialEmail,
-      official_phone: officialPhone,
-      campus_address: campusAddress,
+      official_email: officialEmail || adminEmail,
+      official_phone: officialPhone || 'Not provided yet',
+      campus_address: campusAddress || 'Campus address to be updated in School Settings',
       session_timeout_mins: 90,
       is_active: true,
       updated_at: new Date().toISOString(),
