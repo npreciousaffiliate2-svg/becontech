@@ -184,6 +184,7 @@ export const ApplyView: React.FC = () => {
         p_email: cleanEmail || null,
         p_phone: phoneVal || null,
         p_one_id: cleanOneId || null,
+        p_college_id: activeCollegeId,
       });
       if (data?.exists) {
         const info = {
@@ -454,6 +455,7 @@ export const ApplyView: React.FC = () => {
         p_one_id_verified: Boolean(verifiedOneId),
         p_olevel_document_url: olevelDocumentUrl || null,
         p_olevel_document_name: olevelDocumentName || null,
+        p_college_id: activeCollegeId,
       });
       if (rpcError?.message?.includes('DUPLICATE_ACCOUNT')) {
         setIsLoading(false);
