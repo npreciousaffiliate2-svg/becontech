@@ -158,8 +158,11 @@ export const BursaryView: React.FC = () => {
       setOnlinePaymentCategory('student_id_card');
       setOnlinePaymentAmount(String(Math.round((schoolProfile?.studentIdCardFeeKobo || 500000) / 100)));
       setIsOnlinePayModalOpen(true);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('pay');
+      setSearchParams(nextParams, { replace: true });
     }
-  }, [isStudent, searchParams, schoolProfile?.studentIdCardFeeKobo]);
+  }, [isStudent, searchParams, setSearchParams, schoolProfile?.studentIdCardFeeKobo]);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState<any>(null);
   const [isStructureModalOpen, setIsStructureModalOpen] = useState(false);
@@ -535,7 +538,20 @@ export const BursaryView: React.FC = () => {
       return;
     }
 
-    // Enforce institutional installment policy on tuition payments
+    // Enforce fixed Student ID Card fee (prevents underpayment marking ID card as PAID)
+    if (onlinePaymentCategory === 'student_id_card') {
+      const requiredIdFeeKobo = Number(schoolProfile?.studentIdCardFeeKobo) || 500000;
+      if (amountKobo < requiredIdFeeKobo) {
+        showToast({
+          type: 'warning',
+          title: 'Exact Student ID Fee Required',
+          message: `Student ID Card fee is fixed at ${formatNaira(requiredIdFeeKobo)}.`,
+        });
+        return;
+      }
+    }
+
+    // Enforce institutional installment policy (minimum % and maximum installment splits) on tuition
     if (onlinePaymentCategory === 'tuition') {
       const myEntries = ledgerEntries.filter((e) => e.matricNumber === userMatric);
       const totalDebits = myEntries.filter((e) => e.entryType === 'debit').reduce((s, e) => s + e.amountKobo, 0);
@@ -543,6 +559,10 @@ export const BursaryView: React.FC = () => {
       const outstandingKobo = Math.max(0, totalDebits - totalCredits);
       const installmentsAllowed = schoolProfile?.installmentsEnabled !== false;
       const minPct = Math.min(100, Math.max(10, Number(schoolProfile?.minInstallmentPercent) || 50));
+      const maxInst = Math.min(4, Math.max(2, Number(schoolProfile?.maxInstallments) || 2));
+      const priorTuitionCredits = myEntries.filter(
+        (e) => e.entryType === 'credit' && e.category === 'tuition'
+      ).length;
 
       if (outstandingKobo > 0) {
         if (!installmentsAllowed && amountKobo < outstandingKobo) {
@@ -550,6 +570,14 @@ export const BursaryView: React.FC = () => {
             type: 'warning',
             title: 'Full Payment Required',
             message: `Installment payments are currently disabled. Please remit your full balance of ${formatNaira(outstandingKobo)}.`,
+          });
+          return;
+        }
+        if (installmentsAllowed && priorTuitionCredits >= maxInst - 1 && amountKobo < outstandingKobo) {
+          showToast({
+            type: 'warning',
+            title: 'Final Installment Balance Required',
+            message: `Maximum of ${maxInst} installments reached. Please settle the full remaining balance of ${formatNaira(outstandingKobo)}.`,
           });
           return;
         }
@@ -1976,12 +2004,20 @@ export const BursaryView: React.FC = () => {
 
             {/* Payment Amount */}
             <div className="space-y-1.5">
-              <label className="font-bold text-slate-900 block">Amount to Remit (NGN ₦):</label>
+              <label className="font-bold text-slate-900 block">
+                Amount to Remit (NGN ₦):
+                {onlinePaymentCategory === 'student_id_card' && (
+                  <span className="ml-1.5 font-normal text-slate-500">(Fixed ID Card Fee)</span>
+                )}
+              </label>
               <input
                 type="number"
                 value={onlinePaymentAmount}
+                readOnly={onlinePaymentCategory === 'student_id_card'}
                 onChange={(e) => setOnlinePaymentAmount(e.target.value)}
-                className="w-full h-9 px-3 text-sm bg-white border border-slate-300 rounded-[4px] font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                className={`w-full h-9 px-3 text-sm border border-slate-300 rounded-[4px] font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#0F7640] ${
+                  onlinePaymentCategory === 'student_id_card' ? 'bg-slate-100 cursor-not-allowed' : 'bg-white'
+                }`}
                 placeholder="e.g. 25000"
                 required
               />

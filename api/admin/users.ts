@@ -118,7 +118,11 @@ async function recordAdminAudit(
  * - PATCH: Update role, or SUSPEND / OFFBOARD (EXITED) / REACTIVATE (bans/unbans Supabase Auth login)
  */
 export default async function handler(req: ApiRequest, res: ApiResponse) {
-  const supabaseUrl = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+  const supabaseUrl = (
+    process.env.VITE_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    'https://fkurdkmokuvifgzrdlvm.supabase.co'
+  ).replace(/\/$/, '');
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
   if (!supabaseUrl || !serviceRoleKey) {
@@ -317,7 +321,32 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
     }
 
-    const authUid = target.auth_user_id || target.id;
+    let authUid = target.auth_user_id || '';
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidPattern.test(authUid) && uuidPattern.test(String(target.id || ''))) {
+      authUid = target.id;
+    }
+    // Resolve legacy profile rows that don't have auth_user_id populated yet
+    if (!uuidPattern.test(authUid) && nextStatus) {
+      try {
+        const authLookup = await fetch(
+          `${supabaseUrl}/auth/v1/admin/users?filter=${encodeURIComponent(email)}&per_page=10`,
+          {
+            headers: {
+              apikey: serviceRoleKey,
+              Authorization: `Bearer ${serviceRoleKey}`,
+            },
+          }
+        );
+        if (authLookup.ok) {
+          const lookupData = await authLookup.json();
+          const matchedAuth = (lookupData?.users || []).find(
+            (u: any) => String(u?.email || '').trim().toLowerCase() === email
+          );
+          if (matchedAuth?.id) authUid = matchedAuth.id;
+        }
+      } catch {}
+    }
     const profilePatch: Record<string, any> = {};
     if (nextRole && VALID_ROLES.has(nextRole)) {
       if (nextRole === 'SADMIN' && authCheck.role !== 'SADMIN') {

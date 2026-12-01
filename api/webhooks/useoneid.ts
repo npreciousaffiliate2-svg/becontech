@@ -161,7 +161,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const userEmail = String(data.email || data.user?.email || '').trim().toLowerCase();
   const userSub = String(data.user_id || data.user_sub || data.sub || data.user?.id || '').trim();
 
-  const supabaseUrl = process.env.VITE_SUPABASE_URL || '';
+  const supabaseUrl = (
+    process.env.VITE_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    'https://fkurdkmokuvifgzrdlvm.supabase.co'
+  ).replace(/\/$/, '');
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
   if (supabaseUrl && serviceRoleKey && eventName) {

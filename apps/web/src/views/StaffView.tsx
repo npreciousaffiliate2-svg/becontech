@@ -532,7 +532,12 @@ export const StaffView: React.FC = () => {
         <div className="flex items-center gap-2.5 whitespace-nowrap">
           <PersonAvatar name={s.fullName} email={s.email} staffId={s.staffId} avatarUrl={s.avatarUrl} size="sm" />
           <div>
-            <span className="font-bold text-slate-900 block">{s.fullName}</span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-slate-900">{s.fullName}</span>
+              {s.employmentStatus === 'EXITED' && (
+                <Badge variant="danger" size="sm">EXITED</Badge>
+              )}
+            </div>
             <span className="text-[11px] text-slate-500 font-medium">{s.credentials}</span>
           </div>
         </div>
@@ -837,7 +842,12 @@ export const StaffView: React.FC = () => {
         <div className="flex items-center gap-2.5 whitespace-nowrap">
           <PersonAvatar name={s.fullName} email={s.email} staffId={s.staffId} avatarUrl={s.avatarUrl} size="sm" />
           <div>
-            <span className="font-bold text-slate-900 block">{s.fullName}</span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-slate-900">{s.fullName}</span>
+              {s.employmentStatus === 'EXITED' && (
+                <Badge variant="danger" size="sm">EXITED</Badge>
+              )}
+            </div>
             <span className="text-[11px] text-slate-500">{s.designation}</span>
           </div>
         </div>
