@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Card,
   Button,
@@ -28,11 +28,16 @@ import {
   CreditCard,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Menu,
   X,
   Eye,
   EyeOff,
   LockKeyhole,
+  Settings,
+  UserPlus,
+  Upload,
+  User,
 } from 'lucide-react';
 import {
   INSTITUTION_PROFILES,
@@ -41,30 +46,28 @@ import {
   type InstitutionType,
 } from '@campusone/contracts';
 import { hqSupabase as supabase } from './hqSupabase.ts';
-const SCHOOL_PORTAL_BASE_URL = (typeof window !== 'undefined' ? window.location.origin : 'https://becontech.vercel.app');
+import { optimizeImage } from '../utils/imageOptimizer.ts';
 import {
   fetchHQSnapshot,
   provisionNewSchool,
   updateSchoolStatus,
+  updateHQProfile,
+  addHQTeamMember,
+  toggleHQTeamMember,
   type HQSnapshot,
   type HQSchool,
 } from './hqApi.ts';
 
-type HQRoute = 'overview' | 'schools' | 'users' | 'support' | 'audit';
+const SCHOOL_PORTAL_BASE_URL =
+  typeof window !== 'undefined' ? window.location.origin : 'https://becontech.vercel.app';
+
+type HQRoute = 'overview' | 'schools' | 'users' | 'support' | 'audit' | 'team' | 'profile';
 
 const INSTITUTION_TYPE_OPTIONS = [
   { value: 'HEALTH_COLLEGE', label: 'College of Health Technology (4.00 CGPA + Clinicals)' },
   { value: 'POLYTECHNIC', label: 'Polytechnic / Monotechnic (ND/HND + SIWES)' },
   { value: 'UNIVERSITY', label: 'University (5.00 CGPA, 100L–500L)' },
   { value: 'SECONDARY_SCHOOL', label: 'Private Primary / Secondary School (Termly % Report Card)' },
-];
-
-const COLOR_PRESETS = [
-  { label: 'Health Emerald', primary: '#0F7640', sidebar: '#093322' },
-  { label: 'Royal Navy', primary: '#1D4ED8', sidebar: '#0F2557' },
-  { label: 'Burgundy Crest', primary: '#9F1239', sidebar: '#4C0519' },
-  { label: 'Academic Indigo', primary: '#4338CA', sidebar: '#1E1B4B' },
-  { label: 'Slate Charcoal', primary: '#0F172A', sidebar: '#020617' },
 ];
 
 function slugify(val: string): string {
@@ -74,6 +77,13 @@ function slugify(val: string): string {
     .replace(/[^a-z0-9-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
+}
+
+function getInitials(name?: string | null): string {
+  const parts = String(name || 'HQ').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'HQ';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 const HQShell: React.FC = () => {
@@ -91,12 +101,14 @@ const HQShell: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
 
-  // Layout & Nav state (matches apps/web Sidebar + Topbar)
+  // Layout & Nav state (exact parity with apps/web Sidebar + Topbar)
   const [activeRoute, setActiveRoute] = useState<HQRoute>('overview');
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
 
-  // Provision Modal state
+  // Provision School Modal state
   const [showProvisionModal, setShowProvisionModal] = useState(false);
   const [provisioning, setProvisioning] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -117,11 +129,43 @@ const HQShell: React.FC = () => {
     adminPassword: '',
   });
 
+  // HQ Profile & Company Branding form state
+  const [profileForm, setProfileForm] = useState({
+    fullName: '',
+    phone: '',
+    avatarUrl: '',
+    companyName: 'CampusOne HQ',
+    companyLogoUrl: '',
+  });
+  const [savingProfile, setSavingProfile] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const companyLogoInputRef = useRef<HTMLInputElement>(null);
+
+  // HQ Team Modal state
+  const [showAddTeamModal, setShowAddTeamModal] = useState(false);
+  const [addingTeam, setAddingTeam] = useState(false);
+  const [teamForm, setTeamForm] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    role: 'SUPPORT' as 'OWNER' | 'SUPPORT',
+  });
+
   // Table Filters
   const [userSearch, setUserSearch] = useState('');
   const [userSchoolFilter, setUserSchoolFilter] = useState('ALL');
   const [auditSearch, setAuditSearch] = useState('');
   const [auditSchoolFilter, setAuditSchoolFilter] = useState('ALL');
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, []);
 
   const loadSnapshot = async () => {
     setLoadingData(true);
@@ -129,6 +173,15 @@ const HQShell: React.FC = () => {
       const data = await fetchHQSnapshot();
       setSnapshot(data);
       setSignedIn(true);
+      if (data.owner) {
+        setProfileForm({
+          fullName: data.owner.full_name || '',
+          phone: data.owner.phone || '',
+          avatarUrl: data.owner.avatar_url || '',
+          companyName: data.owner.company_name || 'CampusOne HQ',
+          companyLogoUrl: data.owner.company_logo_url || '',
+        });
+      }
     } catch (err: any) {
       await supabase.auth.signOut();
       setSignedIn(false);
@@ -183,6 +236,7 @@ const HQShell: React.FC = () => {
     setSignedIn(false);
     setSnapshot(null);
     setLoginPassword('');
+    setProfileMenuOpen(false);
   };
 
   const handleProvision = async (e: React.FormEvent) => {
@@ -255,12 +309,77 @@ const HQShell: React.FC = () => {
     }
   };
 
+  const handleImageUpload = async (
+    file: File | undefined,
+    target: 'avatarUrl' | 'companyLogoUrl'
+  ) => {
+    if (!file) return;
+    try {
+      const optimized = await optimizeImage(file, { maxWidth: 400, maxHeight: 400, quality: 0.85 });
+      setProfileForm((prev) => ({ ...prev, [target]: optimized.dataUrl }));
+    } catch {
+      showToast({ type: 'danger', title: 'Image Error', message: 'Could not process the selected image.' });
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      await updateHQProfile({
+        fullName: profileForm.fullName,
+        phone: profileForm.phone,
+        avatarUrl: profileForm.avatarUrl || null,
+        companyName: profileForm.companyName,
+        companyLogoUrl: profileForm.companyLogoUrl || null,
+      });
+      showToast({
+        type: 'success',
+        title: 'HQ Profile & Branding Saved',
+        message: 'Your profile details and company logo have been updated.',
+      });
+      await loadSnapshot();
+    } catch (err: any) {
+      showToast({ type: 'danger', title: 'Save Failed', message: err?.message || 'Could not save profile.' });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleAddTeam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!teamForm.fullName.trim() || !teamForm.email.trim() || teamForm.password.length < 8) {
+      showToast({ type: 'warning', title: 'Missing Details', message: 'Enter name, email, and password (8+ chars).' });
+      return;
+    }
+    setAddingTeam(true);
+    try {
+      await addHQTeamMember(teamForm);
+      showToast({
+        type: 'success',
+        title: 'Team Member Added',
+        message: `${teamForm.fullName} can now sign in to CampusOne HQ.`,
+      });
+      setShowAddTeamModal(false);
+      setTeamForm({ fullName: '', email: '', password: '', role: 'SUPPORT' });
+      await loadSnapshot();
+    } catch (err: any) {
+      showToast({ type: 'danger', title: 'Failed', message: err?.message || 'Could not add team member.' });
+    } finally {
+      setAddingTeam(false);
+    }
+  };
+
   const schools = snapshot?.schools || [];
   const users = snapshot?.users || [];
   const tickets = snapshot?.tickets || [];
   const audits = snapshot?.audits || [];
+  const team = snapshot?.team || [];
   const summary = snapshot?.summary;
   const owner = snapshot?.owner;
+
+  const companyName = owner?.company_name || 'CampusOne HQ';
+  const companyLogoUrl = owner?.company_logo_url || '';
 
   const schoolFilterOptions = useMemo(
     () => [
@@ -300,10 +419,10 @@ const HQShell: React.FC = () => {
   if (authChecking) {
     return (
       <div className="min-h-screen bg-slate-50 p-6 font-sans">
-        <div className="max-w-6xl mx-auto space-y-4">
+        <div className="w-full space-y-4">
           <div className="h-14 rounded-[4px] bg-slate-200 animate-pulse" />
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {[1, 2, 3, 4].map((i) => (
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="h-24 rounded-[4px] bg-slate-200 animate-pulse" />
             ))}
           </div>
@@ -313,7 +432,7 @@ const HQShell: React.FC = () => {
     );
   }
 
-  // ─── PRIVATE CAMPUSONE HQ LOGIN (Identical split-screen AuthFrame UI) ───
+  // ─── PRIVATE CAMPUSONE HQ LOGIN ───
   if (!signedIn || !snapshot) {
     return (
       <div className="min-h-screen w-full flex bg-white font-sans">
@@ -417,20 +536,44 @@ const HQShell: React.FC = () => {
     );
   }
 
-  const navItems: { id: HQRoute; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={18} /> },
-    { id: 'schools', label: 'Institutions', icon: <Building2 size={18} />, badge: schools.length },
-    { id: 'users', label: 'School Admins & Users', icon: <Users size={18} />, badge: users.length },
-    { id: 'support', label: 'Support Escalations', icon: <LifeBuoy size={18} />, badge: summary?.openTickets || 0 },
-    { id: 'audit', label: 'Global Audit Trail', icon: <FileCheck size={18} /> },
+  const navGroups: {
+    group: string;
+    items: { id: HQRoute; label: string; icon: React.ReactNode; badge?: number }[];
+  }[] = [
+    {
+      group: 'General',
+      items: [
+        { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={19} /> },
+        { id: 'schools', label: 'Institutions', icon: <Building2 size={19} />, badge: schools.length },
+      ],
+    },
+    {
+      group: 'Operations & Support',
+      items: [
+        { id: 'users', label: 'School Admins & Users', icon: <Users size={19} />, badge: users.length },
+        { id: 'support', label: 'Support Escalations', icon: <LifeBuoy size={19} />, badge: summary?.openTickets || 0 },
+        { id: 'audit', label: 'Global Audit Trail', icon: <FileCheck size={19} /> },
+      ],
+    },
+    {
+      group: 'HQ Administration',
+      items: [
+        { id: 'team', label: 'HQ Team & Access', icon: <UserPlus size={19} />, badge: team.length },
+        { id: 'profile', label: 'Profile & Company', icon: <Settings size={19} /> },
+      ],
+    },
   ];
 
+  const allNavItems = navGroups.flatMap((g) => g.items);
   const selectedProfile = INSTITUTION_PROFILES[form.institutionType];
 
   const getSchoolUrl = (s: HQSchool) =>
     s.custom_domain
       ? `https://${s.custom_domain}`
       : `${SCHOOL_PORTAL_BASE_URL.replace(/\/$/, '')}/?school=${encodeURIComponent(s.subdomain || s.college_id)}`;
+
+  const getSchoolLogo = (s: HQSchool) =>
+    (s as any).logo_url || (s.college_id === 'bethsaida' ? '/BeonTech-Logo.png' : '');
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">
@@ -442,7 +585,7 @@ const HQShell: React.FC = () => {
         />
       )}
 
-      {/* ─── IDENTICAL VELVET FOREST GREEN SIDEBAR (apps/web UI) ─── */}
+      {/* ─── IDENTICAL VELVET FOREST GREEN SIDEBAR (Exact apps/web font size & rhythm) ─── */}
       <aside
         style={{
           width: isCollapsed ? '68px' : '260px',
@@ -453,22 +596,36 @@ const HQShell: React.FC = () => {
         }`}
       >
         <div className="flex flex-col flex-1 min-h-0">
-          {/* Brand Header */}
+          {/* Brand Header (Uses Company Logo & Name from Profile Settings) */}
           <div className="h-14 px-4 border-b border-white/10 flex items-center justify-between">
             {!isCollapsed ? (
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-[4px] bg-white text-[#0F7640] flex items-center justify-center shrink-0 shadow-sm">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
+                {companyLogoUrl ? (
+                  <img
+                    src={companyLogoUrl}
+                    alt={companyName}
+                    className="w-8 h-8 rounded-[4px] bg-white object-contain p-0.5 shrink-0 shadow-sm"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-[4px] bg-white text-[#0F7640] flex items-center justify-center shrink-0 shadow-sm">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                )}
                 <div className="min-w-0">
-                  <span className="text-sm font-extrabold tracking-wider uppercase text-white block leading-tight">
-                    CampusOne HQ
+                  <span className="text-sm font-extrabold tracking-wider uppercase text-white block leading-tight truncate">
+                    {companyName}
                   </span>
-                  <span className="text-[10px] text-emerald-200/80 block truncate">
+                  <span className="text-[11px] text-emerald-200/80 block truncate">
                     Control Plane
                   </span>
                 </div>
               </div>
+            ) : companyLogoUrl ? (
+              <img
+                src={companyLogoUrl}
+                alt={companyName}
+                className="w-8 h-8 mx-auto rounded-[4px] bg-white object-contain p-0.5"
+              />
             ) : (
               <div className="w-8 h-8 mx-auto rounded-[4px] bg-white text-[#0F7640] flex items-center justify-center">
                 <ShieldCheck className="w-4 h-4" />
@@ -483,44 +640,48 @@ const HQShell: React.FC = () => {
             </button>
           </div>
 
-          {/* Navigation */}
-          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-            {!isCollapsed && (
-              <p className="px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-200/60">
-                Platform Operations
-              </p>
-            )}
-            {navItems.map((item) => {
-              const active = activeRoute === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveRoute(item.id);
-                    setIsMobileOpen(false);
-                  }}
-                  title={item.label}
-                  className={`w-full flex items-center ${
-                    isCollapsed ? 'justify-center px-2' : 'justify-between px-3'
-                  } py-2.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-white/[0.12] text-white'
-                      : 'text-emerald-100/80 hover:bg-white/[0.06] hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span className={active ? 'text-white' : 'text-emerald-200/80'}>{item.icon}</span>
-                    {!isCollapsed && <span className="truncate">{item.label}</span>}
-                  </span>
-                  {!isCollapsed && item.badge !== undefined && item.badge > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-[4px] bg-white/15 text-[10px] font-bold text-white">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          {/* Navigation Groups (Exact text-[13px] matching apps/web Sidebar.tsx) */}
+          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+            {navGroups.map((grp) => (
+              <div key={grp.group} className="space-y-1">
+                {!isCollapsed && (
+                  <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-emerald-200/55">
+                    {grp.group}
+                  </p>
+                )}
+                {grp.items.map((item) => {
+                  const active = activeRoute === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveRoute(item.id);
+                        setIsMobileOpen(false);
+                      }}
+                      title={item.label}
+                      className={`w-full flex items-center ${
+                        isCollapsed ? 'justify-center px-2' : 'justify-between px-3'
+                      } py-2.5 rounded-[4px] text-[13px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-white/[0.12] text-white font-semibold'
+                          : 'text-emerald-100/80 hover:bg-white/[0.06] hover:text-white'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span className={active ? 'text-white' : 'text-emerald-200/80'}>{item.icon}</span>
+                        {!isCollapsed && <span className="truncate">{item.label}</span>}
+                      </span>
+                      {!isCollapsed && item.badge !== undefined && item.badge > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-[4px] bg-white/15 text-[11px] font-bold text-white">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
         </div>
 
@@ -529,23 +690,23 @@ const HQShell: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsCollapsed((v) => !v)}
-            className="hidden lg:flex w-full items-center justify-center gap-2 px-2.5 py-2 rounded-[4px] bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-emerald-100 cursor-pointer"
+            className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-[4px] bg-white/[0.06] hover:bg-white/[0.12] text-[13px] font-medium text-emerald-100 cursor-pointer"
           >
-            {isCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
-            {!isCollapsed && <span>Collapse Sidebar</span>}
+            {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            {!isCollapsed && <span>Collapse</span>}
           </button>
           <button
             type="button"
             onClick={handleSignOut}
-            className="w-full flex items-center justify-center gap-2 px-2.5 py-2 rounded-[4px] bg-white/[0.08] hover:bg-white/[0.15] text-xs font-semibold text-white cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[4px] bg-white/[0.08] hover:bg-white/[0.15] text-[13px] font-semibold text-white cursor-pointer"
           >
-            <LogOut size={14} />
+            <LogOut size={15} />
             {!isCollapsed && <span>Sign Out</span>}
           </button>
         </div>
       </aside>
 
-      {/* ─── MAIN CONTENT SHELL (Identical Topbar + Padding to apps/web) ─── */}
+      {/* ─── FULL-WIDTH MAIN CONTENT SHELL (Exact apps/web width & Topbar profile dropdown) ─── */}
       <div
         className={`flex-1 flex flex-col min-w-0 transition-all duration-200 ${
           isCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[260px]'
@@ -560,11 +721,11 @@ const HQShell: React.FC = () => {
             >
               <Menu size={18} />
             </button>
-            <div className="flex items-center gap-2 text-xs text-slate-500 truncate">
-              <span className="font-semibold text-slate-900">CampusOne HQ</span>
+            <div className="flex items-center gap-2 text-[13px] text-slate-500 truncate">
+              <span className="font-semibold text-slate-900">{companyName}</span>
               <span>/</span>
-              <span className="font-medium text-[#0F7640]">
-                {navItems.find((n) => n.id === activeRoute)?.label}
+              <span className="font-semibold text-[#0F7640]">
+                {allNavItems.find((n) => n.id === activeRoute)?.label}
               </span>
             </div>
           </div>
@@ -583,80 +744,155 @@ const HQShell: React.FC = () => {
               <Plus size={14} />
               <span>Provision School</span>
             </Button>
-            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-slate-200">
-              <div className="text-right">
-                <p className="text-xs font-bold text-slate-900 leading-tight">{owner?.full_name}</p>
-                <p className="text-[11px] text-slate-500 leading-tight">{owner?.email}</p>
-              </div>
+
+            {/* Top-Right Profile Avatar & Dropdown (Matching apps/web Topbar.tsx) */}
+            <div className="relative pl-2 border-l border-slate-200" ref={profileMenuRef}>
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((v) => !v)}
+                className="flex items-center gap-2.5 p-1 pr-2 rounded-[4px] hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                {owner?.avatar_url ? (
+                  <img
+                    src={owner.avatar_url}
+                    alt={owner.full_name}
+                    className="w-8 h-8 rounded-[4px] object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-[4px] bg-[#0F7640] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                    {getInitials(owner?.full_name)}
+                  </div>
+                )}
+                <div className="hidden sm:block text-left min-w-0">
+                  <p className="text-xs font-bold text-slate-900 leading-tight truncate max-w-[140px]">
+                    {owner?.full_name || 'Platform Owner'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 leading-tight truncate max-w-[140px]">
+                    {owner?.role === 'OWNER' ? 'Platform Owner' : 'HQ Support'}
+                  </p>
+                </div>
+                <ChevronDown size={14} className="text-slate-400 hidden sm:block" />
+              </button>
+
+              {profileMenuOpen && (
+                <div className="absolute right-0 mt-2 w-56 rounded-[4px] border border-slate-200 bg-white shadow-md z-50 py-1 text-xs">
+                  <div className="px-3 py-2 border-b border-slate-100">
+                    <p className="font-bold text-slate-900 truncate">{owner?.full_name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{owner?.email}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveRoute('profile');
+                      setProfileMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 font-medium cursor-pointer"
+                  >
+                    <User size={14} className="text-slate-400" />
+                    <span>Profile &amp; Company Logo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveRoute('team');
+                      setProfileMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 font-medium cursor-pointer"
+                  >
+                    <UserPlus size={14} className="text-slate-400" />
+                    <span>HQ Team &amp; Access</span>
+                  </button>
+                  <div className="border-t border-slate-100 mt-1 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="w-full text-left px-3 py-2 hover:bg-red-50 flex items-center gap-2 text-red-600 font-semibold cursor-pointer"
+                    >
+                      <LogOut size={14} />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+        {/* Full-Width Dashboard Canvas (No max-w-7xl squeeze — exact match to apps/web AppLayout) */}
+        <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
           {/* ─── OVERVIEW ─── */}
           {activeRoute === 'overview' && (
             <>
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                 <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span>Institutions</span>
-                    <Building2 size={15} className="text-[#0F7640]" />
+                    <Building2 size={16} className="text-[#0F7640]" />
                   </div>
-                  <p className="text-2xl font-bold text-slate-900 mt-1">{summary?.totalSchools ?? 0}</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">{summary?.activeSchools ?? 0} active</p>
+                  <p className="text-2xl font-bold text-slate-900 mt-1.5">{summary?.totalSchools ?? 0}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">{summary?.activeSchools ?? 0} active</p>
                 </Card>
                 <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span>Total Students</span>
-                    <Users size={15} className="text-[#0F7640]" />
+                    <Users size={16} className="text-[#0F7640]" />
                   </div>
-                  <p className="text-2xl font-bold text-slate-900 mt-1">
+                  <p className="text-2xl font-bold text-slate-900 mt-1.5">
                     {(summary?.totalStudents ?? 0).toLocaleString()}
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Across all schools</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Across all schools</p>
                 </Card>
                 <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span>Portal Accounts</span>
-                    <ShieldCheck size={15} className="text-[#0F7640]" />
+                    <ShieldCheck size={16} className="text-[#0F7640]" />
                   </div>
-                  <p className="text-2xl font-bold text-slate-900 mt-1">
+                  <p className="text-2xl font-bold text-slate-900 mt-1.5">
                     {(summary?.totalUsers ?? 0).toLocaleString()}
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Admins, staff &amp; students</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Admins, staff &amp; students</p>
                 </Card>
                 <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span>Fee Volume</span>
-                    <CreditCard size={15} className="text-[#0F7640]" />
+                    <CreditCard size={16} className="text-[#0F7640]" />
                   </div>
-                  <p className="text-xl font-bold text-slate-900 mt-1 truncate">
+                  <p className="text-xl font-bold text-slate-900 mt-1.5 truncate">
                     {formatNaira(summary?.totalRevenueKobo ?? 0)}
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Verified receipts</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Verified receipts</p>
                 </Card>
                 <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm col-span-2 lg:col-span-1">
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span>Open Tickets</span>
-                    <LifeBuoy size={15} className="text-amber-600" />
+                    <LifeBuoy size={16} className="text-amber-600" />
                   </div>
-                  <p className="text-2xl font-bold text-slate-900 mt-1">{summary?.openTickets ?? 0}</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Pending across schools</p>
+                  <p className="text-2xl font-bold text-slate-900 mt-1.5">{summary?.openTickets ?? 0}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Pending across schools</p>
                 </Card>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {schools.map((s) => {
                   const prof = getInstitutionProfile(s.institution_type);
+                  const logo = getSchoolLogo(s);
                   return (
                     <Card key={s.college_id} className="p-4 border border-slate-200 rounded-[4px] shadow-sm flex flex-col justify-between gap-4">
                       <div className="flex items-start gap-3">
-                        <div
-                          className="w-10 h-10 rounded-[4px] flex items-center justify-center text-white font-bold text-xs shrink-0"
-                          style={{ backgroundColor: s.primary_color || '#0F7640' }}
-                        >
-                          {(s.institution_acronym || s.college_id).slice(0, 4).toUpperCase()}
-                        </div>
+                        {logo ? (
+                          <img
+                            src={logo}
+                            alt={s.institution_name}
+                            className="w-10 h-10 rounded-[4px] object-contain bg-white border border-slate-200 p-0.5 shrink-0"
+                          />
+                        ) : (
+                          <div
+                            className="w-10 h-10 rounded-[4px] flex items-center justify-center text-white font-bold text-xs shrink-0"
+                            style={{ backgroundColor: s.primary_color || '#0F7640' }}
+                          >
+                            {(s.institution_acronym || s.college_id).slice(0, 4).toUpperCase()}
+                          </div>
+                        )}
                         <div className="min-w-0">
                           <h3 className="text-sm font-bold text-slate-900 truncate">{s.institution_name}</h3>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
@@ -668,7 +904,7 @@ const HQShell: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-[4px] border border-slate-100">
+                      <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-[4px] border border-slate-100">
                         <div>
                           <span className="text-[11px] text-slate-400 block">Students / Logins</span>
                           <span className="font-semibold text-slate-800">{s.student_count} • {s.user_count}</span>
@@ -677,7 +913,7 @@ const HQShell: React.FC = () => {
                           <span className="text-[11px] text-slate-400 block">Fee Volume</span>
                           <span className="font-semibold text-slate-800">{formatNaira(s.revenue_kobo)}</span>
                         </div>
-                        <div className="col-span-2 flex items-center gap-1.5 pt-1 border-t border-slate-200/70 text-slate-600">
+                        <div className="col-span-2 flex items-center gap-1.5 pt-1.5 border-t border-slate-200/70 text-slate-600">
                           <Globe size={12} className="shrink-0 text-slate-400" />
                           <span className="truncate">{s.custom_domain || `?school=${s.subdomain || s.college_id}`}</span>
                         </div>
@@ -722,20 +958,31 @@ const HQShell: React.FC = () => {
                   {
                     key: 'institution_name',
                     header: 'Institution',
-                    render: (s) => (
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="w-7 h-7 rounded-[4px] flex items-center justify-center text-[10px] font-bold text-white shrink-0"
-                          style={{ backgroundColor: s.primary_color || '#0F7640' }}
-                        >
-                          {(s.institution_acronym || s.college_id).slice(0, 4).toUpperCase()}
-                        </span>
-                        <div>
-                          <p className="font-bold text-slate-900">{s.institution_name}</p>
-                          <p className="text-[11px] text-slate-500">{s.custom_domain || `${s.subdomain}.campusone.ng`}</p>
+                    render: (s) => {
+                      const logo = getSchoolLogo(s);
+                      return (
+                        <div className="flex items-center gap-2.5">
+                          {logo ? (
+                            <img
+                              src={logo}
+                              alt={s.institution_name}
+                              className="w-8 h-8 rounded-[4px] object-contain bg-white border border-slate-200 p-0.5 shrink-0"
+                            />
+                          ) : (
+                            <span
+                              className="w-8 h-8 rounded-[4px] flex items-center justify-center text-[10px] font-bold text-white shrink-0"
+                              style={{ backgroundColor: s.primary_color || '#0F7640' }}
+                            >
+                              {(s.institution_acronym || s.college_id).slice(0, 4).toUpperCase()}
+                            </span>
+                          )}
+                          <div>
+                            <p className="font-bold text-slate-900">{s.institution_name}</p>
+                            <p className="text-[11px] text-slate-500">{s.custom_domain || `${s.subdomain}.campusone.ng`}</p>
+                          </div>
                         </div>
-                      </div>
-                    ),
+                      );
+                    },
                   },
                   {
                     key: 'institution_type',
@@ -932,6 +1179,225 @@ const HQShell: React.FC = () => {
               />
             </Card>
           )}
+
+          {/* ─── HQ TEAM & ACCESS ─── */}
+          {activeRoute === 'team' && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">HQ Team &amp; Access Control</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add platform owners and support engineers who can access CampusOne HQ.
+                  </p>
+                </div>
+                {owner?.role === 'OWNER' && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="bg-[#0F7640] hover:bg-[#093322]"
+                    onClick={() => setShowAddTeamModal(true)}
+                  >
+                    <UserPlus size={14} />
+                    <span>Add Team Member</span>
+                  </Button>
+                )}
+              </div>
+
+              <Card>
+                <Table
+                  data={team}
+                  keyExtractor={(m) => m.id}
+                  columns={[
+                    {
+                      key: 'full_name',
+                      header: 'Team Member',
+                      render: (m) => (
+                        <div className="flex items-center gap-2.5">
+                          {m.avatar_url ? (
+                            <img src={m.avatar_url} alt={m.full_name} className="w-8 h-8 rounded-[4px] object-cover" />
+                          ) : (
+                            <div className="w-8 h-8 rounded-[4px] bg-slate-800 text-white flex items-center justify-center text-xs font-bold">
+                              {getInitials(m.full_name)}
+                            </div>
+                          )}
+                          <div>
+                            <p className="font-bold text-slate-900">{m.full_name}</p>
+                            <p className="text-[11px] text-slate-500">{m.email}</p>
+                          </div>
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'role',
+                      header: 'HQ Role',
+                      render: (m) => (
+                        <Badge variant={m.role === 'OWNER' ? 'primary' : 'neutral'} size="sm">
+                          {m.role === 'OWNER' ? 'Platform Owner' : 'Support Engineer'}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      key: 'status',
+                      header: 'Status',
+                      render: (m) => (
+                        <Badge variant={m.status === 'ACTIVE' ? 'success' : 'danger'} size="sm">
+                          {m.status}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      key: 'actions',
+                      header: 'Actions',
+                      render: (m) =>
+                        m.id !== owner?.id && owner?.role === 'OWNER' ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={async () => {
+                              try {
+                                await toggleHQTeamMember(m.id, m.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE');
+                                showToast({ type: 'success', title: 'Updated', message: `${m.full_name} status updated.` });
+                                await loadSnapshot();
+                              } catch (err: any) {
+                                showToast({ type: 'danger', title: 'Failed', message: err?.message || 'Error updating member.' });
+                              }
+                            }}
+                          >
+                            {m.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-slate-400">Current Session</span>
+                        ),
+                    },
+                  ]}
+                />
+              </Card>
+            </div>
+          )}
+
+          {/* ─── PROFILE & COMPANY BRANDING SETTINGS ─── */}
+          {activeRoute === 'profile' && (
+            <form onSubmit={handleSaveProfile} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">My Platform Owner Profile</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Update your personal display name, phone number, and profile photo.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  {profileForm.avatarUrl ? (
+                    <img
+                      src={profileForm.avatarUrl}
+                      alt="Profile Avatar"
+                      className="w-16 h-16 rounded-[4px] object-cover border border-slate-200"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-[4px] bg-[#0F7640] text-white flex items-center justify-center text-lg font-bold">
+                      {getInitials(profileForm.fullName)}
+                    </div>
+                  )}
+                  <div className="space-y-1.5">
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => void handleImageUpload(e.target.files?.[0], 'avatarUrl')}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => avatarInputRef.current?.click()}
+                    >
+                      <Upload size={13} />
+                      <span>Upload Profile Photo</span>
+                    </Button>
+                    <p className="text-[11px] text-slate-400">PNG, JPG, or WebP. Shown in the top-right bar.</p>
+                  </div>
+                </div>
+
+                <Input
+                  label="Full Name"
+                  value={profileForm.fullName}
+                  onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                  required
+                />
+                <Input label="Email Address" value={owner?.email || ''} disabled />
+                <Input
+                  label="Phone Number"
+                  placeholder="+234 800 000 0000"
+                  value={profileForm.phone}
+                  onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                />
+              </Card>
+
+              <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4 flex flex-col justify-between">
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">Company Branding (HQ Sidebar)</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Set your company name and logo for this private Control Plane.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    {profileForm.companyLogoUrl ? (
+                      <img
+                        src={profileForm.companyLogoUrl}
+                        alt="Company Logo"
+                        className="w-16 h-16 rounded-[4px] object-contain bg-white border border-slate-200 p-1"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-[4px] bg-slate-100 border border-slate-200 text-slate-400 flex items-center justify-center">
+                        <Building2 size={24} />
+                      </div>
+                    )}
+                    <div className="space-y-1.5">
+                      <input
+                        ref={companyLogoInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => void handleImageUpload(e.target.files?.[0], 'companyLogoUrl')}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => companyLogoInputRef.current?.click()}
+                      >
+                        <Upload size={13} />
+                        <span>Upload Company Logo</span>
+                      </Button>
+                      <p className="text-[11px] text-slate-400">Displayed in the top-left HQ sidebar.</p>
+                    </div>
+                  </div>
+
+                  <Input
+                    label="Company / Platform Name"
+                    placeholder="CampusOne HQ"
+                    value={profileForm.companyName}
+                    onChange={(e) => setProfileForm({ ...profileForm, companyName: e.target.value })}
+                    required
+                  />
+                </div>
+
+                <div className="pt-4 border-t border-slate-200 flex justify-end">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="bg-[#0F7640] hover:bg-[#093322]"
+                    isLoading={savingProfile}
+                  >
+                    Save Profile &amp; Company Branding
+                  </Button>
+                </div>
+              </Card>
+            </form>
+          )}
         </main>
       </div>
 
@@ -996,34 +1462,70 @@ const HQShell: React.FC = () => {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">School Brand Theme</label>
-            <div className="flex flex-wrap gap-2">
-              {COLOR_PRESETS.map((preset) => {
-                const active = form.primaryColor === preset.primary;
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => setForm((prev) => ({ ...prev, primaryColor: preset.primary, sidebarColor: preset.sidebar }))}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] border text-xs font-medium cursor-pointer ${
-                      active
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span className="w-3 h-3 rounded-[2px] border border-white/40" style={{ backgroundColor: preset.primary }} />
-                    <span>{preset.label}</span>
-                  </button>
-                );
-              })}
+          {/* Free Custom Brand Color Pickers (Applies across the school's entire portal & dashboard) */}
+          <div className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                Custom School Brand Colors
+              </span>
+              <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                <span
+                  className="px-2 py-0.5 rounded-[4px] text-white font-semibold"
+                  style={{ backgroundColor: form.primaryColor }}
+                >
+                  Primary Button
+                </span>
+                <span
+                  className="px-2 py-0.5 rounded-[4px] text-white font-semibold"
+                  style={{ backgroundColor: form.sidebarColor }}
+                >
+                  Sidebar
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 block">Primary Brand Color</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={form.primaryColor}
+                    onChange={(e) => setForm((prev) => ({ ...prev, primaryColor: e.target.value }))}
+                    className="w-10 h-9 p-0.5 bg-white border border-slate-300 rounded-[4px] cursor-pointer shrink-0"
+                  />
+                  <input
+                    type="text"
+                    value={form.primaryColor}
+                    onChange={(e) => setForm((prev) => ({ ...prev, primaryColor: e.target.value }))}
+                    placeholder="#1D4ED8"
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700 block">Sidebar / Hero Dark Color</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={form.sidebarColor}
+                    onChange={(e) => setForm((prev) => ({ ...prev, sidebarColor: e.target.value }))}
+                    className="w-10 h-9 p-0.5 bg-white border border-slate-300 rounded-[4px] cursor-pointer shrink-0"
+                  />
+                  <input
+                    type="text"
+                    value={form.sidebarColor}
+                    onChange={(e) => setForm((prev) => ({ ...prev, sidebarColor: e.target.value }))}
+                    placeholder="#0F2557"
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
           <div className="pt-3 border-t border-slate-200 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wide">
-              <ShieldCheck size={14} className="text-[#0F7640]" />
-              <span>School Super Admin Account (Isolated to this school only)</span>
+            <div className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+              School Super Admin Account (Isolated to this school only)
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
@@ -1076,6 +1578,57 @@ const HQShell: React.FC = () => {
             <Button type="submit" variant="primary" className="bg-[#0F7640] hover:bg-[#093322]" disabled={provisioning}>
               <Building2 size={14} />
               <span>{provisioning ? 'Provisioning School...' : 'Provision School & Create Admin'}</span>
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ─── ADD HQ TEAM MEMBER MODAL ─── */}
+      <Modal
+        isOpen={showAddTeamModal}
+        onClose={() => setShowAddTeamModal(false)}
+        title="Add CampusOne HQ Team Member"
+        size="md"
+      >
+        <form onSubmit={handleAddTeam} className="space-y-4">
+          <Input
+            label="Full Name"
+            placeholder="e.g., Chisom Okafor"
+            value={teamForm.fullName}
+            onChange={(e) => setTeamForm({ ...teamForm, fullName: e.target.value })}
+            required
+          />
+          <Input
+            label="Email Address"
+            type="email"
+            placeholder="support@yourdomain.com"
+            value={teamForm.email}
+            onChange={(e) => setTeamForm({ ...teamForm, email: e.target.value })}
+            required
+          />
+          <Select
+            label="HQ Role"
+            value={teamForm.role}
+            onChange={(val) => setTeamForm({ ...teamForm, role: val as 'OWNER' | 'SUPPORT' })}
+            options={[
+              { value: 'SUPPORT', label: 'Support Engineer (View & Support Schools)' },
+              { value: 'OWNER', label: 'Platform Owner (Full HQ & Team Control)' },
+            ]}
+          />
+          <Input
+            label="Initial Password (min 8 chars)"
+            type="text"
+            placeholder="Enter temporary password"
+            value={teamForm.password}
+            onChange={(e) => setTeamForm({ ...teamForm, password: e.target.value })}
+            required
+          />
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+            <Button type="button" variant="secondary" onClick={() => setShowAddTeamModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" className="bg-[#0F7640] hover:bg-[#093322]" disabled={addingTeam}>
+              {addingTeam ? 'Adding...' : 'Add Team Member'}
             </Button>
           </div>
         </form>

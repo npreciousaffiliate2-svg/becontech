@@ -77,3 +77,27 @@ aside nav {
     padding-top: 0 !important;
   }
 }
+
+/* Per-school dynamic brand theme overrides when a school uses custom primary/sidebar colors */
+html[data-custom-brand="true"] .bg-\[\#0F7640\] {
+  background-color: var(--brand-primary) !important;
+}
+html[data-custom-brand="true"] .hover\:bg-\[\#093322\]:hover,
+html[data-custom-brand="true"] .bg-\[\#093322\] {
+  background-color: var(--brand-sidebar) !important;
+}
+html[data-custom-brand="true"] .text-\[\#0F7640\] {
+  color: var(--brand-primary) !important;
+}
+html[data-custom-brand="true"] .text-\[\#093322\] {
+  color: var(--brand-sidebar) !important;
+}
+html[data-custom-brand="true"] .border-\[\#0F7640\],
+html[data-custom-brand="true"] .border-l-\[\#0F7640\] {
+  border-color: var(--brand-primary) !important;
+}
+html[data-custom-brand="true"] .focus\:border-\[\#0F7640\]:focus,
+html[data-custom-brand="true"] .focus\:ring-\[\#0F7640\]:focus {
+  border-color: var(--brand-primary) !important;
+  --tw-ring-color: var(--brand-primary) !important;
+}

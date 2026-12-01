@@ -71,7 +71,7 @@ async function verifyPlatformOwner(req: Request, supabaseUrl: string, serviceRol
   if (!callerEmail) return { ok: false, status: 401, error: 'Authenticated user has no email.' };
 
   const ownerRes = await fetch(
-    `${supabaseUrl}/rest/v1/platform_owners?email=ilike.${encodeURIComponent(callerEmail)}&select=id,email,full_name,role,status&limit=1`,
+    `${supabaseUrl}/rest/v1/platform_owners?email=ilike.${encodeURIComponent(callerEmail)}&select=id,auth_user_id,email,full_name,phone,avatar_url,company_name,company_logo_url,role,status&limit=1`,
     {
       headers: {
         apikey: serviceRoleKey,
@@ -113,7 +113,7 @@ serve(async (req: Request) => {
 
   // ─── GET: 360-degree cross-institution snapshot for CampusOne HQ ───
   if (req.method === 'GET') {
-    const [tenRes, stuRes, profRes, tickRes, audRes, recRes] = await Promise.all([
+    const [tenRes, stuRes, profRes, tickRes, audRes, recRes, teamRes] = await Promise.all([
       fetch(
         `${supabaseUrl}/rest/v1/tenant_settings?select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,updated_at&order=updated_at.desc`,
         { headers: restHeaders }
@@ -123,6 +123,7 @@ serve(async (req: Request) => {
       fetch(`${supabaseUrl}/rest/v1/support_tickets?select=id,ticket_number,college_id,user_name,user_role,subject,priority,status,created_at&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/audit_logs?select=id,college_id,actor_id,actor_role,action,entity_type,entity_id,timestamp&order=timestamp.desc&limit=120`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/official_receipts?select=college_id,amount_kobo`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/platform_owners?select=id,email,full_name,phone,avatar_url,company_name,company_logo_url,role,status,created_at&order=created_at.asc`, { headers: restHeaders }).catch(() => null),
     ]);
 
     if (!tenRes.ok) {
@@ -135,6 +136,7 @@ serve(async (req: Request) => {
     const tickets: any[] = tickRes && tickRes.ok ? await tickRes.json() : [];
     const audits: any[] = audRes && audRes.ok ? await audRes.json() : [];
     const receipts: any[] = recRes && recRes.ok ? await recRes.json() : [];
+    const team: any[] = teamRes && teamRes.ok ? await teamRes.json() : [];
 
     const enrichedSchools = tenants.map((t) => {
       const cid = String(t.college_id);
@@ -168,6 +170,7 @@ serve(async (req: Request) => {
         users: profiles,
         tickets,
         audits,
+        team,
       },
     });
   }
@@ -179,8 +182,54 @@ serve(async (req: Request) => {
     return jsonResponse({ success: false, error: { code: 'INVALID_JSON', message: 'Invalid JSON body.' } }, 400);
   }
 
-  // ─── POST: Provision a brand-new independent school + its own School SADMIN ───
+  // ─── POST: Provision School OR Add HQ Team Member ───
   if (req.method === 'POST') {
+    if (body.action === 'ADD_TEAM_MEMBER') {
+      if (authCheck.owner.role !== 'OWNER') {
+        return jsonResponse({ success: false, error: { code: 'FORBIDDEN', message: 'Only primary Platform Owners can add HQ team members.' } }, 403);
+      }
+      const memberEmail = String(body.email || '').trim().toLowerCase();
+      const memberName = String(body.fullName || '').trim();
+      const memberPassword = String(body.password || '');
+      const memberRole = String(body.role || 'SUPPORT').toUpperCase() === 'OWNER' ? 'OWNER' : 'SUPPORT';
+      if (!memberEmail || !memberEmail.includes('@') || !memberName || memberPassword.length < 8) {
+        return jsonResponse({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Name, valid email, and password (min 8 chars) are required.' } }, 400);
+      }
+      const createAuthRes = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
+        method: 'POST',
+        headers: { ...restHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: memberEmail,
+          password: memberPassword,
+          email_confirm: true,
+          user_metadata: { full_name: memberName, platform_owner: true },
+        }),
+      });
+      const authCreated = await createAuthRes.json().catch(() => ({}));
+      const uid = authCreated?.id || null;
+      const insertOwnerRes = await fetch(`${supabaseUrl}/rest/v1/platform_owners`, {
+        method: 'POST',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify({
+          id: `po-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          auth_user_id: uid,
+          email: memberEmail,
+          full_name: memberName,
+          role: memberRole,
+          status: 'ACTIVE',
+          company_name: authCheck.owner.company_name || 'CampusOne HQ',
+          company_logo_url: authCheck.owner.company_logo_url || null,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      if (!insertOwnerRes.ok) {
+        const errText = await insertOwnerRes.text();
+        return jsonResponse({ success: false, error: { code: 'TEAM_ADD_FAILED', message: errText || 'Could not add team member.' } }, 500);
+      }
+      const saved = await insertOwnerRes.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved }, 201);
+    }
+
     const institutionName = String(body.institutionName || '').trim();
     const institutionAcronym = String(body.institutionAcronym || '').trim().toUpperCase();
     const institutionType = String(body.institutionType || 'HEALTH_COLLEGE').trim().toUpperCase();
@@ -326,8 +375,55 @@ serve(async (req: Request) => {
     return jsonResponse({ success: true, data: createdTenant, warning }, 201);
   }
 
-  // ─── PATCH: Activate / Pause school or update custom domain ───
+  // ─── PATCH: Update HQ Profile, Toggle Team Member, or Activate/Pause School ───
   if (req.method === 'PATCH') {
+    if (body.action === 'UPDATE_PROFILE') {
+      const profilePatch: Record<string, any> = { updated_at: new Date().toISOString() };
+      if (typeof body.fullName === 'string' && body.fullName.trim()) profilePatch.full_name = body.fullName.trim();
+      if (body.phone !== undefined) profilePatch.phone = String(body.phone || '').trim() || null;
+      if (body.avatarUrl !== undefined) profilePatch.avatar_url = body.avatarUrl || null;
+      if (typeof body.companyName === 'string' && body.companyName.trim()) profilePatch.company_name = body.companyName.trim();
+      if (body.companyLogoUrl !== undefined) profilePatch.company_logo_url = body.companyLogoUrl || null;
+
+      const updRes = await fetch(
+        `${supabaseUrl}/rest/v1/platform_owners?id=eq.${encodeURIComponent(authCheck.owner.id)}`,
+        {
+          method: 'PATCH',
+          headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+          body: JSON.stringify(profilePatch),
+        }
+      );
+      if (!updRes.ok) {
+        return jsonResponse({ success: false, error: { code: 'PROFILE_UPDATE_FAILED', message: 'Could not save HQ profile.' } }, 500);
+      }
+      const saved = await updRes.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved });
+    }
+
+    if (body.action === 'TOGGLE_TEAM_MEMBER') {
+      if (authCheck.owner.role !== 'OWNER') {
+        return jsonResponse({ success: false, error: { code: 'FORBIDDEN', message: 'Only primary Platform Owners can manage team status.' } }, 403);
+      }
+      const memberId = String(body.memberId || '').trim();
+      const nextStatus = String(body.status || '').toUpperCase() === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE';
+      if (!memberId || memberId === authCheck.owner.id) {
+        return jsonResponse({ success: false, error: { code: 'INVALID_MEMBER', message: 'Cannot suspend your own active owner account.' } }, 400);
+      }
+      const updRes = await fetch(
+        `${supabaseUrl}/rest/v1/platform_owners?id=eq.${encodeURIComponent(memberId)}`,
+        {
+          method: 'PATCH',
+          headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+          body: JSON.stringify({ status: nextStatus, updated_at: new Date().toISOString() }),
+        }
+      );
+      if (!updRes.ok) {
+        return jsonResponse({ success: false, error: { code: 'TEAM_UPDATE_FAILED', message: 'Could not update team member.' } }, 500);
+      }
+      const saved = await updRes.json();
+      return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved });
+    }
+
     const collegeId = sanitizeSlug(String(body.collegeId || body.college_id || ''));
     if (!collegeId) {
       return jsonResponse({ success: false, error: { code: 'COLLEGE_ID_REQUIRED', message: 'collegeId is required.' } }, 400);

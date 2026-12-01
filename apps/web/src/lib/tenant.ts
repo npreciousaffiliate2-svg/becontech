@@ -63,11 +63,14 @@ export function setActiveCollegeId(collegeId: string): string {
 export function applyTenantBrandColors(primaryColor?: string | null, sidebarColor?: string | null) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  if (primaryColor && /^#[0-9a-f]{3,8}$/i.test(primaryColor.trim())) {
-    root.style.setProperty('--brand-primary', primaryColor.trim());
-  }
-  if (sidebarColor && /^#[0-9a-f]{3,8}$/i.test(sidebarColor.trim())) {
-    root.style.setProperty('--brand-sidebar', sidebarColor.trim());
+  const cleanPrimary = primaryColor && /^#[0-9a-f]{3,8}$/i.test(primaryColor.trim()) ? primaryColor.trim() : '#0F7640';
+  const cleanSidebar = sidebarColor && /^#[0-9a-f]{3,8}$/i.test(sidebarColor.trim()) ? sidebarColor.trim() : '#093322';
+  root.style.setProperty('--brand-primary', cleanPrimary);
+  root.style.setProperty('--brand-sidebar', cleanSidebar);
+  if (cleanPrimary.toLowerCase() !== '#0f7640' || cleanSidebar.toLowerCase() !== '#093322') {
+    root.setAttribute('data-custom-brand', 'true');
+  } else {
+    root.removeAttribute('data-custom-brand');
   }
 }
 

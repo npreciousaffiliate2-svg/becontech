@@ -6,8 +6,13 @@ export interface PlatformOwner {
   id: string;
   email: string;
   full_name: string;
+  phone?: string | null;
+  avatar_url?: string | null;
+  company_name?: string | null;
+  company_logo_url?: string | null;
   role: 'OWNER' | 'SUPPORT';
   status: string;
+  created_at?: string;
 }
 
 export interface HQSchool {
@@ -78,6 +83,7 @@ export interface HQSnapshot {
   users: HQUser[];
   tickets: HQTicket[];
   audits: HQAudit[];
+  team: PlatformOwner[];
 }
 
 async function getAuthHeaders() {
@@ -143,4 +149,57 @@ export async function updateSchoolStatus(collegeId: string, isActive: boolean) {
     throw new Error(json?.error?.message || 'Could not update institution status.');
   }
   return json.data;
+}
+
+export async function updateHQProfile(payload: {
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string | null;
+  companyName?: string;
+  companyLogoUrl?: string | null;
+}) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ action: 'UPDATE_PROFILE', ...payload }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not save HQ profile.');
+  }
+  return json.data as PlatformOwner;
+}
+
+export async function addHQTeamMember(payload: {
+  fullName: string;
+  email: string;
+  password: string;
+  role: 'OWNER' | 'SUPPORT';
+}) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ action: 'ADD_TEAM_MEMBER', ...payload }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not add team member.');
+  }
+  return json.data as PlatformOwner;
+}
+
+export async function toggleHQTeamMember(memberId: string, status: 'ACTIVE' | 'SUSPENDED') {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ action: 'TOGGLE_TEAM_MEMBER', memberId, status }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not update team member.');
+  }
+  return json.data as PlatformOwner;
 }
