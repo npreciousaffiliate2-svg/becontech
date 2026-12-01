@@ -85,6 +85,7 @@ export const AdminView: React.FC = () => {
     auditLogs,
     isDense,
     isSuperAdmin,
+    activeCollegeId,
     recordAudit,
     schoolProfile,
     updateSchoolProfile,
@@ -295,11 +296,14 @@ export const AdminView: React.FC = () => {
     },
   ]);
 
-  // ─── HYDRATE GATEWAYS LIVE FROM SUPABASE & LOCALSTORAGE ───
+  // ─── HYDRATE GATEWAYS LIVE FROM SUPABASE & LOCALSTORAGE (TENANT-SCOPED) ───
+  const gwStorageKey = (base: string) =>
+    activeCollegeId === 'bethsaida' ? base : `${base}_${activeCollegeId}`;
+
   useEffect(() => {
     // 1. Load local cache immediately
     try {
-      const savedGw = localStorage.getItem('campusone_gateway_payment_paystack');
+      const savedGw = localStorage.getItem(gwStorageKey('campusone_gateway_payment_paystack'));
       if (savedGw) {
         const parsed = JSON.parse(savedGw);
         setGatewaySettings((prev) => prev.map((g) => g.gateway_type === 'payment_paystack' ? { ...g, ...parsed } : g));
@@ -310,7 +314,8 @@ export const AdminView: React.FC = () => {
       try {
         const { data: gwData, error: gwErr } = await supabase
           .from('integration_settings')
-          .select('*');
+          .select('*')
+          .eq('college_id', activeCollegeId);
 
         if (!gwErr && gwData && gwData.length > 0) {
           setGatewaySettings(gwData);
@@ -325,9 +330,9 @@ export const AdminView: React.FC = () => {
                 environment: gw.environment,
                 public_key: gw.public_key,
               };
-              localStorage.setItem(`campusone_gateway_${gw.gateway_type}`, JSON.stringify(safePublicCache));
+              localStorage.setItem(gwStorageKey(`campusone_gateway_${gw.gateway_type}`), JSON.stringify(safePublicCache));
               if (gw.gateway_type === 'payment_paystack' && gw.public_key) {
-                localStorage.setItem('campusone_paystack_public_key', gw.public_key);
+                localStorage.setItem(gwStorageKey('campusone_paystack_public_key'), gw.public_key);
               }
             } catch (e) {}
           });
@@ -338,7 +343,7 @@ export const AdminView: React.FC = () => {
     }
 
     fetchLiveGateways();
-  }, []);
+  }, [activeCollegeId]);
 
   /* ─── FILTERED AUDIT LOGS ─── */
   const filteredAuditLogs = auditLogs.filter((a) => {
@@ -427,18 +432,24 @@ export const AdminView: React.FC = () => {
         environment: editingGateway.environment,
         public_key: editingGateway.public_key,
       };
-      localStorage.setItem(`campusone_gateway_${editingGateway.gateway_type}`, JSON.stringify(safePublicCache));
+      localStorage.setItem(gwStorageKey(`campusone_gateway_${editingGateway.gateway_type}`), JSON.stringify(safePublicCache));
       if (editingGateway.gateway_type === 'payment_paystack') {
-        localStorage.setItem('campusone_paystack_public_key', editingGateway.public_key || '');
-        localStorage.setItem('campusone_paystack_enabled', String(editingGateway.is_enabled));
+        localStorage.setItem(gwStorageKey('campusone_paystack_public_key'), editingGateway.public_key || '');
+        localStorage.setItem(gwStorageKey('campusone_paystack_enabled'), String(editingGateway.is_enabled));
       }
     } catch (e) {}
 
     setIsSavingGateway(true);
     try {
+      const scopedId =
+        activeCollegeId === 'bethsaida'
+          ? editingGateway.id
+          : editingGateway.id.startsWith(`${activeCollegeId}-`)
+          ? editingGateway.id
+          : `${activeCollegeId}-${editingGateway.gateway_type}`;
       await supabase.from('integration_settings').upsert({
-        id: editingGateway.id,
-        college_id: 'bethsaida',
+        id: scopedId,
+        college_id: activeCollegeId,
         gateway_type: editingGateway.gateway_type,
         provider: editingGateway.provider,
         is_enabled: editingGateway.is_enabled,

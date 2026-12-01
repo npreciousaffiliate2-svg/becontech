@@ -925,29 +925,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [customProfiles, setCustomProfiles] = useState<Record<string, Partial<PersonaProfile>>>({});
   const [supportTickets, setSupportTickets] = useState<SupportTicketItem[]>([]);
   const [notifications, setNotifications] = useState<RealNotificationItem[]>([]);
+  const tenantLocalKey = (base: string, cid: string) =>
+    cid === 'bethsaida' ? base : `${base}_${cid}`;
+
   const [activeCollegeId, setActiveCollegeIdState] = useState<string>(() => getActiveCollegeId());
   const [schoolProfile, setSchoolProfileState] = useState<SchoolProfile>(DEFAULT_SCHOOL_PROFILE);
   const institutionProfile = getInstitutionProfile(schoolProfile.institutionType);
   const [departments, setDepartmentsState] = useState<DepartmentItem[]>(() => {
+    const cid = getActiveCollegeId();
     try {
-      const saved = localStorage.getItem('campusone_registry_departments');
+      const saved = localStorage.getItem(tenantLocalKey('campusone_registry_departments', cid));
       if (saved) return JSON.parse(saved);
     } catch (e) {}
-    return DEFAULT_DEPARTMENTS;
+    return cid === 'bethsaida' ? DEFAULT_DEPARTMENTS : [];
   });
   const [courses, setCoursesState] = useState<CurriculumCourseItem[]>(() => {
+    const cid = getActiveCollegeId();
     try {
-      const saved = localStorage.getItem('campusone_registry_courses');
+      const saved = localStorage.getItem(tenantLocalKey('campusone_registry_courses', cid));
       if (saved) return JSON.parse(saved);
     } catch (e) {}
-    return DEFAULT_COURSES;
+    return cid === 'bethsaida' ? DEFAULT_COURSES : [];
   });
   const [candidates, setCandidatesState] = useState<AdmissionCandidateItem[]>(() => {
+    const cid = getActiveCollegeId();
     try {
-      const saved = localStorage.getItem('campusone_admissions_candidates');
+      const saved = localStorage.getItem(tenantLocalKey('campusone_admissions_candidates', cid));
       if (saved) return JSON.parse(saved);
     } catch (e) {}
-    return DEFAULT_CANDIDATES;
+    return cid === 'bethsaida' ? DEFAULT_CANDIDATES : [];
   });
   const [avatarDirectory, setAvatarDirectory] = useState<Record<string, string>>({});
   const [authUserEmail, setAuthUserEmail] = useState<string | null>(() => {
@@ -1023,7 +1029,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDepartmentsState((prev) => {
       const next = updater(prev);
       try {
-        localStorage.setItem('campusone_registry_departments', JSON.stringify(next));
+        localStorage.setItem(tenantLocalKey('campusone_registry_departments', activeCollegeId), JSON.stringify(next));
       } catch (e) {}
       void persistRecords('registry.departments', next);
       return next;
@@ -1034,7 +1040,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCoursesState((prev) => {
       const next = updater(prev);
       try {
-        localStorage.setItem('campusone_registry_courses', JSON.stringify(next));
+        localStorage.setItem(tenantLocalKey('campusone_registry_courses', activeCollegeId), JSON.stringify(next));
       } catch (e) {}
       void persistRecords('registry.courses', next);
       return next;
@@ -1045,7 +1051,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCandidatesState((prev) => {
       const next = updater(prev);
       try {
-        localStorage.setItem('campusone_admissions_candidates', JSON.stringify(next));
+        localStorage.setItem(tenantLocalKey('campusone_admissions_candidates', activeCollegeId), JSON.stringify(next));
       } catch (e) {}
       void persistRecords('admissions.candidates', next);
       return next;
@@ -1076,7 +1082,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         (c) => c.email && c.email.toLowerCase() === currentEmailToMatch.toLowerCase()
       ) || (() => {
         try {
-          const raw = localStorage.getItem('campusone_admissions_candidates');
+          const raw = localStorage.getItem(tenantLocalKey('campusone_admissions_candidates', activeCollegeId));
           if (raw) {
             const list = JSON.parse(raw);
             return list.find((c: any) => c.email && c.email.toLowerCase() === currentEmailToMatch.toLowerCase());
@@ -1441,7 +1447,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     loadSupabaseData();
-  }, [authenticatedRole]);
+  }, [authenticatedRole, activeCollegeId]);
 
   useEffect(() => {
     let active = true;
@@ -1477,7 +1483,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const { data: profile, error } = await supabase
           .from('profiles')
-          .select('role, status')
+          .select('role, status, college_id')
           .ilike('email', email)
           .maybeSingle();
 
@@ -1497,6 +1503,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!error && profile?.role) {
           const verifiedRole = profile.role as RoleCode;
           setAuthenticatedRole(verifiedRole);
+          // Strict tenant binding: non-SADMIN users are ALWAYS bound to their own institution's college_id
+          if (profile.college_id) {
+            const urlHasOverride =
+              typeof window !== 'undefined' &&
+              Boolean(new URLSearchParams(window.location.search).get('school'));
+            if (verifiedRole !== 'SADMIN' || !urlHasOverride) {
+              const bound = setActiveCollegeId(profile.college_id);
+              setActiveCollegeIdState(bound);
+            }
+          }
           try {
             localStorage.setItem('campusone_auth_role', verifiedRole);
             localStorage.setItem('campusone_current_user_email', email);
@@ -1582,7 +1598,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const newLog: AuditEventRecord = {
       id: `aud-${Date.now()}-${chainHash.slice(0, 8)}`,
-      collegeId: 'bethsaida',
+      collegeId: activeCollegeId,
       actorId,
       actorRole,
       action,
@@ -1601,7 +1617,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     auditLogsRef.current = nextLogs;
     setAuditLogs(nextLogs);
     try {
-      localStorage.setItem('campusone_audit_logs', JSON.stringify(nextLogs.slice(0, 50)));
+      localStorage.setItem(tenantLocalKey('campusone_audit_logs', activeCollegeId), JSON.stringify(nextLogs.slice(0, 50)));
     } catch (e) {}
 
     // Only sync audit_logs to Supabase when an authenticated JWT session exists (prevents 401 console errors)
@@ -1903,7 +1919,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const newLedgerEntry: StudentLedgerEntry = {
       id: `led-${Date.now()}`,
-      collegeId: 'bethsaida',
+      collegeId: activeCollegeId,
       studentId: entry.studentId,
       matricNumber: entry.matricNumber,
       entryType: 'credit',
@@ -1917,7 +1933,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const newReceipt: OfficialReceipt = {
       receiptNumber: receiptNum,
-      collegeId: 'bethsaida',
+      collegeId: activeCollegeId,
       studentId: entry.studentId,
       studentName: entry.studentName,
       matricNumber: entry.matricNumber,
@@ -1989,7 +2005,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     addNotification({
-      collegeId: 'bethsaida',
+      collegeId: activeCollegeId,
       title: 'Official Tuition Receipt Generated',
       desc: `${entry.studentName} (${entry.matricNumber}) verified payment of ₦${(entry.amountKobo / 100).toLocaleString()} for ${entry.description}.`,
       type: 'success',
@@ -2043,7 +2059,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const profilePayload: any = {
       id: session.userId,
-      college_id: 'bethsaida',
+      college_id: activeCollegeId,
       role: activeRole,
       email: persona.email,
       full_name: updates.fullName !== undefined ? updates.fullName : (persona.fullName || 'User Profile'),
@@ -2079,7 +2095,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const hydrateProfiles = async () => {
-    const { data } = await supabase.from('profiles').select('*');
+    const { data } = await supabase.from('profiles').select('*').eq('college_id', getActiveCollegeId());
     if (!data || data.length === 0) return;
     const { data: authData } = await supabase.auth.getUser();
     const myEmail = authData?.user?.email;
@@ -2115,7 +2131,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addNotification = async (item: Omit<RealNotificationItem, 'id' | 'createdAt' | 'isRead' | 'time'>) => {
     const newNotif: RealNotificationItem = {
       id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      collegeId: 'bethsaida',
+      collegeId: activeCollegeId,
       title: item.title,
       desc: item.desc,
       time: 'Just now',
@@ -2135,7 +2151,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       await supabase.from('notifications').insert({
         id: newNotif.id,
-        college_id: 'bethsaida',
+        college_id: activeCollegeId,
         user_id: newNotif.userId,
         role: newNotif.role,
         title: newNotif.title,
@@ -2176,7 +2192,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await supabase
         .from('notifications')
         .update({ is_read: true })
-        .eq('college_id', 'bethsaida');
+        .eq('college_id', activeCollegeId);
     } catch (err) {
       console.warn('[CampusOne] Notification mark all read sync note:', err);
     }
@@ -2297,7 +2313,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newTicket: SupportTicketItem = {
       id: ticketId,
       ticketNumber,
-      collegeId: 'bethsaida',
+      collegeId: activeCollegeId,
       userId: session.userId,
       userName: persona.fullName,
       userRole: persona.scopeBadge || session.activeRole,
