@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Badge, Table } from '@campusone/ui';
+import { Card, Badge, Table, Tabs } from '@campusone/ui';
 import { Activity, Plug, CheckCircle2, XCircle } from 'lucide-react';
 import type { HQSchool, HQIntegrationEvent } from './hqApi.ts';
 
@@ -29,28 +29,14 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-1 border-b border-slate-200">
-        {(
-          [
-            { id: 'integrations', label: 'Integrations & Webhook Health', icon: Plug },
-            { id: 'usage', label: 'Quotas & Usage Metering', icon: Activity },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
-              tab === t.id
-                ? 'border-[#0F7640] text-[#0F7640]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <t.icon size={13} />
-            <span>{t.label}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        tabs={[
+          { id: 'integrations', label: 'Integrations & Webhook Health' },
+          { id: 'usage', label: 'Quotas & Usage Metering' },
+        ]}
+        activeTab={tab}
+        onChange={(id) => setTab(id as 'integrations' | 'usage')}
+      />
 
       {tab === 'integrations' && (
         <div className="space-y-6">

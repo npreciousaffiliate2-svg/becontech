@@ -7,6 +7,7 @@ import {
   Modal,
   Input,
   Select,
+  Tabs,
   ToastProvider,
   useToast,
 } from '@campusone/ui';
@@ -1337,28 +1338,15 @@ const HQShell: React.FC = () => {
 
                 {/* Right Column: Tabbed Settings */}
                 <div className="lg:col-span-2 space-y-4">
-                  <div className="flex items-center gap-1 border-b border-slate-200">
-                    {(
-                      [
-                        { id: 'details', label: 'Personal Details' },
-                        { id: 'branding', label: 'Company Branding' },
-                        { id: 'security', label: 'Security' },
-                      ] as const
-                    ).map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setProfileTab(t.id)}
-                        className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
-                          profileTab === t.id
-                            ? 'border-[#0F7640] text-[#0F7640]'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
+                  <Tabs
+                    tabs={[
+                      { id: 'details', label: 'Personal Details' },
+                      { id: 'branding', label: 'Company Branding' },
+                      { id: 'security', label: 'Security' },
+                    ]}
+                    activeTab={profileTab}
+                    onChange={(id) => setProfileTab(id as 'details' | 'branding' | 'security')}
+                  />
 
                   {profileTab === 'details' && (
                     <Card className="p-5 bg-white border border-slate-200 rounded-[4px] shadow-sm">

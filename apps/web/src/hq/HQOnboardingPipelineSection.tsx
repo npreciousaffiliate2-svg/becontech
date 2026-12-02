@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Card, Button, Badge, Input, Select, Modal, Table, useToast } from '@campusone/ui';
-import { Plus, Rocket, CheckCircle2, Circle } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Card, Button, Badge, Input, Select, Modal, Table, Tabs, useToast } from '@campusone/ui';
+import { Plus, Rocket, CheckCircle2, Circle, LayoutGrid, List } from 'lucide-react';
 import {
   createLead,
   updateLeadStage,
@@ -31,6 +31,13 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
 }) => {
   const { showToast } = useToast();
   const [tab, setTab] = useState<'leads' | 'checklist'>('leads');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+  const [leadSearch, setLeadSearch] = useState('');
+  const [stageFilter, setStageFilter] = useState('ALL');
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [readinessSearch, setReadinessSearch] = useState('');
+  const [readinessFilter, setReadinessFilter] = useState('ALL');
+
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -42,6 +49,41 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
     estimatedStudents: '500',
     notes: '',
   });
+
+  const getReadinessPct = (s: HQSchool) => {
+    const done = [
+      Boolean(s.logo_url || s.college_id === 'bethsaida'),
+      Boolean(s.custom_domain && s.dns_verified),
+      Boolean(s.integrations_status?.paystack),
+      s.student_count > 0,
+    ].filter(Boolean).length;
+    return done * 25;
+  };
+
+  const avgReadiness = schools.length
+    ? Math.round(schools.reduce((sum, s) => sum + getReadinessPct(s), 0) / schools.length)
+    : 0;
+
+  const filteredLeads = useMemo(() => {
+    const q = leadSearch.trim().toLowerCase();
+    return leads.filter((l) => {
+      if (q && !`${l.school_name} ${l.contact_name} ${l.contact_email}`.toLowerCase().includes(q)) return false;
+      if (stageFilter !== 'ALL' && l.stage !== stageFilter) return false;
+      if (typeFilter !== 'ALL' && l.institution_type !== typeFilter) return false;
+      return true;
+    });
+  }, [leads, leadSearch, stageFilter, typeFilter]);
+
+  const filteredSchools = useMemo(() => {
+    const q = readinessSearch.trim().toLowerCase();
+    return schools.filter((s) => {
+      if (q && !`${s.institution_name} ${s.college_id}`.toLowerCase().includes(q)) return false;
+      const pct = getReadinessPct(s);
+      if (readinessFilter === 'READY' && pct < 100) return false;
+      if (readinessFilter === 'IN_PROGRESS' && pct === 100) return false;
+      return true;
+    });
+  }, [schools, readinessSearch, readinessFilter]);
 
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,47 +135,119 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200">
-        <div className="flex items-center gap-1">
-          {(
-            [
-              { id: 'leads', label: `Leads & Trials (${leads.length})` },
-              { id: 'checklist', label: `Launch Readiness (${schools.length})` },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
-                tab === t.id
-                  ? 'border-[#0F7640] text-[#0F7640]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        {tab === 'leads' && (
-          <div className="pb-2">
-            <Button
-              size="sm"
-              className="bg-[#0F7640] hover:bg-[#093322]"
-              leftIcon={<Plus size={13} />}
-              onClick={() => setShowModal(true)}
-            >
-              Add Lead
-            </Button>
+      {/* Top 4 KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Total Leads</span>
+            <p className="text-2xl font-extrabold text-slate-900">{leads.length}</p>
+            <span className="text-[11px] text-slate-500">All recorded school inquiries</span>
           </div>
-        )}
+        </Card>
+        <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Demos &amp; Trials</span>
+            <p className="text-2xl font-extrabold text-slate-900">
+              {leads.filter((l) => l.stage === 'DEMO_SCHEDULED' || l.stage === 'TRIAL').length}
+            </p>
+            <span className="text-[11px] text-amber-700 font-medium">Active evaluations</span>
+          </div>
+        </Card>
+        <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Converted Schools</span>
+            <p className="text-2xl font-extrabold text-slate-900">
+              {leads.filter((l) => l.stage === 'CONVERTED').length}
+            </p>
+            <span className="text-[11px] text-emerald-700 font-medium">Provisioned from pipeline</span>
+          </div>
+        </Card>
+        <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Avg Launch Readiness</span>
+            <p className="text-2xl font-extrabold text-slate-900">{avgReadiness}%</p>
+            <span className="text-[11px] text-slate-500">Across {schools.length} institutions</span>
+          </div>
+        </Card>
       </div>
 
-      {tab === 'leads' && (
+      {/* Official Segmented Tabs + Primary Action */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Tabs
+          tabs={[
+            { id: 'leads', label: `Leads & Trials (${leads.length})` },
+            { id: 'checklist', label: `Launch Readiness (${schools.length})` },
+          ]}
+          activeTab={tab}
+          onChange={(id) => setTab(id as 'leads' | 'checklist')}
+        />
+        <div className="flex items-center gap-2">
+          {tab === 'leads' && (
+            <>
+              <Button
+                size="sm"
+                variant={viewMode === 'table' ? 'primary' : 'secondary'}
+                className={viewMode === 'table' ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
+                leftIcon={<List size={13} />}
+                onClick={() => setViewMode('table')}
+              >
+                Table
+              </Button>
+              <Button
+                size="sm"
+                variant={viewMode === 'cards' ? 'primary' : 'secondary'}
+                className={viewMode === 'cards' ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
+                leftIcon={<LayoutGrid size={13} />}
+                onClick={() => setViewMode('cards')}
+              >
+                Cards
+              </Button>
+              <Button
+                size="sm"
+                className="bg-[#0F7640] hover:bg-[#093322]"
+                leftIcon={<Plus size={13} />}
+                onClick={() => setShowModal(true)}
+              >
+                Add Lead
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Tab 1: Leads & Trials */}
+      {tab === 'leads' && viewMode === 'table' && (
         <Card className="border border-slate-200 rounded-[4px] shadow-sm overflow-hidden">
           <Table
-            data={leads}
+            data={filteredLeads}
             keyExtractor={(l) => l.id}
+            searchValue={leadSearch}
+            onSearchChange={setLeadSearch}
+            searchPlaceholder="Search school, contact name, email..."
+            toolbarFilters={
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-44">
+                  <Select
+                    value={stageFilter}
+                    onChange={setStageFilter}
+                    options={[{ value: 'ALL', label: 'All Stages' }, ...STAGE_OPTIONS]}
+                  />
+                </div>
+                <div className="w-48">
+                  <Select
+                    value={typeFilter}
+                    onChange={setTypeFilter}
+                    options={[
+                      { value: 'ALL', label: 'All Institution Types' },
+                      { value: 'HEALTH_COLLEGE', label: 'Health College' },
+                      { value: 'POLYTECHNIC', label: 'Polytechnic' },
+                      { value: 'UNIVERSITY', label: 'University' },
+                      { value: 'SECONDARY_SCHOOL', label: 'Primary / Secondary' },
+                    ]}
+                  />
+                </div>
+              </div>
+            }
             columns={[
               {
                 key: 'school_name',
@@ -192,11 +306,78 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
         </Card>
       )}
 
+      {tab === 'leads' && viewMode === 'cards' && (
+        filteredLeads.length === 0 ? (
+          <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+            <div className="py-10 text-center space-y-2">
+              <p className="text-xs font-semibold text-slate-700">No leads found</p>
+              <p className="text-[11px] text-slate-500">Click Add Lead to track a prospective institution.</p>
+            </div>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            {filteredLeads.map((l) => (
+              <Card key={l.id} className="border border-slate-200 rounded-[4px] shadow-sm">
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-slate-900 truncate">{l.school_name}</h3>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {l.institution_type} &bull; Est. {l.estimated_students.toLocaleString()} students
+                      </p>
+                    </div>
+                    <Badge variant={l.stage === 'CONVERTED' ? 'success' : l.stage === 'LOST' ? 'danger' : 'warning'} size="sm">
+                      {l.stage.replace('_', ' ')}
+                    </Badge>
+                  </div>
+                  <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-[4px] text-xs space-y-1">
+                    <span className="font-semibold text-slate-800 block">{l.contact_name}</span>
+                    <span className="text-slate-500 block">{l.contact_email}</span>
+                    {l.contact_phone && <span className="text-slate-500 block">{l.contact_phone}</span>}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <div className="w-36">
+                      <Select
+                        value={l.stage}
+                        onChange={(v) => void handleStageChange(l, v as HQLead['stage'])}
+                        options={STAGE_OPTIONS}
+                      />
+                    </div>
+                    {l.stage !== 'CONVERTED' && (
+                      <Button size="sm" variant="secondary" leftIcon={<Rocket size={12} />} onClick={() => onConvertLead(l)}>
+                        Provision
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )
+      )}
+
+      {/* Tab 2: Launch Readiness */}
       {tab === 'checklist' && (
         <Card className="border border-slate-200 rounded-[4px] shadow-sm overflow-hidden">
           <Table
-            data={schools}
+            data={filteredSchools}
             keyExtractor={(s) => s.college_id}
+            searchValue={readinessSearch}
+            onSearchChange={setReadinessSearch}
+            searchPlaceholder="Search institution..."
+            toolbarFilters={
+              <div className="w-48">
+                <Select
+                  value={readinessFilter}
+                  onChange={setReadinessFilter}
+                  options={[
+                    { value: 'ALL', label: 'All Readiness Levels' },
+                    { value: 'READY', label: '100% Launch Ready' },
+                    { value: 'IN_PROGRESS', label: 'Setup In Progress' },
+                  ]}
+                />
+              </div>
+            }
             columns={[
               {
                 key: 'institution_name',
@@ -225,17 +406,16 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
                 key: 'progress',
                 header: 'Readiness',
                 render: (s) => {
-                  const done = [
-                    Boolean(s.logo_url || s.college_id === 'bethsaida'),
-                    Boolean(s.custom_domain && s.dns_verified),
-                    Boolean(s.integrations_status?.paystack),
-                    s.student_count > 0,
-                  ].filter(Boolean).length;
-                  const pct = done * 25;
+                  const pct = getReadinessPct(s);
                   return (
-                    <Badge variant={pct === 100 ? 'success' : pct >= 50 ? 'warning' : 'neutral'} size="sm">
-                      {pct}% Ready
-                    </Badge>
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-24 h-2 bg-slate-100 rounded-[4px] overflow-hidden">
+                        <div className="h-full bg-[#0F7640] rounded-[4px]" style={{ width: `${pct}%` }} />
+                      </div>
+                      <Badge variant={pct === 100 ? 'success' : pct >= 50 ? 'warning' : 'neutral'} size="sm">
+                        {pct}%
+                      </Badge>
+                    </div>
                   );
                 },
               },
@@ -244,6 +424,7 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
         </Card>
       )}
 
+      {/* Add Lead Modal */}
       <Modal
         isOpen={showModal}
         onClose={() => setShowModal(false)}

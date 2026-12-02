@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Card, Button, Badge, Input, Select, Modal, Table, useToast } from '@campusone/ui';
+import React, { useMemo, useState } from 'react';
+import { Card, Button, Badge, Input, Select, Modal, Table, Tabs, useToast } from '@campusone/ui';
 import { formatNaira, nairaToKobo } from '@campusone/contracts';
-import { CreditCard, Plus, CheckCircle2, FileText, Layers, KeyRound } from 'lucide-react';
+import { Plus, CheckCircle2, LayoutGrid, List, Check } from 'lucide-react';
 import {
   assignSubscription,
   createInvoice,
@@ -35,6 +35,18 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
   const { showToast } = useToast();
   const [tab, setTab] = useState<'subscriptions' | 'invoices' | 'plans' | 'gateway'>('subscriptions');
 
+  // Subscriptions Filters & View Mode
+  const [subViewMode, setSubViewMode] = useState<'table' | 'cards'>('table');
+  const [subSearch, setSubSearch] = useState('');
+  const [subPlanFilter, setSubPlanFilter] = useState('ALL');
+  const [subStatusFilter, setSubStatusFilter] = useState('ALL');
+  const [subCycleFilter, setSubCycleFilter] = useState('ALL');
+
+  // Invoices Filters
+  const [invSearch, setInvSearch] = useState('');
+  const [invSchoolFilter, setInvSchoolFilter] = useState('ALL');
+  const [invStatusFilter, setInvStatusFilter] = useState('ALL');
+
   // HQ SaaS Paystack Gateway state
   const [gwForm, setGwForm] = useState({
     isEnabled: billingGateway?.is_enabled ?? false,
@@ -44,27 +56,6 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
     billingEmail: billingGateway?.billing_email || '',
   });
   const [savingGw, setSavingGw] = useState(false);
-
-  const handleSaveGateway = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingGw(true);
-    try {
-      await saveHQBillingGateway({
-        isEnabled: gwForm.isEnabled,
-        isLiveMode: gwForm.isLiveMode,
-        paystackPublicKey: gwForm.paystackPublicKey,
-        paystackSecretKey: gwForm.paystackSecretKey || undefined,
-        billingEmail: gwForm.billingEmail,
-      });
-      setGwForm((prev) => ({ ...prev, paystackSecretKey: '' }));
-      showToast({ type: 'success', title: 'Billing Gateway Saved', message: 'Your OneCampusOS Paystack billing settings are live.' });
-      await onRefresh();
-    } catch (err: any) {
-      showToast({ type: 'danger', title: 'Save Failed', message: err?.message || 'Could not save billing gateway.' });
-    } finally {
-      setSavingGw(false);
-    }
-  };
 
   // Assign Plan Modal
   const [subModalSchool, setSubModalSchool] = useState<HQSchool | null>(null);
@@ -110,6 +101,29 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
     .filter((i) => i.status === 'ISSUED' || i.status === 'OVERDUE')
     .reduce((sum, i) => sum + Number(i.amount_kobo || 0), 0);
   const activeSubCount = subscriptions.filter((s) => s.status === 'ACTIVE').length;
+
+  const filteredSubSchools = useMemo(() => {
+    const q = subSearch.trim().toLowerCase();
+    return schools.filter((s) => {
+      const sub = subscriptions.find((x) => x.college_id === s.college_id);
+      if (q && !`${s.institution_name} ${s.college_id}`.toLowerCase().includes(q)) return false;
+      if (subPlanFilter !== 'ALL' && (sub?.plan_id || 'NONE') !== subPlanFilter) return false;
+      if (subStatusFilter !== 'ALL' && (sub?.status || 'TRIAL') !== subStatusFilter) return false;
+      if (subCycleFilter !== 'ALL' && (sub?.billing_cycle || '') !== subCycleFilter) return false;
+      return true;
+    });
+  }, [schools, subscriptions, subSearch, subPlanFilter, subStatusFilter, subCycleFilter]);
+
+  const filteredInvoices = useMemo(() => {
+    const q = invSearch.trim().toLowerCase();
+    return invoices.filter((i) => {
+      const sc = schools.find((s) => s.college_id === i.college_id);
+      if (q && !`${i.invoice_number} ${i.description} ${sc?.institution_name || i.college_id}`.toLowerCase().includes(q)) return false;
+      if (invSchoolFilter !== 'ALL' && i.college_id !== invSchoolFilter) return false;
+      if (invStatusFilter !== 'ALL' && i.status !== invStatusFilter) return false;
+      return true;
+    });
+  }, [invoices, schools, invSearch, invSchoolFilter, invStatusFilter]);
 
   const openAssignModal = (school: HQSchool) => {
     const existing = subscriptions.find((s) => s.college_id === school.college_id);
@@ -205,59 +219,96 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
     }
   };
 
+  const handleSaveGateway = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingGw(true);
+    try {
+      await saveHQBillingGateway({
+        isEnabled: gwForm.isEnabled,
+        isLiveMode: gwForm.isLiveMode,
+        paystackPublicKey: gwForm.paystackPublicKey,
+        paystackSecretKey: gwForm.paystackSecretKey || undefined,
+        billingEmail: gwForm.billingEmail,
+      });
+      setGwForm((prev) => ({ ...prev, paystackSecretKey: '' }));
+      showToast({ type: 'success', title: 'Billing Gateway Saved', message: 'Your OneCampusOS Paystack billing settings are live.' });
+      await onRefresh();
+    } catch (err: any) {
+      showToast({ type: 'danger', title: 'Save Failed', message: err?.message || 'Could not save billing gateway.' });
+    } finally {
+      setSavingGw(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase">Collected SaaS Revenue</span>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{formatNaira(collectedKobo)}</p>
-          <span className="text-[11px] text-emerald-700">Paid subscription invoices</span>
+        <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Collected SaaS Revenue</span>
+            <p className="text-2xl font-extrabold text-slate-900">{formatNaira(collectedKobo)}</p>
+            <span className="text-[11px] text-emerald-700 font-medium">Paid subscription invoices</span>
+          </div>
         </Card>
-        <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase">Pending Receivables</span>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{formatNaira(pendingKobo)}</p>
-          <span className="text-[11px] text-slate-500">Issued &amp; overdue invoices</span>
+        <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Pending Receivables</span>
+            <p className="text-2xl font-extrabold text-slate-900">{formatNaira(pendingKobo)}</p>
+            <span className="text-[11px] text-slate-500">Issued &amp; overdue invoices</span>
+          </div>
         </Card>
-        <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase">Active Subscriptions</span>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{activeSubCount}</p>
-          <span className="text-[11px] text-slate-500">of {schools.length} institutions</span>
+        <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Active Subscriptions</span>
+            <p className="text-2xl font-extrabold text-slate-900">{activeSubCount}</p>
+            <span className="text-[11px] text-slate-500">of {schools.length} institutions</span>
+          </div>
         </Card>
-        <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-          <span className="text-[11px] font-semibold text-slate-500 uppercase">Active Pricing Tiers</span>
-          <p className="text-2xl font-extrabold text-slate-900 mt-1">{plans.length}</p>
-          <span className="text-[11px] text-slate-500">Commercial plans</span>
+        <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="space-y-1">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Active Pricing Tiers</span>
+            <p className="text-2xl font-extrabold text-slate-900">{plans.length}</p>
+            <span className="text-[11px] text-slate-500">Commercial plans</span>
+          </div>
         </Card>
       </div>
 
-      {/* Sub-Tabs & Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200">
-        <div className="flex items-center gap-1">
-          {(
-            [
-              { id: 'subscriptions', label: 'School Subscriptions', icon: CreditCard },
-              { id: 'invoices', label: `Invoices (${invoices.length})`, icon: FileText },
-              { id: 'plans', label: `Pricing Plans (${plans.length})`, icon: Layers },
-              { id: 'gateway', label: 'Payment Gateway', icon: KeyRound },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
-                tab === t.id
-                  ? 'border-[#0F7640] text-[#0F7640]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <t.icon size={13} />
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </div>
-        <div className="pb-2 flex items-center gap-2">
+      {/* Official Segmented Tabs & Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Tabs
+          tabs={[
+            { id: 'subscriptions', label: 'School Subscriptions' },
+            { id: 'invoices', label: `Invoices (${invoices.length})` },
+            { id: 'plans', label: `Pricing Plans (${plans.length})` },
+            { id: 'gateway', label: 'Payment Gateway' },
+          ]}
+          activeTab={tab}
+          onChange={(id) => setTab(id as any)}
+        />
+        <div className="flex items-center gap-2">
+          {tab === 'subscriptions' && (
+            <>
+              <Button
+                size="sm"
+                variant={subViewMode === 'table' ? 'primary' : 'secondary'}
+                className={subViewMode === 'table' ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
+                leftIcon={<List size={13} />}
+                onClick={() => setSubViewMode('table')}
+              >
+                Table
+              </Button>
+              <Button
+                size="sm"
+                variant={subViewMode === 'cards' ? 'primary' : 'secondary'}
+                className={subViewMode === 'cards' ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
+                leftIcon={<LayoutGrid size={13} />}
+                onClick={() => setSubViewMode('cards')}
+              >
+                Cards
+              </Button>
+            </>
+          )}
           {tab === 'invoices' && (
             <Button
               size="sm"
@@ -302,12 +353,51 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
         </div>
       </div>
 
-      {/* Tab 1: School Subscriptions */}
-      {tab === 'subscriptions' && (
+      {/* Tab 1: School Subscriptions (Table View) */}
+      {tab === 'subscriptions' && subViewMode === 'table' && (
         <Card className="border border-slate-200 rounded-[4px] shadow-sm overflow-hidden">
           <Table
-            data={schools}
+            data={filteredSubSchools}
             keyExtractor={(s) => s.college_id}
+            searchValue={subSearch}
+            onSearchChange={setSubSearch}
+            searchPlaceholder="Search institution..."
+            toolbarFilters={
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-44">
+                  <Select
+                    value={subPlanFilter}
+                    onChange={setSubPlanFilter}
+                    options={[{ value: 'ALL', label: 'All Plans' }, ...plans.map((p) => ({ value: p.id, label: p.name }))]}
+                  />
+                </div>
+                <div className="w-36">
+                  <Select
+                    value={subStatusFilter}
+                    onChange={setSubStatusFilter}
+                    options={[
+                      { value: 'ALL', label: 'All Statuses' },
+                      { value: 'ACTIVE', label: 'Active' },
+                      { value: 'TRIAL', label: 'Trial' },
+                      { value: 'PAST_DUE', label: 'Past Due' },
+                      { value: 'SUSPENDED', label: 'Suspended' },
+                    ]}
+                  />
+                </div>
+                <div className="w-36">
+                  <Select
+                    value={subCycleFilter}
+                    onChange={setSubCycleFilter}
+                    options={[
+                      { value: 'ALL', label: 'All Cycles' },
+                      { value: 'MONTHLY', label: 'Monthly' },
+                      { value: 'TERMLY', label: 'Termly' },
+                      { value: 'ANNUAL', label: 'Annual' },
+                    ]}
+                  />
+                </div>
+              </div>
+            }
             columns={[
               {
                 key: 'institution_name',
@@ -383,12 +473,92 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
         </Card>
       )}
 
+      {/* Tab 1: School Subscriptions (Cards View) */}
+      {tab === 'subscriptions' && subViewMode === 'cards' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {filteredSubSchools.map((s) => {
+            const sub = subscriptions.find((x) => x.college_id === s.college_id);
+            const plan = plans.find((p) => p.id === sub?.plan_id);
+            const st = sub?.status || 'TRIAL';
+            return (
+              <Card key={s.college_id} className="border border-slate-200 rounded-[4px] shadow-sm">
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-slate-900 truncate">{s.institution_name}</h3>
+                      <span className="text-[11px] text-slate-400 block mt-0.5">{s.college_id}</span>
+                    </div>
+                    <Badge variant={st === 'ACTIVE' ? 'success' : st === 'PAST_DUE' || st === 'SUSPENDED' ? 'danger' : 'warning'} size="sm">
+                      {st}
+                    </Badge>
+                  </div>
+                  <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-[4px] grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-[11px] text-slate-500 block">Plan</span>
+                      <span className="font-bold text-slate-900 mt-0.5 block">{plan?.name || 'Unassigned'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-500 block">Rate</span>
+                      <span className="font-bold text-[#0F7640] mt-0.5 block">{formatNaira(sub?.amount_kobo || 0)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-500 block">Cycle</span>
+                      <span className="font-medium text-slate-700 mt-0.5 block">{sub?.billing_cycle || '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-slate-500 block">Renews</span>
+                      <span className="font-medium text-slate-700 mt-0.5 block">
+                        {sub?.current_period_end ? sub.current_period_end.slice(0, 10) : '—'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 flex justify-end">
+                    <Button size="sm" variant="secondary" onClick={() => openAssignModal(s)}>
+                      Manage Plan
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
       {/* Tab 2: Invoices */}
       {tab === 'invoices' && (
         <Card className="border border-slate-200 rounded-[4px] shadow-sm overflow-hidden">
           <Table
-            data={invoices}
+            data={filteredInvoices}
             keyExtractor={(i) => i.id}
+            searchValue={invSearch}
+            onSearchChange={setInvSearch}
+            searchPlaceholder="Search invoice number, school, description..."
+            toolbarFilters={
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-48">
+                  <Select
+                    value={invSchoolFilter}
+                    onChange={setInvSchoolFilter}
+                    options={[
+                      { value: 'ALL', label: 'All Institutions' },
+                      ...schools.map((s) => ({ value: s.college_id, label: s.institution_name })),
+                    ]}
+                  />
+                </div>
+                <div className="w-36">
+                  <Select
+                    value={invStatusFilter}
+                    onChange={setInvStatusFilter}
+                    options={[
+                      { value: 'ALL', label: 'All Statuses' },
+                      { value: 'ISSUED', label: 'Issued' },
+                      { value: 'PAID', label: 'Paid' },
+                      { value: 'OVERDUE', label: 'Overdue' },
+                    ]}
+                  />
+                </div>
+              </div>
+            }
             columns={[
               {
                 key: 'invoice_number',
@@ -450,52 +620,85 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
         </Card>
       )}
 
-      {/* Tab 3: Pricing Plans */}
+      {/* Tab 3: Spacious Commercial Pricing Plans */}
       {tab === 'plans' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {plans.map((p) => (
-            <Card key={p.id} className="p-5 border border-slate-200 rounded-[4px] shadow-sm flex flex-col justify-between space-y-4">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-slate-900">{p.name}</h3>
-                  <Badge variant="neutral" size="sm">{p.billing_cycle}</Badge>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {plans.map((p) => {
+            const subscriberCount = subscriptions.filter((s) => s.plan_id === p.id).length;
+            return (
+              <Card key={p.id} className="border border-slate-200 rounded-[4px] shadow-sm">
+                <div className="flex flex-col justify-between h-full space-y-5">
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-base font-bold text-slate-900">{p.name}</h3>
+                        <span className="text-[11px] text-slate-400">
+                          {subscriberCount} {subscriberCount === 1 ? 'institution' : 'institutions'} subscribed
+                        </span>
+                      </div>
+                      <Badge variant="neutral" size="sm">{p.billing_cycle}</Badge>
+                    </div>
+
+                    <div className="py-1">
+                      <p className="text-2xl font-extrabold text-[#0F7640] tracking-tight">
+                        {formatNaira(p.price_kobo)}
+                      </p>
+                      <span className="text-[11px] text-slate-400">per {p.billing_cycle.toLowerCase()} cycle</span>
+                    </div>
+
+                    <p className="text-xs text-slate-600 leading-relaxed min-h-[38px]">
+                      {p.description || 'Commercial institutional subscription plan.'}
+                    </p>
+
+                    <div className="pt-4 border-t border-slate-100 space-y-2.5 text-xs text-slate-700">
+                      <div className="flex items-center gap-2">
+                        <Check size={14} className="text-[#0F7640] shrink-0" />
+                        <span>Up to <strong>{p.max_students.toLocaleString()}</strong> enrolled students</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Check size={14} className="text-[#0F7640] shrink-0" />
+                        <span>Up to <strong>{p.max_staff.toLocaleString()}</strong> staff &amp; admin accounts</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Check size={14} className={p.custom_domain_allowed ? 'text-[#0F7640] shrink-0' : 'text-slate-300 shrink-0'} />
+                        <span>Custom domain: <strong>{p.custom_domain_allowed ? 'Included' : 'Not included'}</strong></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="w-full"
+                      onClick={() => {
+                        setPlanForm({
+                          id: p.id,
+                          code: p.code,
+                          name: p.name,
+                          description: p.description || '',
+                          priceNaira: String(Math.round(p.price_kobo / 100)),
+                          billingCycle: p.billing_cycle,
+                          maxStudents: String(p.max_students),
+                          maxStaff: String(p.max_staff),
+                          customDomainAllowed: p.custom_domain_allowed,
+                        });
+                        setShowPlanModal(true);
+                      }}
+                    >
+                      Edit Plan
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-2xl font-extrabold text-[#0F7640]">{formatNaira(p.price_kobo)}</p>
-                <p className="text-xs text-slate-500 leading-relaxed">{p.description || 'Commercial school plan.'}</p>
-                <div className="pt-2 border-t border-slate-100 space-y-1 text-xs text-slate-600">
-                  <div>Up to <strong>{p.max_students.toLocaleString()}</strong> students</div>
-                  <div>Up to <strong>{p.max_staff.toLocaleString()}</strong> staff accounts</div>
-                  <div>Custom domain: <strong>{p.custom_domain_allowed ? 'Included' : 'Not included'}</strong></div>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setPlanForm({
-                    id: p.id,
-                    code: p.code,
-                    name: p.name,
-                    description: p.description || '',
-                    priceNaira: String(Math.round(p.price_kobo / 100)),
-                    billingCycle: p.billing_cycle,
-                    maxStudents: String(p.max_students),
-                    maxStaff: String(p.max_staff),
-                    customDomainAllowed: p.custom_domain_allowed,
-                  });
-                  setShowPlanModal(true);
-                }}
-              >
-                Edit Plan
-              </Button>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
-      {/* Tab 4: OneCampusOS HQ Payment Gateway (Schools Paying You) */}
+      {/* Tab 4: OneCampusOS HQ Payment Gateway */}
       {tab === 'gateway' && (
-        <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm max-w-2xl">
+        <Card className="border border-slate-200 rounded-[4px] shadow-sm max-w-2xl">
           <form onSubmit={handleSaveGateway} className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div>

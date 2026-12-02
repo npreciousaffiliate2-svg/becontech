@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Badge, Input, Select, Modal, useToast } from '@campusone/ui';
+import { Button, Badge, Input, Select, Modal, Tabs, useToast } from '@campusone/ui';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { updateSchoolDetails, type HQSchool } from './hqApi.ts';
 import { ALL_PLATFORM_MODULES } from './HQDomainsAndFeaturesSection.tsx';
@@ -106,28 +106,15 @@ export const HQSchoolInspectorModal: React.FC<HQSchoolInspectorModalProps> = ({
       size="lg"
     >
       <form onSubmit={handleSave} className="space-y-4">
-        <div className="flex items-center gap-1 border-b border-slate-200">
-          {(
-            [
-              { id: 'general', label: 'General & Branding' },
-              { id: 'modules', label: 'Modules & Quotas' },
-              { id: 'integrations', label: 'Integrations Status' },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`px-3.5 py-2 text-xs font-semibold border-b-2 transition-colors ${
-                tab === t.id
-                  ? 'border-[#0F7640] text-[#0F7640]'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          tabs={[
+            { id: 'general', label: 'General & Branding' },
+            { id: 'modules', label: 'Modules & Quotas' },
+            { id: 'integrations', label: 'Integrations Status' },
+          ]}
+          activeTab={tab}
+          onChange={(id) => setTab(id as 'general' | 'modules' | 'integrations')}
+        />
 
         {tab === 'general' && (
           <div className="space-y-4">

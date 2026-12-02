@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Button, Badge, Input, Modal, Table, useToast } from '@campusone/ui';
+import { Card, Button, Badge, Input, Modal, Table, Tabs, useToast } from '@campusone/ui';
 import { Globe, Sliders, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
 import { updateSchoolDetails, verifyCustomDomain, type HQSchool } from './hqApi.ts';
 
@@ -94,28 +94,14 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-1 border-b border-slate-200">
-        {(
-          [
-            { id: 'domains', label: 'Custom Domains & DNS', icon: Globe },
-            { id: 'features', label: 'Module Entitlements', icon: Sliders },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
-              tab === t.id
-                ? 'border-[#0F7640] text-[#0F7640]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <t.icon size={13} />
-            <span>{t.label}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        tabs={[
+          { id: 'domains', label: 'Custom Domains & DNS' },
+          { id: 'features', label: 'Module Entitlements' },
+        ]}
+        activeTab={tab}
+        onChange={(id) => setTab(id as 'domains' | 'features')}
+      />
 
       {tab === 'domains' && (
         <Card className="border border-slate-200 rounded-[4px] shadow-sm overflow-hidden">
