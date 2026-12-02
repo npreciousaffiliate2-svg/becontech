@@ -31,6 +31,7 @@ import {
   Megaphone,
   Activity,
   Rocket,
+  BarChart3,
 } from 'lucide-react';
 import { hqSupabase as supabase } from './hqSupabase.ts';
 import { applyBrowserBranding } from '../utils/headBranding.ts';
@@ -45,6 +46,7 @@ import {
 } from './hqApi.ts';
 import { HQLoginView } from './HQLoginView.tsx';
 import { HQOverviewSection } from './HQOverviewSection.tsx';
+import { HQAnalyticsSection } from './HQAnalyticsSection.tsx';
 import { HQInstitutionsSection } from './HQInstitutionsSection.tsx';
 import { HQOnboardingPipelineSection } from './HQOnboardingPipelineSection.tsx';
 import { HQBillingSection } from './HQBillingSection.tsx';
@@ -65,6 +67,7 @@ const SCHOOL_PORTAL_BASE_URL =
 
 type HQRouteKey =
   | 'overview'
+  | 'analytics'
   | 'schools'
   | 'pipeline'
   | 'billing'
@@ -79,6 +82,7 @@ type HQRouteKey =
 
 const ROUTE_PATHS: Record<HQRouteKey, string> = {
   overview: '/overview',
+  analytics: '/analytics',
   schools: '/institutions',
   pipeline: '/onboarding',
   billing: '/billing',
@@ -347,6 +351,7 @@ const HQShell: React.FC = () => {
       group: 'General',
       items: [
         { id: 'overview', path: ROUTE_PATHS.overview, label: 'Overview', icon: <LayoutDashboard size={19} /> },
+        { id: 'analytics', path: ROUTE_PATHS.analytics, label: 'Analytics', icon: <BarChart3 size={19} /> },
         { id: 'schools', path: ROUTE_PATHS.schools, label: 'Institutions', icon: <Building2 size={19} />, badge: schools.length },
         {
           id: 'pipeline',
@@ -659,6 +664,16 @@ const HQShell: React.FC = () => {
                   onViewDrawer={(s) => setDrawerSchool(s)}
                   onToggleSchool={(s) => void handleToggleSchool(s)}
                   onNavigate={(route) => goTo(route)}
+                />
+              }
+            />
+            <Route
+              path="/analytics"
+              element={
+                <HQAnalyticsSection
+                  snapshot={snapshot}
+                  onInspectSchool={(s) => setInspectSchool(s)}
+                  onOpenDrawer={(s) => setDrawerSchool(s)}
                 />
               }
             />

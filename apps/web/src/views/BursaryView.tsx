@@ -11,6 +11,7 @@ import {
   Modal,
   Input,
   Select,
+  DatePicker,
   useToast,
   Tabs,
 } from '@campusone/ui';
@@ -185,8 +186,15 @@ export const BursaryView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [receiptSearchQuery, setReceiptSearchQuery] = useState('');
   const [receiptGatewayFilter, setReceiptGatewayFilter] = useState('ALL');
+  const [receiptCategoryFilter, setReceiptCategoryFilter] = useState('ALL');
+  const [receiptDateFrom, setReceiptDateFrom] = useState('');
+  const [receiptDateTo, setReceiptDateTo] = useState('');
   const [debtorSearchQuery, setDebtorSearchQuery] = useState('');
   const [reconcileSearchQuery, setReconcileSearchQuery] = useState('');
+  const [reconcileGatewayFilter, setReconcileGatewayFilter] = useState('ALL');
+  const [reconcileStatusFilter, setReconcileStatusFilter] = useState('ALL');
+  const [reconcileDateFrom, setReconcileDateFrom] = useState('');
+  const [reconcileDateTo, setReconcileDateTo] = useState('');
 
   /* ─── MODAL STATES ─── */
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -509,71 +517,8 @@ export const BursaryView: React.FC = () => {
     },
   ]);
 
-  /* ─── DATA: FEE STRUCTURES (Managed State) ─── */
-  const initialFeeStructures: FeeStructureItem[] = [
-    {
-      id: 'fs-01',
-      programmeName: 'Community Health Extension Worker (CHEW)',
-      departmentCode: 'CHE',
-      sessionSchedule: '2026/2027 Approved Schedule',
-      tuitionKobo: 12000000,
-      clinicalLevyKobo: 3500000,
-      labBenchKobo: 2000000,
-      boardExamLevyKobo: 4500000,
-      developmentKobo: 0,
-      totalKobo: 22000000,
-    },
-    {
-      id: 'fs-02',
-      programmeName: 'Medical Laboratory Technician (MLT)',
-      departmentCode: 'MLT',
-      sessionSchedule: '2026/2027 Approved Schedule',
-      tuitionKobo: 14000000,
-      clinicalLevyKobo: 4000000,
-      labBenchKobo: 3000000,
-      boardExamLevyKobo: 5000000,
-      developmentKobo: 0,
-      totalKobo: 26000000,
-    },
-    {
-      id: 'fs-03',
-      programmeName: 'Pharmacy Technician Studies (PHT)',
-      departmentCode: 'PHT',
-      sessionSchedule: '2026/2027 Approved Schedule',
-      tuitionKobo: 13500000,
-      clinicalLevyKobo: 3500000,
-      labBenchKobo: 2500000,
-      boardExamLevyKobo: 5000000,
-      developmentKobo: 0,
-      totalKobo: 24500000,
-    },
-    {
-      id: 'fs-04',
-      programmeName: 'Health Information Management (HIM)',
-      departmentCode: 'HIM',
-      sessionSchedule: '2026/2027 Approved Schedule',
-      tuitionKobo: 11000000,
-      clinicalLevyKobo: 3000000,
-      labBenchKobo: 2000000,
-      boardExamLevyKobo: 3500000,
-      developmentKobo: 0,
-      totalKobo: 19500000,
-    },
-    {
-      id: 'fs-05',
-      programmeName: 'Environmental Health Sciences (EHT)',
-      departmentCode: 'EHT',
-      sessionSchedule: '2026/2027 Approved Schedule',
-      tuitionKobo: 10500000,
-      clinicalLevyKobo: 3000000,
-      labBenchKobo: 1500000,
-      boardExamLevyKobo: 3500000,
-      developmentKobo: 0,
-      totalKobo: 18500000,
-    },
-  ];
-
-  const [feeStructures, setFeeStructuresState] = useSharedRecords<FeeStructureItem>('bursary.fees', initialFeeStructures);
+  /* ─── DATA: FEE STRUCTURES (Managed State — Zero Hardcoded Demo Data) ─── */
+  const [feeStructures, setFeeStructuresState] = useSharedRecords<FeeStructureItem>('bursary.fees', []);
 
   const setFeeStructures = (updater: (prev: FeeStructureItem[]) => FeeStructureItem[]) => {
     setFeeStructuresState(updater);
@@ -1285,12 +1230,25 @@ export const BursaryView: React.FC = () => {
 
   const filteredReceipts = scopedReceipts.filter((r) => {
     if (receiptGatewayFilter !== 'ALL' && r.paymentMethod !== receiptGatewayFilter) return false;
+    if (receiptCategoryFilter !== 'ALL') {
+      const cat = String(r.category || '').toLowerCase();
+      if (receiptCategoryFilter.startsWith('custom:')) {
+        const needle = receiptCategoryFilter.slice('custom:'.length);
+        if (!cat.includes(needle)) return false;
+      } else if (cat !== receiptCategoryFilter.toLowerCase()) {
+        return false;
+      }
+    }
+    const paidDate = String(r.paidAt || '').split('T')[0];
+    if (receiptDateFrom && (!paidDate || paidDate < receiptDateFrom)) return false;
+    if (receiptDateTo && (!paidDate || paidDate > receiptDateTo)) return false;
     if (receiptSearchQuery.trim()) {
       const q = receiptSearchQuery.toLowerCase();
       const matchNum = r.receiptNumber.toLowerCase().includes(q);
       const matchName = r.studentName.toLowerCase().includes(q);
       const matchMatric = r.matricNumber.toLowerCase().includes(q);
-      if (!matchNum && !matchName && !matchMatric) return false;
+      const matchCat = String(r.category || '').toLowerCase().includes(q);
+      if (!matchNum && !matchName && !matchMatric && !matchCat) return false;
     }
     return true;
   });
@@ -1307,11 +1265,17 @@ export const BursaryView: React.FC = () => {
   });
 
   const filteredReconciliations = reconciliations.filter((rec) => {
+    if (reconcileGatewayFilter !== 'ALL' && rec.gateway !== reconcileGatewayFilter) return false;
+    if (reconcileStatusFilter !== 'ALL' && rec.status !== reconcileStatusFilter) return false;
+    const recDate = String(rec.date || '').split('T')[0];
+    if (reconcileDateFrom && (!recDate || recDate < reconcileDateFrom)) return false;
+    if (reconcileDateTo && (!recDate || recDate > reconcileDateTo)) return false;
     if (reconcileSearchQuery.trim()) {
       const q = reconcileSearchQuery.toLowerCase();
       const matchRef = rec.gatewayReference.toLowerCase().includes(q);
       const matchGateway = rec.gateway.toLowerCase().includes(q);
-      if (!matchRef && !matchGateway) return false;
+      const matchStatus = rec.status.toLowerCase().includes(q);
+      if (!matchRef && !matchGateway && !matchStatus) return false;
     }
     return true;
   });
@@ -1943,20 +1907,92 @@ export const BursaryView: React.FC = () => {
             isDense={isDense}
             searchValue={receiptSearchQuery}
             onSearchChange={setReceiptSearchQuery}
-            searchPlaceholder={isStudent ? "Search receipt number or date..." : "Search receipt number, student, or matric..."}
+            searchPlaceholder={isStudent ? "Search receipt number, fee, or date..." : "Search receipt #, student, matric, or fee..."}
             toolbarFilters={
-              <div className="w-48">
-                <Select
-                  value={receiptGatewayFilter}
-                  onChange={(val) => setReceiptGatewayFilter(val)}
-                  options={[
-                    { value: 'ALL', label: 'All Gateways' },
-                    { value: 'paystack', label: 'Paystack' },
-                    { value: 'remita', label: 'Remita' },
-                    { value: 'flutterwave', label: 'Flutterwave' },
-                    { value: 'bank_transfer_direct', label: 'Bank Transfer' },
-                  ]}
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-40">
+                  <Select
+                    value={receiptGatewayFilter}
+                    onChange={(val) => setReceiptGatewayFilter(val)}
+                    options={[
+                      { value: 'ALL', label: 'All Gateways' },
+                      { value: 'paystack', label: 'Paystack' },
+                      { value: 'remita', label: 'Remita' },
+                      { value: 'flutterwave', label: 'Flutterwave' },
+                      { value: 'bank_transfer_direct', label: 'Bank Transfer' },
+                    ]}
+                  />
+                </div>
+                <div className="w-44">
+                  <Select
+                    value={receiptCategoryFilter}
+                    onChange={(val) => setReceiptCategoryFilter(val)}
+                    options={dynamicCategoryFilterOptions}
+                  />
+                </div>
+                <div className="w-36">
+                  <DatePicker
+                    value={receiptDateFrom}
+                    onChange={setReceiptDateFrom}
+                    placeholder="From date"
+                  />
+                </div>
+                <div className="w-36">
+                  <DatePicker
+                    value={receiptDateTo}
+                    onChange={setReceiptDateTo}
+                    placeholder="To date"
+                  />
+                </div>
+                {(receiptGatewayFilter !== 'ALL' ||
+                  receiptCategoryFilter !== 'ALL' ||
+                  receiptDateFrom ||
+                  receiptDateTo ||
+                  receiptSearchQuery.trim()) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setReceiptGatewayFilter('ALL');
+                      setReceiptCategoryFilter('ALL');
+                      setReceiptDateFrom('');
+                      setReceiptDateTo('');
+                      setReceiptSearchQuery('');
+                    }}
+                  >
+                    Clear
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={<Download className="w-3.5 h-3.5" />}
+                  className="whitespace-nowrap"
+                  onClick={() => {
+                    exportToCsv({
+                      filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Payment_Receipts_${new Date().toISOString().slice(0, 10)}.csv`,
+                      columns: [
+                        { key: 'receiptNumber', header: 'Receipt Number' },
+                        { key: 'paidAt', header: 'Payment Date', format: (v) => String(v || '').split('T')[0] },
+                        { key: 'matricNumber', header: 'Matriculation No.' },
+                        { key: 'studentName', header: 'Student Name' },
+                        { key: 'category', header: 'Fee Category' },
+                        { key: 'paymentMethod', header: 'Payment Channel' },
+                        { key: 'amountKobo', header: 'Amount Paid', format: (v) => formatNaira(Number(v || 0)) },
+                        { key: 'session', header: 'Session' },
+                        { key: 'semester', header: 'Semester' },
+                      ],
+                      data: filteredReceipts,
+                    });
+                    showToast({
+                      type: 'success',
+                      title: 'Payment Receipts Exported',
+                      message: `Exported ${filteredReceipts.length} verified receipts to CSV.`,
+                    });
+                  }}
+                >
+                  Export Receipts
+                </Button>
               </div>
             }
           />
@@ -2514,10 +2550,18 @@ export const BursaryView: React.FC = () => {
                 size="sm"
                 variant="secondary"
                 onClick={() => {
+                  if (filteredDebtors.length === 0) {
+                    showToast({
+                      type: 'warning',
+                      title: 'No Overdue Accounts',
+                      message: 'There are currently no overdue student accounts to notify.',
+                    });
+                    return;
+                  }
                   showToast({
                     type: 'info',
                     title: 'SMS Reminders Queued',
-                    message: 'Automated installment reminders dispatched to all 142 overdue student accounts.',
+                    message: `Automated installment reminders dispatched to ${filteredDebtors.length} overdue student account${filteredDebtors.length === 1 ? '' : 's'}.`,
                   });
                 }}
                 leftIcon={<Send className="w-3.5 h-3.5" />}
@@ -2540,41 +2584,100 @@ export const BursaryView: React.FC = () => {
             isDense={isDense}
             searchValue={reconcileSearchQuery}
             onSearchChange={setReconcileSearchQuery}
-            searchPlaceholder="Search settlement reference or gateway..."
+            searchPlaceholder="Search settlement reference, gateway, or status..."
             toolbarFilters={
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  exportToCsv({
-                    filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Bank_Reconciliation_Statement_${new Date().toISOString().slice(0, 10)}.csv`,
-                    columns: [
-                      { key: 'date', header: 'Settlement Date' },
-                      { key: 'gatewayReference', header: 'Settlement Reference' },
-                      { key: 'gateway', header: 'Payment Gateway' },
-                      { key: 'transactionsCount', header: 'Transactions Count' },
-                      { key: 'grossAmountKobo', header: 'Gross Amount', format: (v) => formatNaira(Number(v)) },
-                      {
-                        key: 'fee',
-                        header: 'Gateway Charges',
-                        format: (_, r) => formatNaira(Math.max(0, Number(r.grossAmountKobo) - Number(r.netSettledKobo))),
-                      },
-                      { key: 'netSettledKobo', header: 'Net Bank Credit', format: (v) => formatNaira(Number(v)) },
-                      { key: 'status', header: 'Reconciliation Status' },
-                    ],
-                    data: filteredReconciliations,
-                  });
-                  showToast({
-                    type: 'success',
-                    title: 'Reconciliation Statement Exported',
-                    message: `Exported ${filteredReconciliations.length} bank settlement batches to CSV.`,
-                  });
-                }}
-                leftIcon={<Download className="w-3.5 h-3.5" />}
-                className="whitespace-nowrap"
-              >
-                Export Statement
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-44">
+                  <Select
+                    value={reconcileGatewayFilter}
+                    onChange={(val) => setReconcileGatewayFilter(val)}
+                    options={[
+                      { value: 'ALL', label: 'All Channels' },
+                      { value: 'PAYSTACK', label: 'Paystack' },
+                      { value: 'DIRECT_BANK_WIRE', label: 'Bank Transfer' },
+                      { value: 'REMITA', label: 'Remita' },
+                      { value: 'FLUTTERWAVE', label: 'Flutterwave' },
+                    ]}
+                  />
+                </div>
+                <div className="w-44">
+                  <Select
+                    value={reconcileStatusFilter}
+                    onChange={(val) => setReconcileStatusFilter(val)}
+                    options={[
+                      { value: 'ALL', label: 'All Statuses' },
+                      { value: 'RECONCILED', label: 'Reconciled' },
+                      { value: 'PENDING_SETTLEMENT', label: 'Pending Settlement' },
+                    ]}
+                  />
+                </div>
+                <div className="w-36">
+                  <DatePicker
+                    value={reconcileDateFrom}
+                    onChange={setReconcileDateFrom}
+                    placeholder="From date"
+                  />
+                </div>
+                <div className="w-36">
+                  <DatePicker
+                    value={reconcileDateTo}
+                    onChange={setReconcileDateTo}
+                    placeholder="To date"
+                  />
+                </div>
+                {(reconcileGatewayFilter !== 'ALL' ||
+                  reconcileStatusFilter !== 'ALL' ||
+                  reconcileDateFrom ||
+                  reconcileDateTo ||
+                  reconcileSearchQuery.trim()) && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setReconcileGatewayFilter('ALL');
+                      setReconcileStatusFilter('ALL');
+                      setReconcileDateFrom('');
+                      setReconcileDateTo('');
+                      setReconcileSearchQuery('');
+                    }}
+                  >
+                    Clear
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    exportToCsv({
+                      filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Bank_Reconciliation_Statement_${new Date().toISOString().slice(0, 10)}.csv`,
+                      columns: [
+                        { key: 'date', header: 'Settlement Date' },
+                        { key: 'gatewayReference', header: 'Settlement Reference' },
+                        { key: 'gateway', header: 'Payment Gateway' },
+                        { key: 'transactionsCount', header: 'Transactions Count' },
+                        { key: 'grossAmountKobo', header: 'Gross Amount', format: (v) => formatNaira(Number(v)) },
+                        {
+                          key: 'fee',
+                          header: 'Gateway Charges',
+                          format: (_, r) => formatNaira(Math.max(0, Number(r.grossAmountKobo) - Number(r.netSettledKobo))),
+                        },
+                        { key: 'netSettledKobo', header: 'Net Bank Credit', format: (v) => formatNaira(Number(v)) },
+                        { key: 'status', header: 'Reconciliation Status' },
+                      ],
+                      data: filteredReconciliations,
+                    });
+                    showToast({
+                      type: 'success',
+                      title: 'Reconciliation Statement Exported',
+                      message: `Exported ${filteredReconciliations.length} bank settlement batches to CSV.`,
+                    });
+                  }}
+                  leftIcon={<Download className="w-3.5 h-3.5" />}
+                  className="whitespace-nowrap"
+                >
+                  Export Statement
+                </Button>
+              </div>
             }
           />
         </Card>
