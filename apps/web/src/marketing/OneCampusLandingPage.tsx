@@ -109,6 +109,8 @@ const WORKFLOW_TABS = {
     description:
       'Stop chasing paper forms and lost bank tellers. Let applicants apply online from their phone, take entrance CBT exams, and receive their official admission letter automatically.',
     summary: 'Zero paper bottlenecks',
+    image: '/landing-workflow-admissions.webp',
+    imageAlt: 'College students applying and studying together on campus with a laptop',
     steps: [
       { num: '01', title: 'Online Application', desc: 'Students apply on your school website and upload O-Level results in minutes.' },
       { num: '02', title: 'Instant Screening', desc: 'Automatically verify candidate records and shortlist qualified applicants.' },
@@ -122,6 +124,8 @@ const WORKFLOW_TABS = {
     description:
       'Every naira paid by students and parents goes straight into your school’s own bank account. Track who has paid, who is owing, and issue instant verified receipts.',
     summary: 'Paid straight to your school',
+    image: '/landing-workflow-bursary.webp',
+    imageAlt: 'School bursary finance officer reviewing fee collections and accounts on a laptop',
     steps: [
       { num: '01', title: 'Set Your Fees', desc: 'Create tuition, acceptance, hostel, or lab fees and allow installments if you wish.' },
       { num: '02', title: 'Easy Online Payment', desc: 'Students and parents pay smoothly by card or bank transfer from anywhere.' },
@@ -135,6 +139,8 @@ const WORKFLOW_TABS = {
     description:
       'Whether your school uses 4.00 CGPA, 5.00 CGPA, ND/HND, or termly percentages, lecturers enter scores once and OneCampusOS calculates every GPA and broadsheet automatically.',
     summary: 'Zero calculation errors',
+    image: '/landing-workflow-academics.webp',
+    imageAlt: 'Lecturer mentoring students in a bright classroom',
     steps: [
       { num: '01', title: 'Course Registration', desc: 'Students register their courses online at the start of every term or semester.' },
       { num: '02', title: 'Score Entry & CBT', desc: 'Lecturers record continuous assessment, exam scores, and attendance easily.' },
@@ -148,6 +154,8 @@ const WORKFLOW_TABS = {
     description:
       'Students, parents, and staff experience a portal that looks and feels 100% like your own institution — from the login screen to every receipt and official email.',
     summary: '100% your school identity',
+    image: '/landing-workflow-branding.webp',
+    imageAlt: 'School administrator managing a branded institutional portal on a laptop',
     steps: [
       { num: '01', title: 'Your Web Address', desc: 'Go live today on your own address or connect your school’s custom domain.' },
       { num: '02', title: 'Your Brand Colors', desc: 'Upload your school crest and match your institution’s official colors.' },
@@ -165,6 +173,8 @@ const OWNER_OUTCOMES = [
     title: 'Every payment accounted for, straight to your school bank account',
     summary:
       'Replace handwritten receipts and unverified bank transfer screenshots with automatic fee verification. Your Bursar and Proprietor can check exact daily collections at any time.',
+    image: '/landing-workflow-bursary.webp',
+    imageAlt: 'Bursar reviewing verified school fee accounts and settlements',
     points: [
       'Payments settle directly into your school’s own Paystack, Flutterwave, or Remita account',
       'Instant digital receipts with unique reference numbers prevent forged tellers',
@@ -178,6 +188,8 @@ const OWNER_OUTCOMES = [
     title: 'Make applying to your school effortless from any mobile phone',
     summary:
       'Prospective students shouldn’t have to travel across states just to buy a form. Let them apply online, check their admission status, and pay acceptance fees in minutes.',
+    image: '/landing-workflow-admissions.webp',
+    imageAlt: 'Students collaborating on campus after seamless online admission',
     points: [
       'Clean online admission portal branded with your school’s name and crest',
       'Built-in entrance CBT screening exams with instant scoring',
@@ -191,6 +203,8 @@ const OWNER_OUTCOMES = [
     title: 'See admissions, fee collections, attendance, and staff activity in one glance',
     summary:
       'No more waiting days for Excel sheets from different departments. Provosts, Rectors, Principals, and Proprietors get live institutional summaries on desktop or phone.',
+    image: '/landing-workflow-branding.webp',
+    imageAlt: 'School leader checking institutional analytics and reports',
     points: [
       'Separate dashboards tailored for Provost/Principal, Registrar, Bursar, HODs, Lecturers & Students',
       'Complete activity history showing who made every financial or grade change',
@@ -204,6 +218,8 @@ const OWNER_OUTCOMES = [
     title: 'Give parents and students a modern portal that builds instant trust',
     summary:
       'When parents and accreditors visit your custom school domain, see your crest, and receive professionally branded receipts and report cards, your institution stands out immediately.',
+    image: '/landing-portal.webp',
+    imageAlt: 'Students enjoying a modern branded school portal experience',
     points: [
       'Use your own custom school web address (e.g. portal.yourschool.edu.ng)',
       'Every receipt, admission letter, and email carries your school’s official branding',
@@ -510,12 +526,17 @@ const LandingContent: React.FC = () => {
         <div className="max-w-[1400px] mx-auto h-full flex items-center justify-between gap-4">
           <button
             type="button"
+            aria-label="OneCampusOS Home"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2.5 text-left cursor-pointer"
           >
             <img
-              src="/onecampusos-logo.png"
+              src="/onecampusos-logo.webp"
               alt="OneCampusOS"
+              width={180}
+              height={35}
+              fetchPriority="high"
+              decoding="async"
               className="h-9 sm:h-10 w-auto object-contain"
             />
           </button>
@@ -680,6 +701,7 @@ const LandingContent: React.FC = () => {
         </div>
       </header>
 
+      <main>
       {/* ─── SECTION 0: HERO (Wider 1400px container, Inventive Purple brand) ─── */}
       <section className="bg-white pt-14 pb-16 sm:pt-20 sm:pb-24 px-5 sm:px-8 lg:px-10 border-b border-slate-200/80">
         <div className="max-w-[1400px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
@@ -753,7 +775,14 @@ const LandingContent: React.FC = () => {
           <div className="lg:col-span-5">
             <div className="rounded-[4px] border border-slate-200 shadow-sm bg-slate-100 overflow-hidden aspect-[4/3] lg:aspect-[4/4.2]">
               <img
-                src="/landing-hero.jpg"
+                src="/landing-hero.webp"
+                srcSet="/landing-hero-mobile.webp 640w, /landing-hero.webp 960w"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                width={960}
+                height={720}
+                fetchPriority="high"
+                loading="eager"
+                decoding="sync"
                 alt="Students collaborating on a modern campus"
                 className="w-full h-full object-cover"
               />
@@ -800,18 +829,37 @@ const LandingContent: React.FC = () => {
           </div>
 
           <div className="bg-white border border-slate-200 rounded-[4px] p-6 sm:p-8 space-y-8">
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-              <div className="space-y-2 max-w-2xl">
-                <span className="inline-block px-2.5 py-0.5 rounded-[4px] bg-violet-50 border border-[#6D28D9]/20 text-[10px] font-bold uppercase tracking-wider text-[#6D28D9]">
-                  {activeWorkflow.badge}
-                </span>
-                <h3 className="text-xl font-extrabold text-slate-950">{activeWorkflow.title}</h3>
-                <p className="text-sm text-slate-600 leading-relaxed">{activeWorkflow.description}</p>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+              <div className="lg:col-span-7 space-y-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="inline-block px-2.5 py-0.5 rounded-[4px] bg-violet-50 border border-[#6D28D9]/20 text-[10px] font-bold uppercase tracking-wider text-[#6D28D9]">
+                    {activeWorkflow.badge}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] bg-violet-50 border border-violet-200 text-[11px] font-bold text-[#6D28D9]">
+                    <CheckCircle2 size={13} />
+                    {activeWorkflow.summary}
+                  </span>
+                </div>
+                <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-950">
+                  {activeWorkflow.title}
+                </h3>
+                <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
+                  {activeWorkflow.description}
+                </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-violet-50 border border-violet-200 text-xs font-bold text-[#6D28D9] shrink-0">
-                <CheckCircle2 size={14} />
-                {activeWorkflow.summary}
-              </span>
+              <div className="lg:col-span-5">
+                <div className="rounded-[4px] overflow-hidden border border-slate-200 bg-slate-100 aspect-[3/2]">
+                  <img
+                    src={activeWorkflow.image}
+                    alt={activeWorkflow.imageAlt}
+                    width={800}
+                    height={534}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -890,39 +938,65 @@ const LandingContent: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
               {
+                img: '/landing-inst-health.webp',
+                imgAlt: 'Health technology students in a clinical laboratory',
                 eyebrow: '4.00 CGPA & CLINICALS',
                 title: 'Colleges of Health Technology',
-                desc: 'First & Second Semester semesters, Clinical Postings, Provost workflows, and accreditation-ready student records.',
-                icon: <Activity size={20} />,
+                desc: 'First & Second Semesters, Clinical Postings, Provost workflows, and accreditation-ready student records.',
+                icon: <Activity size={16} />,
               },
               {
+                img: '/landing-inst-polytechnic.webp',
+                imgAlt: 'Polytechnic engineering students collaborating in a technical workshop',
                 eyebrow: 'ND / HND & SIWES',
                 title: 'Polytechnics & Monotechnics',
                 desc: 'ND 1 to HND 2 progression, SIWES industrial placement tracking, Rector controls, and departmental broadsheets.',
-                icon: <Building2 size={20} />,
+                icon: <Building2 size={16} />,
               },
               {
+                img: '/landing-inst-university.webp',
+                imgAlt: 'University students in a lecture hall with laptops',
                 eyebrow: '5.00 CGPA & FACULTIES',
                 title: 'Universities',
                 desc: '100L–500L faculties, Senate-ready result approvals, Vice-Chancellor overview, and campus-wide bursary.',
-                icon: <GraduationCap size={20} />,
+                icon: <GraduationCap size={16} />,
               },
               {
+                img: '/landing-inst-secondary.webp',
+                imgAlt: 'Secondary school students learning in a bright classroom',
                 eyebrow: '3-TERM REPORT CARDS',
                 title: 'Primary & Secondary Schools',
                 desc: 'Primary 1 to SS 3 classes, clean termly percentage report cards, Principal controls, and parent fee tracking.',
-                icon: <BookOpen size={20} />,
+                icon: <BookOpen size={16} />,
               },
             ].map((inst) => (
-              <div key={inst.title} className="bg-white border border-slate-200 rounded-[4px] p-6 space-y-3">
-                <div className="w-10 h-10 rounded-[4px] bg-violet-50 border border-violet-200/70 text-[#6D28D9] flex items-center justify-center">
-                  {inst.icon}
+              <div
+                key={inst.title}
+                className="bg-white border border-slate-200 rounded-[4px] overflow-hidden flex flex-col"
+              >
+                <div className="aspect-[16/10] w-full bg-slate-100 overflow-hidden relative">
+                  <img
+                    src={inst.img}
+                    alt={inst.imgAlt}
+                    width={640}
+                    height={400}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-[#0D0A1A]/85 text-[#DDD6FE] text-[10px] font-bold tracking-wider uppercase">
+                    {inst.eyebrow}
+                  </span>
                 </div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#6D28D9] pt-1">
-                  {inst.eyebrow}
-                </p>
-                <h3 className="text-base font-bold text-slate-950">{inst.title}</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">{inst.desc}</p>
+                <div className="p-5 space-y-2.5 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-[4px] bg-violet-50 border border-violet-200/70 text-[#6D28D9] flex items-center justify-center shrink-0">
+                      {inst.icon}
+                    </span>
+                    <h3 className="text-sm font-bold text-slate-950">{inst.title}</h3>
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">{inst.desc}</p>
+                </div>
               </div>
             ))}
           </div>
@@ -985,11 +1059,23 @@ const LandingContent: React.FC = () => {
             </div>
 
             <div className="lg:col-span-7 rounded-[4px] border border-white/15 bg-[#140F26] overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-2 bg-white/[0.02]">
-                <span className="text-xs font-bold text-white">{activeOutcome.label}</span>
-                <span className="px-2 py-0.5 rounded-[4px] bg-amber-400/15 text-amber-300 text-[11px] font-bold">
-                  Included on All Plans
-                </span>
+              <div className="relative h-48 sm:h-56 w-full bg-[#0D0A1A] overflow-hidden border-b border-white/10">
+                <img
+                  src={activeOutcome.image}
+                  alt={activeOutcome.imageAlt}
+                  width={800}
+                  height={534}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover opacity-90"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#140F26] via-[#140F26]/30 to-transparent" />
+                <div className="absolute bottom-3 left-5 right-5 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-white">{activeOutcome.label}</span>
+                  <span className="px-2 py-0.5 rounded-[4px] bg-amber-400/20 border border-amber-300/30 text-amber-200 text-[11px] font-bold">
+                    Included on All Plans
+                  </span>
+                </div>
               </div>
               <div className="p-6 space-y-5">
                 <p className="text-sm text-slate-300 leading-relaxed">{activeOutcome.summary}</p>
@@ -1026,19 +1112,19 @@ const LandingContent: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {[
               {
-                img: '/landing-onboarding.jpg',
+                img: '/landing-onboarding.webp',
                 tag: 'CAMPUS ADMISSIONS',
                 title: 'Frictionless student onboarding',
                 desc: 'Applicants apply from their phone, take CBT screening exams, and get admitted without queues.',
               },
               {
-                img: '/landing-bursary.jpg',
+                img: '/landing-bursary.webp',
                 tag: 'SCHOOL BURSARY',
                 title: 'Transparent fee & bank transfer tracking',
                 desc: 'Accept Paystack payments or direct bank transfer receipts with automatic reconciliation.',
               },
               {
-                img: '/landing-portal.jpg',
+                img: '/landing-portal.webp',
                 tag: 'STUDENT EXPERIENCE',
                 title: 'A modern portal students love using',
                 desc: 'Course registration, results, attendance, and official receipts — all under your school crest.',
@@ -1052,10 +1138,10 @@ const LandingContent: React.FC = () => {
                   <img
                     src={card.img}
                     alt={card.title}
+                    width={720}
+                    height={480}
                     loading="lazy"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = '/portal-hero.jpg';
-                    }}
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                   <span className="absolute top-3 left-3 px-2 py-0.5 rounded-[4px] bg-[#0D0A1A]/85 text-[#DDD6FE] text-[10px] font-bold tracking-wider uppercase">
@@ -1507,6 +1593,7 @@ const LandingContent: React.FC = () => {
           </div>
         </div>
       </section>
+      </main>
 
       {/* ─── FOOTER (Deep Obsidian Purple) ─── */}
       <footer className="bg-[#0A0714] text-slate-300 pt-16 pb-10 px-5 sm:px-8 lg:px-10 border-t border-violet-950/70">
@@ -1515,8 +1602,12 @@ const LandingContent: React.FC = () => {
             <div className="lg:col-span-4 space-y-4">
               <div className="flex items-center gap-2.5 text-white">
                 <img
-                  src="/onecampusos-logo.png"
+                  src="/onecampusos-logo.webp"
                   alt="OneCampusOS"
+                  width={180}
+                  height={35}
+                  loading="lazy"
+                  decoding="async"
                   className="h-9 w-auto object-contain brightness-0 invert"
                 />
               </div>
