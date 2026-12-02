@@ -12,6 +12,7 @@ import {
   Modal,
   Select,
   Input,
+  Checkbox,
 } from '@campusone/ui';
 import {
   MessageSquare,
@@ -80,6 +81,7 @@ export interface OfficialNotice {
   signedBy: string;
   bodyContent: string;
   pinned: boolean;
+  showOnPublicPortal?: boolean;
   viewsCount: number;
 }
 
@@ -111,7 +113,7 @@ export interface NotificationTrigger {
 export const CommunicationsView: React.FC = () => {
   const { tab } = useParams<{ tab?: string }>();
   const navigate = useNavigate();
-  const { session, isDense, recordAudit, schoolProfile, activeCollegeId, addNotification } = useApp();
+  const { session, isDense, recordAudit, schoolProfile, updateSchoolProfile, activeCollegeId, addNotification } = useApp();
   const isStaff = session.activeRole !== 'STU' && session.activeRole !== 'SPON';
   const isStudent = !isStaff;
   const { showToast } = useToast();
@@ -398,6 +400,7 @@ export const CommunicationsView: React.FC = () => {
   const [newNoticeCategory, setNewNoticeCategory] = useState<'Academic' | 'Clinical Posting' | 'Bursary' | 'Holidays & Resumption' | 'General'>('Academic');
   const [newNoticeAudience, setNewNoticeAudience] = useState('All Registered Students & Faculty');
   const [newNoticeBody, setNewNoticeBody] = useState('');
+  const [newNoticePublicPortal, setNewNoticePublicPortal] = useState(true);
 
   /* ─── RECIPIENT COUNT CALCULATOR (REAL COUNTS ONLY — ZERO HARDCODED NUMBERS) ─── */
   const audienceCount = useMemo(() => {
@@ -499,7 +502,7 @@ export const CommunicationsView: React.FC = () => {
     }
 
     const newNotice: OfficialNotice = {
-      id: `not-0${notices.length + 1}`,
+      id: `not-${Date.now()}`,
       memoRef: `${schoolProfile?.institutionAcronym || activeCollegeId.toUpperCase()}/CIR/${new Date().getFullYear()}/0${notices.length + 45}`,
       title: newNoticeTitle.trim(),
       priority: newNoticePriority,
@@ -509,10 +512,26 @@ export const CommunicationsView: React.FC = () => {
       signedBy: session.fullName || 'Office of the Registrar',
       bodyContent: newNoticeBody.trim(),
       pinned: false,
+      showOnPublicPortal: newNoticePublicPortal,
       viewsCount: 1,
     };
 
     setNotices((prev) => [newNotice, ...prev]);
+    if (newNoticePublicPortal) {
+      const existingPublic = Array.isArray(schoolProfile?.portalNotices) ? schoolProfile.portalNotices : [];
+      const nextPublic = [
+        {
+          id: newNotice.id,
+          unit: newNotice.category || 'Office of the Registrar',
+          badge: newNotice.targetAudience || `${schoolProfile?.activeSession || 'Current'} Session`,
+          title: newNotice.title,
+          body: newNotice.bodyContent,
+          publishedDate: newNotice.publishedDate,
+        },
+        ...existingPublic.filter((p) => p.id !== newNotice.id),
+      ];
+      void updateSchoolProfile({ portalNotices: nextPublic }).catch(() => {});
+    }
     recordAudit('OFFICIAL_NOTICE_PUBLISHED', 'ACADEMIC_CIRCULAR', newNotice.memoRef);
     if (addNotification) {
       addNotification({
@@ -557,6 +576,10 @@ export const CommunicationsView: React.FC = () => {
   const handleConfirmDeleteNotice = () => {
     if (!deletingNotice) return;
     setNotices((prev) => prev.filter((n) => n.id !== deletingNotice.id));
+    if (Array.isArray(schoolProfile?.portalNotices) && schoolProfile.portalNotices.some((p) => p.id === deletingNotice.id)) {
+      const nextPublic = schoolProfile.portalNotices.filter((p) => p.id !== deletingNotice.id);
+      void updateSchoolProfile({ portalNotices: nextPublic }).catch(() => {});
+    }
     if (selectedNoticeForView?.id === deletingNotice.id) {
       setSelectedNoticeForView(null);
     }
@@ -1323,6 +1346,18 @@ export const CommunicationsView: React.FC = () => {
               placeholder="Type the full text of the official administrative directive..."
               className="w-full p-2.5 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
             />
+          </div>
+
+          <div className="p-3 rounded-[4px] border border-slate-200 bg-slate-50/70">
+            <Checkbox
+              id="publish-public-portal-notice"
+              checked={newNoticePublicPortal}
+              onChange={(checked) => setNewNoticePublicPortal(checked)}
+              label="Also show on Public Portal Homepage (General Notices)"
+            />
+            <p className="text-[11px] text-slate-500 mt-1 pl-6">
+              When checked, prospective applicants and visitors see this notice in the General Notices modal on your school&apos;s public homepage.
+            </p>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">

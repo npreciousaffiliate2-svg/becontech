@@ -244,7 +244,7 @@ export const PortalHomeView: React.FC = () => {
         </div>
       </main>
 
-      {/* General Notice Modal */}
+      {/* General Notice Modal (100% Dynamic Per School) */}
       <Modal
         isOpen={isNoticeModalOpen}
         onClose={() => setIsNoticeModalOpen(false)}
@@ -252,41 +252,39 @@ export const PortalHomeView: React.FC = () => {
         description={`Official notices for the ${sessionYear} academic session.`}
         size="lg"
       >
-        <div className="space-y-6 text-xs text-slate-700 leading-relaxed">
-          <div className="space-y-1.5 pb-5 border-b border-slate-200">
-            <div className="flex items-center justify-between text-[11px] text-slate-500">
-              <span className="font-semibold uppercase text-slate-700">Admissions Unit</span>
-              <span>{sessionYear} Session</span>
+        <div className="space-y-5 text-xs text-slate-700 leading-relaxed">
+          {Array.isArray(schoolProfile?.portalNotices) && schoolProfile.portalNotices.length > 0 ? (
+            <div className="divide-y divide-slate-200">
+              {schoolProfile.portalNotices.map((notice) => (
+                <div key={notice.id} className="space-y-1.5 py-4 first:pt-0 last:pb-0">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span className="font-semibold uppercase text-slate-700">
+                      {notice.unit || 'Office of the Registrar'}
+                    </span>
+                    <span>{notice.badge || notice.publishedDate || `${sessionYear} Session`}</span>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900">{notice.title}</h3>
+                  <div className="text-xs text-slate-600 whitespace-pre-line leading-relaxed">
+                    {notice.body}
+                  </div>
+                </div>
+              ))}
             </div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Online Admission Application &amp; CBT Screening
-            </h3>
-            <p>
-              Prospective candidates seeking admission into accredited programmes should complete the Online Application Form, print their application slip, and await official CBT screening dates.
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] text-slate-500">
-              <span className="font-semibold uppercase text-slate-700">Registry &amp; ICT</span>
-              <span>Newly Admitted Trainees</span>
+          ) : (
+            <div className="p-6 text-center rounded-[4px] border border-dashed border-slate-200 bg-slate-50/70 space-y-1.5">
+              <p className="text-sm font-bold text-slate-900">No Public Notices Yet</p>
+              <p className="text-xs text-slate-600 max-w-md mx-auto">
+                No public announcements have been published for the {sessionYear} academic session yet. Check back soon or contact the school admissions office.
+              </p>
             </div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Steps for Newly Admitted Students
-            </h3>
-            <ol className="list-decimal list-inside space-y-1 text-slate-600">
-              <li>Click Check Admission Status on the portal homepage and enter your Application Number.</li>
-              <li>Once confirmed admitted, click Login to sign in with your registered email and password.</li>
-              <li>Print your Provisional Admission Letter and settle your Acceptance Fee.</li>
-              <li>Once cleared, your Matriculation Number and course registration modules will be activated.</li>
-            </ol>
-          </div>
+          )}
 
-          <div className="flex justify-end pt-2">
+          <div className="flex justify-end pt-2 border-t border-slate-100">
             <Button
               variant="primary"
               size="sm"
-              className="bg-[#0F7640] hover:bg-[#093322] rounded-[4px]"
+              style={{ backgroundColor: primaryColor, borderColor: primaryColor }}
+              className="rounded-[4px] text-white"
               onClick={() => setIsNoticeModalOpen(false)}
             >
               Close

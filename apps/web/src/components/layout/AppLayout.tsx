@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar.tsx';
 import { Topbar } from './Topbar.tsx';
 import { PortalHomeView } from '../../views/PortalHomeView.tsx';
@@ -11,6 +11,7 @@ import { ShieldAlert, LogOut, Wrench, RefreshCw, Clock, Phone, Mail, Megaphone, 
 
 export const AppLayout: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [platformNotice, setPlatformNotice] = useState<{ id: string; title: string; body: string; severity: string } | null>(null);
@@ -21,6 +22,7 @@ export const AppLayout: React.FC = () => {
     session,
     persona,
     schoolProfile,
+    schoolSubscription,
     activeCollegeId,
     updateSchoolProfile,
     isSuperAdmin,
@@ -28,6 +30,28 @@ export const AppLayout: React.FC = () => {
     isAuthenticated,
     signOut,
   } = useApp();
+
+  const trialDaysLeft = React.useMemo(() => {
+    if (!schoolSubscription || schoolSubscription.status !== 'TRIAL' || !schoolSubscription.currentPeriodEnd) {
+      return null;
+    }
+    const diffMs = new Date(schoolSubscription.currentPeriodEnd).getTime() - Date.now();
+    return Math.ceil(diffMs / 86400000);
+  }, [schoolSubscription]);
+
+  const isTrialExpired = Boolean(
+    schoolSubscription &&
+      schoolSubscription.status === 'TRIAL' &&
+      trialDaysLeft !== null &&
+      trialDaysLeft <= 0
+  );
+  const isSubscriptionSuspended = schoolSubscription?.status === 'SUSPENDED';
+  const isSubscriptionLocked =
+    (isTrialExpired || isSubscriptionSuspended) && !Boolean(hqImpersonatedBy);
+  const canManageBilling =
+    isSuperAdmin || session.activeRole === 'SADMIN' || String(session.activeRole) === 'ICT';
+  const isOnBillingOrSupportRoute =
+    location.pathname.startsWith('/settings/billing') || location.pathname.startsWith('/support');
 
   // Fetch active HQ platform broadcast for School Admins (strictly filtered by RLS to all schools or this school)
   useEffect(() => {
@@ -389,7 +413,68 @@ export const AppLayout: React.FC = () => {
               </button>
             </div>
           )}
-          <Outlet />
+          {schoolSubscription?.status === 'TRIAL' &&
+            trialDaysLeft !== null &&
+            trialDaysLeft > 0 &&
+            canManageBilling && (
+              <div className="mb-4 px-4 py-2.5 rounded-[4px] border border-amber-200 bg-amber-50/90 text-amber-950 text-xs flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Clock className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>
+                    <strong>14-Day Free Trial:</strong>{' '}
+                    {trialDaysLeft} {trialDaysLeft === 1 ? 'day' : 'days'} remaining (ends{' '}
+                    {schoolSubscription.currentPeriodEnd?.slice(0, 10)}). Upgrade anytime to keep uninterrupted access.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/settings/billing')}
+                  className="px-3 py-1 rounded-[4px] bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] shrink-0 cursor-pointer"
+                >
+                  Upgrade Plan
+                </button>
+              </div>
+            )}
+
+          {isSubscriptionLocked && !isOnBillingOrSupportRoute ? (
+            <div className="max-w-xl mx-auto my-10 bg-white border border-slate-200 rounded-[4px] p-6 shadow-sm text-center space-y-4">
+              <div className="w-12 h-12 mx-auto rounded-[4px] bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center">
+                <Clock className="w-6 h-6" />
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  {isSubscriptionSuspended
+                    ? 'School Portal Subscription Paused'
+                    : 'Your 14-Day Free Trial Has Ended'}
+                </h2>
+                <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
+                  {canManageBilling
+                    ? 'All your school data, students, and settings are safely preserved. Activate a subscription plan in Billing to restore full portal access immediately.'
+                    : 'This school portal is temporarily paused pending subscription renewal. Please contact your school administration.'}
+                </p>
+              </div>
+              {canManageBilling && (
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/settings/billing')}
+                    className="px-4 py-2 rounded-[4px] bg-[var(--brand-primary,#0F7640)] text-white text-xs font-bold hover:opacity-95 cursor-pointer"
+                  >
+                    Activate Subscription Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/support')}
+                    className="px-4 py-2 rounded-[4px] border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                  >
+                    Contact Support
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </div>
       </main>
     </div>

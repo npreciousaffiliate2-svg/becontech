@@ -1,5 +1,14 @@
 import { supabase } from './supabase.ts';
 
+export interface PortalPublicNotice {
+  id: string;
+  unit: string;
+  badge?: string;
+  title: string;
+  body: string;
+  publishedDate: string;
+}
+
 export interface ResolvedTenantInfo {
   collegeId: string;
   institutionName: string;
@@ -30,6 +39,7 @@ export interface ResolvedTenantInfo {
   portalHeroSubtitle?: string | null;
   portalHeroImageUrl?: string | null;
   portalEntryRequirements?: string | null;
+  portalNotices?: PortalPublicNotice[] | null;
 }
 
 const TENANT_STORAGE_KEY = 'campusone_active_college_id';

@@ -934,6 +934,7 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .maybeSingle();
 
+    const trialEndsAt = new Date(Date.now() + 14 * 86400000);
     await admin.from('school_subscriptions').upsert({
       id: `sub-${rawSlug}`,
       college_id: rawSlug,
@@ -941,7 +942,7 @@ Deno.serve(async (req: Request) => {
       status: 'TRIAL',
       billing_cycle: starterPlan?.billing_cycle || 'TERMLY',
       amount_kobo: starterPlan?.price_kobo || 15000000,
-      current_period_end: new Date(Date.now() + 14 * 86400000).toISOString(),
+      current_period_end: trialEndsAt.toISOString(),
       notes: 'Self-serve 14-day trial provisioned via OneCampusOS website',
       updated_at: new Date().toISOString(),
     });
@@ -958,6 +959,39 @@ Deno.serve(async (req: Request) => {
       converted_college_id: rawSlug,
       notes: 'Self-onboarded directly from OneCampusOS landing page',
     });
+
+    // 5. Send automatic branded Welcome Email via Resend (non-blocking)
+    try {
+      const { data: hqCfg } = await admin.from('hq_settings').select('resend_api_key, sender_email, sender_name').limit(1).maybeSingle();
+      const resendKey = (hqCfg as any)?.resend_api_key || Deno.env.get('RESEND_API_KEY') || '';
+      if (resendKey) {
+        const fromEmail = (hqCfg as any)?.sender_email || 'onboarding@onecampusos.useoneid.com';
+        const fromName = (hqCfg as any)?.sender_name || 'OneCampusOS';
+        const loginUrl = `https://${rawSlug}.onecampusos.useoneid.com/login`;
+        await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: `${fromName} <${fromEmail}>`,
+            to: [adminEmail],
+            subject: `Welcome to OneCampusOS — ${institutionName} Portal Is Live`,
+            html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6">
+              <h2 style="margin:0 0 12px;color:#6D28D9">Welcome to OneCampusOS</h2>
+              <p>Hello <strong>${adminName}</strong>,</p>
+              <p>Your school portal for <strong>${institutionName}</strong> is now live with a <strong>14-day free trial</strong> (active through ${trialEndsAt.toISOString().slice(0, 10)}).</p>
+              <p style="margin:18px 0"><a href="${loginUrl}" style="display:inline-block;padding:10px 18px;background:#6D28D9;color:#ffffff;text-decoration:none;border-radius:4px;font-weight:700">Open Your School Portal</a></p>
+              <p style="font-size:13px;color:#475569"><strong>Portal URL:</strong> ${loginUrl}<br/><strong>Admin Email:</strong> ${adminEmail}</p>
+              <p style="font-size:12px;color:#64748b">Sign in to upload your school crest, set your brand colors, add departments, and start accepting applications.</p>
+            </div>`,
+          }),
+        });
+      }
+    } catch {
+      // Non-blocking: school provisioning succeeds even if email gateway is not yet configured
+    }
 
     return json(201, {
       success: true,

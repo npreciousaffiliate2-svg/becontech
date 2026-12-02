@@ -20,6 +20,7 @@ import {
   applyTenantBrandColors,
   getCachedTenantInfo,
   cacheTenantInfo,
+  type PortalPublicNotice,
 } from '../lib/tenant.ts';
 import { setTenantUseOneIdConfig } from '../lib/useOneIdService.ts';
 
@@ -89,7 +90,18 @@ export interface SchoolProfile {
   portalHeroSubtitle?: string;
   portalHeroImageUrl?: string;
   portalEntryRequirements?: string;
+  portalNotices?: PortalPublicNotice[];
   enabledModules?: string[];
+}
+
+export interface SchoolSubscriptionInfo {
+  id: string;
+  collegeId: string;
+  planId: string | null;
+  status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED';
+  billingCycle: string;
+  amountKobo: number;
+  currentPeriodEnd: string | null;
 }
 
 export interface DepartmentItem {
@@ -213,6 +225,7 @@ export interface AppContextType {
   switchTenant: (collegeId: string) => void;
   institutionProfile: InstitutionProfileConfig;
   schoolProfile: SchoolProfile;
+  schoolSubscription: SchoolSubscriptionInfo | null;
   updateSchoolProfile: (updates: Partial<SchoolProfile>) => Promise<void>;
   addAcademicLevel: (levelName: string) => void;
   removeAcademicLevel: (levelName: string) => void;
@@ -1006,6 +1019,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     cid === 'bethsaida' ? base : `${base}_${cid}`;
 
   const [activeCollegeId, setActiveCollegeIdState] = useState<string>(() => getActiveCollegeId());
+  const [schoolSubscription, setSchoolSubscription] = useState<SchoolSubscriptionInfo | null>(null);
   const [schoolProfile, setSchoolProfileState] = useState<SchoolProfile>(() => {
     const cid = getActiveCollegeId();
     const cached = getCachedTenantInfo(cid === '__resolving__' ? undefined : cid);
@@ -1365,6 +1379,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           portalHeroSubtitle: t.portal_hero_subtitle || '',
           portalHeroImageUrl: t.portal_hero_image_url || '',
           portalEntryRequirements: t.portal_entry_requirements || '',
+          portalNotices: Array.isArray(t.portal_notices) ? t.portal_notices : [],
           enabledModules: Array.isArray(t.enabled_modules) ? t.enabled_modules : undefined,
         };
       });
@@ -1433,6 +1448,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               portalHeroSubtitle: (hostTenant.portalHeroSubtitle || '').trim(),
               portalHeroImageUrl: (hostTenant.portalHeroImageUrl || '').trim(),
               portalEntryRequirements: (hostTenant.portalEntryRequirements || '').trim(),
+              portalNotices: Array.isArray(hostTenant.portalNotices) ? hostTenant.portalNotices : [],
             };
           });
         }
@@ -1481,7 +1497,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         console.warn('[CampusOne] Public branding unavailable:', err);
       }
       try {
-        const [ledgersRes, receiptsRes, auditsRes, profilesRes, tenantRes, notifsRes, ticketsRes] = await Promise.all([
+        const [ledgersRes, receiptsRes, auditsRes, profilesRes, tenantRes, notifsRes, ticketsRes, subRes] = await Promise.all([
           supabase.from('student_ledgers').select('*').eq('college_id', resolvedCollegeId).order('created_at', { ascending: false }),
           supabase.from('official_receipts').select('*').eq('college_id', resolvedCollegeId).order('paid_at', { ascending: false }),
           supabase.from('audit_logs').select('*').eq('college_id', resolvedCollegeId).order('timestamp', { ascending: false }),
@@ -1489,9 +1505,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           supabase.from('tenant_settings').select('*').eq('college_id', resolvedCollegeId).maybeSingle(),
           supabase.from('notifications').select('*').eq('college_id', resolvedCollegeId).order('created_at', { ascending: false }),
           supabase.from('support_tickets').select('*').eq('college_id', resolvedCollegeId).order('created_at', { ascending: false }),
+          supabase.from('school_subscriptions').select('*').eq('college_id', resolvedCollegeId).maybeSingle(),
         ]);
 
         if (tenantRes.data) applyTenantRow(tenantRes.data);
+        if (subRes.data) {
+          const s = subRes.data as any;
+          setSchoolSubscription({
+            id: s.id,
+            collegeId: s.college_id,
+            planId: s.plan_id || null,
+            status: (String(s.status || 'ACTIVE').toUpperCase() as SchoolSubscriptionInfo['status']),
+            billingCycle: s.billing_cycle || 'TERMLY',
+            amountKobo: Number(s.amount_kobo || 0),
+            currentPeriodEnd: s.current_period_end || null,
+          });
+        } else {
+          setSchoolSubscription(null);
+        }
 
         await hydrateProfiles();
 
@@ -1914,6 +1945,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updates.portalHeroSubtitle !== undefined) payload.portal_hero_subtitle = updates.portalHeroSubtitle;
       if (updates.portalHeroImageUrl !== undefined) payload.portal_hero_image_url = updates.portalHeroImageUrl;
       if (updates.portalEntryRequirements !== undefined) payload.portal_entry_requirements = updates.portalEntryRequirements;
+      if (updates.portalNotices !== undefined) payload.portal_notices = updates.portalNotices;
 
       const { data: savedRows, error } = await supabase
         .from('tenant_settings')
@@ -2756,6 +2788,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         switchTenant,
         institutionProfile,
         schoolProfile,
+        schoolSubscription,
         updateSchoolProfile,
         addAcademicLevel,
         removeAcademicLevel,

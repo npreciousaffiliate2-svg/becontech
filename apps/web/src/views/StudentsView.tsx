@@ -33,6 +33,7 @@ import {
   Layers,
   GraduationCap,
   Download,
+  Upload,
   ShieldCheck,
   Fingerprint,
 } from 'lucide-react';
@@ -173,6 +174,205 @@ export const StudentsView: React.FC = () => {
   };
   const [statusStudent, setStatusStudent] = useState<Student | null>(null);
   const [isNewStudentOpen, setIsNewStudentOpen] = useState(false);
+
+  // Bulk Student CSV Import State
+  const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
+  const [csvImportFileName, setCsvImportFileName] = useState('');
+  const [csvParsedRows, setCsvParsedRows] = useState<
+    Array<{
+      rowNum: number;
+      valid: boolean;
+      error?: string;
+      student?: Student;
+      rawName: string;
+      rawEmail: string;
+      rawMatric: string;
+      rawDept: string;
+      rawLevel: string;
+    }>
+  >([]);
+
+  const parseCsvLine = (line: string): string[] => {
+    const out: string[] = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === ',' && !inQuotes) {
+        out.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  };
+
+  const handleDownloadCsvTemplate = () => {
+    const sampleDept = (departments || []).find((d) => !d.isArchived);
+    const deptCode = sampleDept?.code || 'GEN';
+    const progName = sampleDept?.programmes?.[0]?.name || sampleDept?.name || 'General Studies';
+    const csvContent = [
+      'Full Name,Email,Phone,Gender,Department Code,Programme,Level,Matric Number',
+      `"Amina Adebayo","amina.adebayo@example.com","+2348030001111","Female","${deptCode}","${progName}","100 Level",""`,
+    ].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(schoolProfile?.institutionAcronym || 'school').toLowerCase()}-students-import-template.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCsvFileSelected = (file: File | null) => {
+    if (!file) return;
+    setCsvImportFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '').replace(/^\uFEFF/, '');
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length < 2) {
+        setCsvParsedRows([]);
+        showToast({
+          type: 'warning',
+          title: 'Empty CSV File',
+          message: 'Include a header row and at least one student row.',
+        });
+        return;
+      }
+
+      const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const colIdx = (keys: string[]) => headers.findIndex((h) => keys.some((k) => h.includes(k)));
+      const idxName = colIdx(['fullname', 'name', 'student']);
+      const idxEmail = colIdx(['email']);
+      const idxPhone = colIdx(['phone', 'mobile', 'tel']);
+      const idxGender = colIdx(['gender', 'sex']);
+      const idxDept = colIdx(['department', 'dept']);
+      const idxProg = colIdx(['programme', 'program', 'course']);
+      const idxLevel = colIdx(['level', 'class', 'year']);
+      const idxMatric = colIdx(['matric', 'regno', 'admissionno']);
+
+      const existingEmails = new Set(students.map((s) => (s.email || '').toLowerCase()));
+      const existingMatrics = new Set(students.map((s) => (s.matricNumber || '').toLowerCase()));
+      const seenEmails = new Set<string>();
+      const seenMatrics = new Set<string>();
+      const year = new Date().getFullYear();
+      const activeDepts = (departments || []).filter((d) => !d.isArchived);
+
+      const parsed = lines.slice(1).map((line, i) => {
+        const cols = parseCsvLine(line);
+        const fullName = idxName >= 0 ? cols[idxName] || '' : cols[0] || '';
+        const email = (idxEmail >= 0 ? cols[idxEmail] || '' : cols[1] || '').toLowerCase();
+        const phone = idxPhone >= 0 ? cols[idxPhone] || '' : cols[2] || '';
+        const rawGender = (idxGender >= 0 ? cols[idxGender] || '' : cols[3] || '').toLowerCase();
+        const gender: 'Female' | 'Male' = rawGender.startsWith('m') ? 'Male' : 'Female';
+        const rawDept = idxDept >= 0 ? cols[idxDept] || '' : cols[4] || '';
+        const rawProg = idxProg >= 0 ? cols[idxProg] || '' : cols[5] || '';
+        const level = (idxLevel >= 0 ? cols[idxLevel] || '' : cols[6] || '') || '100 Level';
+        const rawMatric = idxMatric >= 0 ? cols[idxMatric] || '' : cols[7] || '';
+
+        const matchedDept = activeDepts.find(
+          (d) =>
+            d.code.toLowerCase() === rawDept.toLowerCase() ||
+            d.name.toLowerCase() === rawDept.toLowerCase()
+        );
+        const deptCode = matchedDept?.code || rawDept.toUpperCase() || activeDepts[0]?.code || 'GEN';
+        const deptName = matchedDept?.name || rawDept || activeDepts[0]?.name || 'General Studies';
+        const programme = rawProg || matchedDept?.programmes?.[0]?.name || deptName;
+        const matricNumber =
+          rawMatric || `${deptCode}/${year}/${String(students.length + i + 1).padStart(4, '0')}`;
+
+        if (!fullName) {
+          return { rowNum: i + 2, valid: false, error: 'Missing Full Name', rawName: fullName, rawEmail: email, rawMatric: matricNumber, rawDept: deptCode, rawLevel: level };
+        }
+        if (!email || !email.includes('@')) {
+          return { rowNum: i + 2, valid: false, error: 'Invalid Email', rawName: fullName, rawEmail: email, rawMatric: matricNumber, rawDept: deptCode, rawLevel: level };
+        }
+        if (existingEmails.has(email) || seenEmails.has(email)) {
+          return { rowNum: i + 2, valid: false, error: 'Duplicate Email', rawName: fullName, rawEmail: email, rawMatric: matricNumber, rawDept: deptCode, rawLevel: level };
+        }
+        if (existingMatrics.has(matricNumber.toLowerCase()) || seenMatrics.has(matricNumber.toLowerCase())) {
+          return { rowNum: i + 2, valid: false, error: 'Duplicate Matric No.', rawName: fullName, rawEmail: email, rawMatric: matricNumber, rawDept: deptCode, rawLevel: level };
+        }
+
+        seenEmails.add(email);
+        seenMatrics.add(matricNumber.toLowerCase());
+
+        const student: Student = {
+          id: `stu-imp-${Date.now()}-${i}`,
+          matricNumber,
+          fullName,
+          email,
+          phone: phone || '+234',
+          gender,
+          stateOfOrigin: 'Oyo State',
+          lga: 'Ibadan North',
+          departmentCode: deptCode,
+          department: deptName,
+          programmeCode: `${deptCode}-1`,
+          programme,
+          level,
+          session: schoolProfile?.activeSession || '2026/2027',
+          bloodGroup: 'O+',
+          genotype: 'AA',
+          hepatitisBStatus: 'PENDING',
+          clinicalClearance: 'PENDING',
+          cgpa: 0,
+          academicStanding: 'Good Standing',
+          feesStatus: 'OVERDUE',
+          status: 'ACTIVE',
+          dateEnrolled: new Date().toISOString().slice(0, 10),
+        };
+
+        return {
+          rowNum: i + 2,
+          valid: true,
+          student,
+          rawName: fullName,
+          rawEmail: email,
+          rawMatric: matricNumber,
+          rawDept: deptCode,
+          rawLevel: level,
+        };
+      });
+
+      setCsvParsedRows(parsed);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleConfirmBulkImport = () => {
+    const validStudents = csvParsedRows.filter((r) => r.valid && r.student).map((r) => r.student!);
+    if (validStudents.length === 0) {
+      showToast({ type: 'warning', title: 'No Valid Rows', message: 'Fix the CSV errors and upload again.' });
+      return;
+    }
+    setStudents((prev) => [...validStudents, ...prev]);
+    recordAudit('STUDENTS_BULK_IMPORTED', 'SIS_STUDENT', `CSV_${validStudents.length}`, {
+      importedCount: validStudents.length,
+      fileName: csvImportFileName,
+    });
+    showToast({
+      type: 'success',
+      title: 'Students Imported',
+      message: `Successfully imported ${validStudents.length} student records into the directory.`,
+    });
+    setIsBulkImportOpen(false);
+    setCsvParsedRows([]);
+    setCsvImportFileName('');
+  };
 
   // Edit & Delete Student State
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
@@ -845,6 +1045,18 @@ export const StudentsView: React.FC = () => {
                 }}
               >
                 Print ID Card
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Upload className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  setCsvParsedRows([]);
+                  setCsvImportFileName('');
+                  setIsBulkImportOpen(true);
+                }}
+              >
+                Import CSV
               </Button>
               <Button
                 size="sm"
@@ -2605,6 +2817,117 @@ export const StudentsView: React.FC = () => {
             </div>
           );
         })()}
+      </Modal>
+
+      {/* ─── BULK STUDENT CSV IMPORT MODAL ─── */}
+      <Modal
+        isOpen={isBulkImportOpen}
+        onClose={() => setIsBulkImportOpen(false)}
+        title="Bulk Import Students (CSV)"
+        description="Upload a CSV spreadsheet to migrate existing students into this school's directory in one click."
+        size="xl"
+      >
+        <div className="space-y-4 text-xs">
+          <div className="p-3.5 rounded-[4px] border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="font-bold text-slate-900">Step 1: Download the CSV Template</p>
+              <p className="text-[11px] text-slate-600">
+                Columns: Full Name, Email, Phone, Gender, Department Code, Programme, Level, Matric Number (optional).
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<Download className="w-3.5 h-3.5" />}
+              onClick={handleDownloadCsvTemplate}
+            >
+              Download Template
+            </Button>
+          </div>
+
+          <label className="block p-5 rounded-[4px] border-2 border-dashed border-slate-300 hover:border-[var(--brand-primary,#0F7640)] bg-white text-center cursor-pointer transition-colors">
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={(e) => handleCsvFileSelected(e.target.files?.[0] || null)}
+            />
+            <Upload className="w-6 h-6 text-slate-400 mx-auto mb-2" />
+            <p className="font-bold text-slate-900">
+              {csvImportFileName ? `Selected: ${csvImportFileName}` : 'Step 2: Click to choose a .csv file'}
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Every row is validated for duplicates and required fields before saving.
+            </p>
+          </label>
+
+          {csvParsedRows.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-bold text-slate-800">
+                  Preview ({csvParsedRows.length} rows parsed)
+                </span>
+                <div className="flex items-center gap-2">
+                  <Badge variant="success" size="sm">
+                    {csvParsedRows.filter((r) => r.valid).length} Valid
+                  </Badge>
+                  {csvParsedRows.some((r) => !r.valid) && (
+                    <Badge variant="danger" size="sm">
+                      {csvParsedRows.filter((r) => !r.valid).length} Skipped (Errors)
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <div className="max-h-64 overflow-auto border border-slate-200 rounded-[4px]">
+                <table className="w-full text-left border-collapse text-[11px]">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+                    <tr>
+                      <th className="py-2 px-3 font-semibold">Row</th>
+                      <th className="py-2 px-3 font-semibold">Full Name</th>
+                      <th className="py-2 px-3 font-semibold">Email</th>
+                      <th className="py-2 px-3 font-semibold">Matric No.</th>
+                      <th className="py-2 px-3 font-semibold">Dept / Level</th>
+                      <th className="py-2 px-3 font-semibold">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {csvParsedRows.slice(0, 50).map((row) => (
+                      <tr key={row.rowNum}>
+                        <td className="py-2 px-3 text-slate-500">#{row.rowNum}</td>
+                        <td className="py-2 px-3 font-semibold text-slate-900">{row.rawName || '—'}</td>
+                        <td className="py-2 px-3 text-slate-600">{row.rawEmail || '—'}</td>
+                        <td className="py-2 px-3 text-slate-700">{row.rawMatric}</td>
+                        <td className="py-2 px-3 text-slate-600">
+                          {row.rawDept} · {row.rawLevel}
+                        </td>
+                        <td className="py-2 px-3">
+                          {row.valid ? (
+                            <Badge variant="success" size="sm">Ready</Badge>
+                          ) : (
+                            <Badge variant="danger" size="sm">{row.error}</Badge>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+            <Button variant="secondary" size="sm" onClick={() => setIsBulkImportOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={csvParsedRows.filter((r) => r.valid).length === 0}
+              onClick={handleConfirmBulkImport}
+            >
+              Import {csvParsedRows.filter((r) => r.valid).length} Valid Students
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
