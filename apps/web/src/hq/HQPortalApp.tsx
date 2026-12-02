@@ -70,6 +70,7 @@ import { HQSchoolInspectorModal } from './HQSchoolInspectorModal.tsx';
 import { HQAnnouncementsSection } from './HQAnnouncementsSection.tsx';
 import { HQHealthAndUsageSection } from './HQHealthAndUsageSection.tsx';
 import { HQOnboardingPipelineSection } from './HQOnboardingPipelineSection.tsx';
+import { HQOverviewSection } from './HQOverviewSection.tsx';
 
 const SCHOOL_PORTAL_BASE_URL =
   typeof window !== 'undefined' ? window.location.origin : 'https://onecampusos.vercel.app';
@@ -711,12 +712,12 @@ const HQShell: React.FC = () => {
             </button>
           </div>
 
-          {/* Navigation Groups (Exact text-[13px] matching apps/web Sidebar.tsx) */}
+          {/* Navigation Groups */}
           <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
             {navGroups.map((grp) => (
               <div key={grp.group} className="space-y-1">
                 {!isCollapsed && (
-                  <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-emerald-200/55">
+                  <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-emerald-200/60">
                     {grp.group}
                   </p>
                 )}
@@ -733,10 +734,10 @@ const HQShell: React.FC = () => {
                       title={item.label}
                       className={`w-full flex items-center ${
                         isCollapsed ? 'justify-center px-2' : 'justify-between px-3'
-                      } py-2.5 rounded-[4px] text-[13px] font-medium transition-colors cursor-pointer ${
+                      } py-2.5 rounded-[4px] text-[14.5px] font-medium transition-colors cursor-pointer ${
                         active
                           ? 'bg-white/[0.12] text-white font-semibold'
-                          : 'text-emerald-100/80 hover:bg-white/[0.06] hover:text-white'
+                          : 'text-emerald-100/85 hover:bg-white/[0.06] hover:text-white'
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
@@ -744,7 +745,7 @@ const HQShell: React.FC = () => {
                         {!isCollapsed && <span className="truncate">{item.label}</span>}
                       </span>
                       {!isCollapsed && item.badge !== undefined && item.badge > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-[4px] bg-white/15 text-[11px] font-bold text-white">
+                        <span className="px-1.5 py-0.5 rounded-[4px] bg-white/15 text-xs font-bold text-white">
                           {item.badge}
                         </span>
                       )}
@@ -761,7 +762,7 @@ const HQShell: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsCollapsed((v) => !v)}
-            className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-[4px] bg-white/[0.06] hover:bg-white/[0.12] text-[13px] font-medium text-emerald-100 cursor-pointer"
+            className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-[4px] bg-white/[0.06] hover:bg-white/[0.12] text-sm font-medium text-emerald-100 cursor-pointer"
           >
             {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
             {!isCollapsed && <span>Collapse</span>}
@@ -769,9 +770,9 @@ const HQShell: React.FC = () => {
           <button
             type="button"
             onClick={handleSignOut}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[4px] bg-white/[0.08] hover:bg-white/[0.15] text-[13px] font-semibold text-white cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[4px] bg-white/[0.08] hover:bg-white/[0.15] text-sm font-semibold text-white cursor-pointer"
           >
-            <LogOut size={15} />
+            <LogOut size={16} />
             {!isCollapsed && <span>Sign Out</span>}
           </button>
         </div>
@@ -892,131 +893,16 @@ const HQShell: React.FC = () => {
         {/* Full-Width Dashboard Canvas (No max-w-7xl squeeze — exact match to apps/web AppLayout) */}
         <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
           {/* ─── OVERVIEW ─── */}
-          {activeRoute === 'overview' && (
-            <>
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>Institutions</span>
-                    <Building2 size={16} className="text-[#0F7640]" />
-                  </div>
-                  <p className="text-2xl font-bold text-slate-900 mt-1.5">{summary?.totalSchools ?? 0}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">{summary?.activeSchools ?? 0} active</p>
-                </Card>
-                <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>Total Students</span>
-                    <Users size={16} className="text-[#0F7640]" />
-                  </div>
-                  <p className="text-2xl font-bold text-slate-900 mt-1.5">
-                    {(summary?.totalStudents ?? 0).toLocaleString()}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">Across all schools</p>
-                </Card>
-                <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>Portal Accounts</span>
-                    <ShieldCheck size={16} className="text-[#0F7640]" />
-                  </div>
-                  <p className="text-2xl font-bold text-slate-900 mt-1.5">
-                    {(summary?.totalUsers ?? 0).toLocaleString()}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">Admins, staff &amp; students</p>
-                </Card>
-                <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>Fee Volume</span>
-                    <CreditCard size={16} className="text-[#0F7640]" />
-                  </div>
-                  <p className="text-xl font-bold text-slate-900 mt-1.5 truncate">
-                    {formatNaira(summary?.totalRevenueKobo ?? 0)}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">Verified receipts</p>
-                </Card>
-                <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm col-span-2 lg:col-span-1">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>Open Tickets</span>
-                    <LifeBuoy size={16} className="text-amber-600" />
-                  </div>
-                  <p className="text-2xl font-bold text-slate-900 mt-1.5">{summary?.openTickets ?? 0}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Pending across schools</p>
-                </Card>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {schools.map((s) => {
-                  const prof = getInstitutionProfile(s.institution_type);
-                  const logo = getSchoolLogo(s);
-                  return (
-                    <Card key={s.college_id} className="p-4 border border-slate-200 rounded-[4px] shadow-sm flex flex-col justify-between gap-4">
-                      <div className="flex items-start gap-3">
-                        {logo ? (
-                          <img
-                            src={logo}
-                            alt={s.institution_name}
-                            className="w-10 h-10 rounded-[4px] object-contain bg-white border border-slate-200 p-0.5 shrink-0"
-                          />
-                        ) : (
-                          <div
-                            className="w-10 h-10 rounded-[4px] flex items-center justify-center text-white font-bold text-xs shrink-0"
-                            style={{ backgroundColor: s.primary_color || '#0F7640' }}
-                          >
-                            {(s.institution_acronym || s.college_id).slice(0, 4).toUpperCase()}
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-bold text-slate-900 truncate">{s.institution_name}</h3>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                            <Badge variant="primary" size="sm">{prof.label}</Badge>
-                            <Badge variant={s.is_active !== false ? 'success' : 'warning'} size="sm">
-                              {s.is_active !== false ? 'Active' : 'Paused'}
-                            </Badge>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-[4px] border border-slate-100">
-                        <div>
-                          <span className="text-[11px] text-slate-400 block">Students / Logins</span>
-                          <span className="font-semibold text-slate-800">{s.student_count} • {s.user_count}</span>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-slate-400 block">Fee Volume</span>
-                          <span className="font-semibold text-slate-800">{formatNaira(s.revenue_kobo)}</span>
-                        </div>
-                        <div className="col-span-2 flex items-center gap-1.5 pt-1.5 border-t border-slate-200/70 text-slate-600">
-                          <Globe size={12} className="shrink-0 text-slate-400" />
-                          <span className="truncate">{s.custom_domain || `?school=${s.subdomain || s.college_id}`}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <a
-                          href={getSchoolUrl(s)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F7640] hover:underline"
-                        >
-                          <ExternalLink size={13} />
-                          <span>Open School Portal</span>
-                        </a>
-                        {s.college_id !== 'bethsaida' && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            disabled={togglingId === s.college_id}
-                            onClick={() => void handleToggleSchool(s)}
-                          >
-                            {s.is_active !== false ? <PauseCircle size={13} /> : <CheckCircle2 size={13} />}
-                            <span>{s.is_active !== false ? 'Pause' : 'Activate'}</span>
-                          </Button>
-                        )}
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-            </>
+          {activeRoute === 'overview' && snapshot && (
+            <HQOverviewSection
+              snapshot={snapshot}
+              togglingId={togglingId}
+              getSchoolUrl={getSchoolUrl}
+              getSchoolLogo={getSchoolLogo}
+              onInspectSchool={(s) => setInspectSchool(s)}
+              onToggleSchool={(s) => void handleToggleSchool(s)}
+              onNavigate={(route) => setActiveRoute(route)}
+            />
           )}
 
           {/* ─── INSTITUTIONS TABLE ─── */}
