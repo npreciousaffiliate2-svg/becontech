@@ -1,13 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, DatePicker, Modal, Select, Table, Tabs } from '@campusone/ui';
 import { formatNaira, getInstitutionProfile } from '@campusone/contracts';
 import {
   Activity,
+  ArrowUpRight,
   CreditCard,
   Download,
   Eye,
-  Filter,
   Globe,
+  Layers,
   ShieldCheck,
   TrendingUp,
   Users,
@@ -33,6 +34,45 @@ interface HQAnalyticsSectionProps {
 type AnalyticsTab = 'overview' | 'schools' | 'revenue' | 'operations';
 type TimeWindow = 'ALL' | '7D' | '30D' | '90D' | 'CUSTOM';
 type DrillSubTab = 'invoices' | 'users' | 'tickets' | 'events' | 'audits';
+type TrendMetric = 'saas' | 'activity' | 'users';
+
+const CHART_PALETTE = ['#6D28D9', '#0EA5E9', '#10B981', '#F59E0B', '#EC4899', '#6366F1'];
+
+const ROLE_FRIENDLY_LABELS: Record<string, string> = {
+  SADMIN: 'Super Admin',
+  ICT: 'ICT Administrator',
+  PROVOST: 'Provost / Principal',
+  REGISTRAR: 'Registrar',
+  BURSAR: 'Bursar / Finance',
+  HOD: 'Head of Department',
+  LECT: 'Lecturer / Faculty',
+  ADMOFF: 'Admissions Officer',
+  EXAMOFF: 'Exams Officer',
+  CLINIC: 'Clinical Coordinator',
+  LIB: 'Librarian',
+  STU: 'Student',
+  SPON: 'Parent / Sponsor',
+};
+
+function humanizeAuditAction(raw: string): string {
+  const map: Record<string, string> = {
+    SCHOOL_SETTINGS_UPDATED: 'School Settings Updated',
+    USER_CONTACT_UPDATED: 'User Contact Updated',
+    USER_AVATAR_UPDATED: 'User Avatar Updated',
+    USER_LOGIN: 'User Sign-In',
+    SCHOOL_PROVISIONED: 'School Provisioned',
+    HQ_IMPERSONATE_USER: 'HQ Support Impersonation',
+    IMPERSONATION_STARTED: 'Admin Impersonation Started',
+    IMPERSONATION_ENDED: 'Admin Impersonation Ended',
+    ADMISSION_CBT_COMPLETED: 'Entrance CBT Completed',
+    PAYMENT_RECORDED: 'Student Payment Recorded',
+  };
+  if (map[raw]) return map[raw];
+  return String(raw || 'System Action')
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 function isWithinDateRange(
   isoDate: string | null | undefined,
@@ -76,6 +116,20 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
   const [timeWindow, setTimeWindow] = useState<TimeWindow>('ALL');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
+
+  // Apple-style interactive chart states
+  const [mounted, setMounted] = useState(false);
+  const [trendMetric, setTrendMetric] = useState<TrendMetric>('activity');
+  const [hoveredTrendIdx, setHoveredTrendIdx] = useState<number | null>(null);
+  const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
+  const [hoveredAdoptionIdx, setHoveredAdoptionIdx] = useState<number | null>(null);
+  const [hoveredRole, setHoveredRole] = useState<string | null>(null);
+  const [hoveredAuditIdx, setHoveredAuditIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   // School table sub-filters
   const [schoolSearch, setSchoolSearch] = useState('');
@@ -122,7 +176,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
     return map;
   }, [schools]);
 
-  // Scoped datasets (respecting global Institution Scope + Date Window)
+  // Scoped datasets
   const scopedSchools = useMemo(
     () => (schoolScope === 'ALL' ? schools : schools.filter((s) => s.college_id === schoolScope)),
     [schools, schoolScope]
@@ -179,8 +233,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
   );
 
   const scopedLeads = useMemo(
-    () =>
-      allLeads.filter((l) => isWithinDateRange(l.created_at, timeWindow, dateFrom, dateTo)),
+    () => allLeads.filter((l) => isWithinDateRange(l.created_at, timeWindow, dateFrom, dateTo)),
     [allLeads, timeWindow, dateFrom, dateTo]
   );
 
@@ -231,6 +284,66 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
     };
   }, [scopedInvoices, scopedSchools, scopedEvents, scopedTickets]);
 
+  // Stripe-style 12-Month Time Series built 100% from live timestamps
+  const monthlySeries = useMemo(() => {
+    const now = new Date();
+    const months: {
+      key: string;
+      label: string;
+      fullLabel: string;
+      saasKobo: number;
+      activityCount: number;
+      userCount: number;
+    }[] = [];
+
+    for (let i = 11; i >= 0; i -= 1) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      months.push({
+        key,
+        label: d.toLocaleDateString('en-US', { month: 'short' }),
+        fullLabel: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        saasKobo: 0,
+        activityCount: 0,
+        userCount: 0,
+      });
+    }
+
+    const byKey = new Map(months.map((m) => [m.key, m]));
+    const bucketKey = (iso?: string | null) => {
+      if (!iso) return null;
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return null;
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+
+    scopedInvoices.forEach((inv) => {
+      const k = bucketKey(inv.paid_at || inv.created_at || inv.due_date);
+      const bucket = k ? byKey.get(k) : undefined;
+      if (bucket) bucket.saasKobo += Number(inv.amount_kobo || 0);
+    });
+
+    scopedAudits.forEach((a) => {
+      const k = bucketKey(a.timestamp);
+      const bucket = k ? byKey.get(k) : undefined;
+      if (bucket) bucket.activityCount += 1;
+    });
+
+    scopedEvents.forEach((ev) => {
+      const k = bucketKey(ev.created_at);
+      const bucket = k ? byKey.get(k) : undefined;
+      if (bucket) bucket.activityCount += 1;
+    });
+
+    scopedUsers.forEach((u) => {
+      const k = bucketKey(u.created_at);
+      const bucket = k ? byKey.get(k) : undefined;
+      if (bucket) bucket.userCount += 1;
+    });
+
+    return months;
+  }, [scopedInvoices, scopedAudits, scopedEvents, scopedUsers]);
+
   // Overview Breakdown Datasets
   const schoolsByType = useMemo(() => {
     const counts = new Map<string, number>();
@@ -239,17 +352,22 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
       counts.set(label, (counts.get(label) || 0) + 1);
     });
     return Array.from(counts.entries())
-      .map(([label, count]) => ({ label, count, share: pct(count, scopedSchools.length) }))
+      .map(([label, count], idx) => ({
+        label,
+        count,
+        share: pct(count, scopedSchools.length),
+        color: CHART_PALETTE[idx % CHART_PALETTE.length],
+      }))
       .sort((a, b) => b.count - a.count);
   }, [scopedSchools]);
 
   const onboardingFunnel = useMemo(() => {
     const stages: { key: string; label: string; color: string }[] = [
-      { key: 'NEW', label: 'New Inquiries', color: 'bg-slate-600' },
-      { key: 'DEMO_SCHEDULED', label: 'Demo Scheduled', color: 'bg-indigo-600' },
-      { key: 'TRIAL', label: 'Active Trial', color: 'bg-amber-500' },
-      { key: 'CONVERTED', label: 'Converted to School', color: 'bg-emerald-600' },
-      { key: 'LOST', label: 'Closed / Lost', color: 'bg-rose-500' },
+      { key: 'NEW', label: 'New Inquiries', color: '#64748B' },
+      { key: 'DEMO_SCHEDULED', label: 'Demo Scheduled', color: '#4F46E5' },
+      { key: 'TRIAL', label: 'Active Trial', color: '#D97706' },
+      { key: 'CONVERTED', label: 'Converted', color: '#10B981' },
+      { key: 'LOST', label: 'Closed / Lost', color: '#E11D48' },
     ];
     return stages.map((st) => {
       const count = scopedLeads.filter((l) => l.stage === st.key).length;
@@ -261,24 +379,34 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
     const total = scopedSchools.length;
     const items = [
       {
+        short: 'Paystack',
         label: 'Paystack Payments Connected',
         count: scopedSchools.filter((s) => s.integrations_status?.paystack).length,
+        color: '#6D28D9',
       },
       {
+        short: 'Resend',
         label: 'Resend Email Configured',
         count: scopedSchools.filter((s) => s.integrations_status?.email).length,
+        color: '#0EA5E9',
       },
       {
+        short: 'Termii',
         label: 'Termii SMS Configured',
         count: scopedSchools.filter((s) => s.integrations_status?.sms).length,
+        color: '#F59E0B',
       },
       {
+        short: 'UseOneID',
         label: 'UseOneID KYC Enabled',
         count: scopedSchools.filter((s) => s.integrations_status?.useoneid).length,
+        color: '#10B981',
       },
       {
+        short: 'Domain',
         label: 'Custom Domain Verified',
         count: scopedSchools.filter((s) => Boolean(s.custom_domain && s.dns_verified)).length,
+        color: '#6366F1',
       },
     ];
     return items.map((item) => ({ ...item, share: pct(item.count, total) }));
@@ -291,7 +419,13 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
       counts.set(role, (counts.get(role) || 0) + 1);
     });
     return Array.from(counts.entries())
-      .map(([role, count]) => ({ role, count, share: pct(count, scopedUsers.length) }))
+      .map(([role, count], idx) => ({
+        role,
+        label: ROLE_FRIENDLY_LABELS[role] || role,
+        count,
+        share: pct(count, scopedUsers.length),
+        color: CHART_PALETTE[idx % CHART_PALETTE.length],
+      }))
       .sort((a, b) => b.count - a.count);
   }, [scopedUsers]);
 
@@ -409,7 +543,13 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
       map.set(key, (map.get(key) || 0) + 1);
     });
     return Array.from(map.entries())
-      .map(([action, count]) => ({ action, count, share: pct(count, scopedAudits.length) }))
+      .map(([action, count], idx) => ({
+        action,
+        label: humanizeAuditAction(action),
+        count,
+        share: pct(count, scopedAudits.length),
+        color: CHART_PALETTE[idx % CHART_PALETTE.length],
+      }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 8);
   }, [scopedAudits]);
@@ -509,7 +649,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
   const schoolOptions = useMemo(
     () => [
       { value: 'ALL', label: `All Institutions (${schools.length})` },
-      ...schools.map((s) => ({ value: s.college_id, label: `${s.institution_name} (${s.college_id})` })),
+      ...schools.map((s) => ({ value: s.college_id, label: `${s.institution_name}` })),
     ],
     [schools]
   );
@@ -528,81 +668,125 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
   const hasScopeFilters =
     schoolScope !== 'ALL' || timeWindow !== 'ALL' || Boolean(dateFrom) || Boolean(dateTo);
 
+  // Stripe Hero Trend Chart geometry
+  const trendValues = useMemo(
+    () =>
+      monthlySeries.map((m) =>
+        trendMetric === 'saas'
+          ? m.saasKobo
+          : trendMetric === 'users'
+          ? m.userCount
+          : m.activityCount
+      ),
+    [monthlySeries, trendMetric]
+  );
+
+  const trendMax = useMemo(() => Math.max(1, ...trendValues), [trendValues]);
+  const trendTotal = useMemo(() => trendValues.reduce((a, b) => a + b, 0), [trendValues]);
+
+  const chartW = 760;
+  const chartH = 190;
+  const padX = 16;
+  const padTop = 18;
+  const padBottom = 14;
+  const plotW = chartW - padX * 2;
+  const plotH = chartH - padTop - padBottom;
+
+  const trendPoints = useMemo(() => {
+    return trendValues.map((val, idx) => {
+      const x = padX + (idx / Math.max(1, trendValues.length - 1)) * plotW;
+      const y = padTop + plotH - (val / trendMax) * plotH;
+      return { x, y, val };
+    });
+  }, [trendValues, trendMax, plotW, plotH]);
+
+  const linePath = useMemo(() => {
+    if (trendPoints.length === 0) return '';
+    return trendPoints.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
+  }, [trendPoints]);
+
+  const areaPath = useMemo(() => {
+    if (trendPoints.length === 0) return '';
+    const last = trendPoints[trendPoints.length - 1];
+    const first = trendPoints[0];
+    return `${linePath} L ${last.x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${first.x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
+  }, [linePath, trendPoints, plotH]);
+
+  const activeTrendPoint = hoveredTrendIdx !== null ? monthlySeries[hoveredTrendIdx] : null;
+  const activeTrendValue =
+    hoveredTrendIdx !== null ? trendValues[hoveredTrendIdx] : trendTotal;
+
+  const formatTrendValue = (v: number) =>
+    trendMetric === 'saas' ? formatNaira(v) : v.toLocaleString();
+
+  // Apple Donut Ring geometry
+  const donutRadius = 62;
+  const donutCirc = 2 * Math.PI * donutRadius;
+  const donutSlices = useMemo(() => {
+    const total = schoolsByType.reduce((acc, s) => acc + s.count, 0);
+    let offset = 0;
+    return schoolsByType.map((s) => {
+      const frac = total > 0 ? s.count / total : 0;
+      const length = frac * donutCirc;
+      const gap = schoolsByType.length > 1 ? 3 : 0;
+      const dash = Math.max(0, length - gap);
+      const slice = { ...s, dash, offset };
+      offset += length;
+      return slice;
+    });
+  }, [schoolsByType, donutCirc]);
+
+  const activeCategorySlice = hoveredCategory
+    ? donutSlices.find((s) => s.label === hoveredCategory) || null
+    : null;
+
   return (
-    <div className="space-y-6">
-      {/* Page Header & Global Scope Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="space-y-8 pb-6">
+      {/* Compact Stripe-Style Header + Inline Scope Controls */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            Platform Analytics &amp; Drill-Down
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            Platform Analytics
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Live multi-tenant telemetry across revenue, institutions, users, gateways, and audit events.
+          <p className="text-xs text-slate-500 mt-1">
+            Real-time multi-tenant telemetry across revenue, institutions, users, gateways, and audit trails.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={handleExportActiveTab}>
-            <Download size={14} />
-            <span>Export CSV</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Global Slice Bar (Institution + Date Window) */}
-      <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-end gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 lg:pb-2 shrink-0">
-            <Filter size={14} className="text-[#6D28D9]" />
-            <span>Analytics Scope:</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="w-52">
+            <Select
+              value={schoolScope}
+              onChange={setSchoolScope}
+              options={schoolOptions}
+              searchable
+            />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
-            <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Institution
-              </label>
-              <Select
-                value={schoolScope}
-                onChange={setSchoolScope}
-                options={schoolOptions}
-                searchable
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Time Window
-              </label>
-              <Select
-                value={timeWindow}
-                onChange={(v) => setTimeWindow(v as TimeWindow)}
-                options={[
-                  { value: 'ALL', label: 'All Time' },
-                  { value: '7D', label: 'Last 7 Days' },
-                  { value: '30D', label: 'Last 30 Days' },
-                  { value: '90D', label: 'Last 90 Days' },
-                  { value: 'CUSTOM', label: 'Custom Date Range' },
-                ]}
-              />
-            </div>
-
-            {timeWindow === 'CUSTOM' && (
-              <>
-                <DatePicker
-                  label="From Date"
-                  value={dateFrom}
-                  onChange={setDateFrom}
-                  placeholder="Start date"
-                />
-                <DatePicker
-                  label="To Date"
-                  value={dateTo}
-                  onChange={setDateTo}
-                  placeholder="End date"
-                />
-              </>
-            )}
+          {/* Apple-style Segmented Time Window Pills */}
+          <div className="inline-flex items-center p-1 bg-slate-100 rounded-[4px] border border-slate-200/80">
+            {(
+              [
+                { id: 'ALL', label: 'All' },
+                { id: '7D', label: '7D' },
+                { id: '30D', label: '30D' },
+                { id: '90D', label: '90D' },
+                { id: 'CUSTOM', label: 'Custom' },
+              ] as { id: TimeWindow; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTimeWindow(opt.id)}
+                className={`px-2.5 py-1 text-xs font-semibold rounded-[4px] transition-all cursor-pointer ${
+                  timeWindow === opt.id
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
           {hasScopeFilters && (
@@ -615,95 +799,111 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                 setDateFrom('');
                 setDateTo('');
               }}
-              className="self-start lg:self-end"
             >
-              <X size={14} />
-              <span>Reset Scope</span>
+              <X size={13} />
+              <span>Reset</span>
             </Button>
           )}
-        </div>
-      </Card>
 
-      {/* Top 4 Live KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm">
-          <div className="flex items-start justify-between gap-2">
+          <Button variant="secondary" size="sm" onClick={handleExportActiveTab}>
+            <Download size={14} />
+            <span>Export CSV</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Custom Date Range Drawer Row (only shown when Custom is selected) */}
+      {timeWindow === 'CUSTOM' && (
+        <div className="flex flex-wrap items-end gap-3 p-4 bg-white border border-slate-200 rounded-[4px] shadow-sm">
+          <div className="w-48">
+            <DatePicker label="From Date" value={dateFrom} onChange={setDateFrom} placeholder="Start date" />
+          </div>
+          <div className="w-48">
+            <DatePicker label="To Date" value={dateTo} onChange={setDateTo} placeholder="End date" />
+          </div>
+        </div>
+      )}
+
+      {/* Top 4 Breathable KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <Card className="p-6 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-violet-200 transition-colors">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 SaaS Revenue Collected
               </p>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1 truncate">
+              <p className="text-2xl font-extrabold text-slate-900 mt-2 tracking-tight font-tabular truncate">
                 {formatNaira(kpis.saasCollectedKobo)}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
-                <span className="font-semibold text-amber-700">
+              <p className="text-xs text-slate-500 mt-2">
+                <span className="font-semibold text-amber-700 font-tabular">
                   {formatNaira(kpis.saasPendingKobo)}
                 </span>{' '}
                 pending / issued
               </p>
             </div>
-            <div className="w-9 h-9 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center shrink-0">
               <CreditCard size={18} />
             </div>
           </div>
         </Card>
 
-        <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm">
-          <div className="flex items-start justify-between gap-2">
+        <Card className="p-6 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-emerald-200 transition-colors">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 School Fee Volume (GMV)
               </p>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1 truncate">
+              <p className="text-2xl font-extrabold text-slate-900 mt-2 tracking-tight font-tabular truncate">
                 {formatNaira(kpis.schoolGmvKobo)}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 mt-2">
                 <span className="font-semibold text-emerald-700">
                   {kpis.totalReceipts.toLocaleString()} receipts
                 </span>{' '}
-                · {kpis.paystackConnected}/{kpis.totalSchools} Paystack live
+                &middot; {kpis.paystackConnected}/{kpis.totalSchools} Paystack live
               </p>
             </div>
-            <div className="w-9 h-9 rounded-[4px] bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-[4px] bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
               <TrendingUp size={18} />
             </div>
           </div>
         </Card>
 
-        <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm">
-          <div className="flex items-start justify-between gap-2">
+        <Card className="p-6 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-blue-200 transition-colors">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Platform Population
               </p>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1">
+              <p className="text-2xl font-extrabold text-slate-900 mt-2 tracking-tight font-tabular">
                 {kpis.totalStudents.toLocaleString()}{' '}
-                <span className="text-xs font-semibold text-slate-500">students</span>
+                <span className="text-xs font-semibold text-slate-400">students</span>
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 mt-2">
                 <span className="font-semibold text-slate-800">
                   {kpis.totalPortalUsers.toLocaleString()} users
                 </span>{' '}
                 across {kpis.activeSchools}/{kpis.totalSchools} active schools
               </p>
             </div>
-            <div className="w-9 h-9 rounded-[4px] bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-[4px] bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
               <Users size={18} />
             </div>
           </div>
         </Card>
 
-        <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm">
-          <div className="flex items-start justify-between gap-2">
+        <Card className="p-6 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-amber-200 transition-colors">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Gateway Reliability &amp; Support
               </p>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1">
+              <p className="text-2xl font-extrabold text-slate-900 mt-2 tracking-tight font-tabular">
                 {kpis.eventSuccessRate}%
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
-                {kpis.totalEvents} events ·{' '}
+              <p className="text-xs text-slate-500 mt-2">
+                {kpis.totalEvents} events &middot;{' '}
                 <span
                   className={
                     kpis.urgentOpenTickets > 0
@@ -715,7 +915,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                 </span>
               </p>
             </div>
-            <div className="w-9 h-9 rounded-[4px] bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-[4px] bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
               <Activity size={18} />
             </div>
           </div>
@@ -734,156 +934,502 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
         onChange={(id) => setActiveTab(id as AnalyticsTab)}
       />
 
-      {/* TAB 1: PLATFORM OVERVIEW */}
+      {/* TAB 1: PLATFORM OVERVIEW (STRIPE + APPLE INTERACTIVE CHARTS) */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Institutions by Type */}
-          <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
+        <div className="space-y-6">
+          {/* HERO STRIPE-STYLE INTERACTIVE AREA CHART */}
+          <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div>
-                <h2 className="text-sm font-bold text-slate-900">Institutions by Category</h2>
-                <p className="text-xs text-slate-500">
-                  Distribution of provisioned schools across institution types
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  {activeTrendPoint ? activeTrendPoint.fullLabel : 'Trailing 12 Months'}
                 </p>
+                <div className="flex items-baseline gap-3 mt-1">
+                  <span className="text-3xl font-extrabold text-slate-900 tracking-tight font-tabular">
+                    {formatTrendValue(activeTrendValue)}
+                  </span>
+                  <span className="text-xs font-medium text-slate-500">
+                    {trendMetric === 'saas'
+                      ? activeTrendPoint
+                        ? 'invoiced / collected this month'
+                        : 'total SaaS invoice volume'
+                      : trendMetric === 'users'
+                      ? activeTrendPoint
+                        ? 'new portal accounts'
+                        : 'total portal accounts created'
+                      : activeTrendPoint
+                      ? 'recorded platform events'
+                      : 'total platform & audit events'}
+                  </span>
+                </div>
               </div>
-              <Badge variant="neutral" size="sm">
-                {scopedSchools.length} schools
-              </Badge>
-            </div>
-            {schoolsByType.length === 0 ? (
-              <p className="text-xs text-slate-500 py-8 text-center">
-                No institutions in the selected scope.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {schoolsByType.map((row) => (
-                  <div key={row.label} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800">{row.label}</span>
-                      <span className="text-slate-600">
-                        {row.count} ({row.share}%)
-                      </span>
-                    </div>
-                    <div className="h-2.5 w-full bg-slate-100 rounded-[4px] overflow-hidden">
-                      <div
-                        className="h-full bg-[#6D28D9] rounded-[4px] transition-all duration-300"
-                        style={{ width: `${Math.max(4, row.share)}%` }}
-                      />
-                    </div>
-                  </div>
+
+              {/* Metric Switcher Pills */}
+              <div className="inline-flex items-center p-1 bg-slate-100 rounded-[4px] border border-slate-200/80 self-start">
+                {(
+                  [
+                    { id: 'activity', label: 'Platform Activity' },
+                    { id: 'saas', label: 'SaaS Revenue' },
+                    { id: 'users', label: 'Account Growth' },
+                  ] as { id: TrendMetric; label: string }[]
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setTrendMetric(m.id);
+                      setHoveredTrendIdx(null);
+                    }}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-[4px] transition-all cursor-pointer ${
+                      trendMetric === m.id
+                        ? 'bg-white text-[#6D28D9] shadow-sm'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
                 ))}
               </div>
-            )}
+            </div>
+
+            {/* Interactive SVG Area Chart with Stripe Vertical Crosshair */}
+            <div className="w-full overflow-x-auto">
+              <div className="min-w-[540px]">
+                <svg
+                  viewBox={`0 0 ${chartW} ${chartH}`}
+                  className="w-full h-52 overflow-visible select-none"
+                  onMouseLeave={() => setHoveredTrendIdx(null)}
+                >
+                  <defs>
+                    <linearGradient id="hqStripeAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#6D28D9" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="#6D28D9" stopOpacity="0.01" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Hairline Horizontal Gridlines */}
+                  {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                    const y = padTop + plotH * (1 - t);
+                    return (
+                      <line
+                        key={t}
+                        x1={padX}
+                        x2={chartW - padX}
+                        y1={y}
+                        y2={y}
+                        stroke="#E2E8F0"
+                        strokeWidth="1"
+                        strokeDasharray={t === 0 ? undefined : '3 3'}
+                      />
+                    );
+                  })}
+
+                  {/* Gradient Area Fill */}
+                  <path
+                    d={areaPath}
+                    fill="url(#hqStripeAreaGrad)"
+                    className="transition-all duration-500"
+                    style={{ opacity: mounted ? 1 : 0 }}
+                  />
+
+                  {/* Crisp Stripe Line Stroke */}
+                  <path
+                    d={linePath}
+                    fill="none"
+                    stroke="#6D28D9"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                    className="transition-all duration-500"
+                  />
+
+                  {/* Hover Vertical Crosshair + Active Node */}
+                  {hoveredTrendIdx !== null && trendPoints[hoveredTrendIdx] && (
+                    <g>
+                      <line
+                        x1={trendPoints[hoveredTrendIdx].x}
+                        x2={trendPoints[hoveredTrendIdx].x}
+                        y1={padTop}
+                        y2={padTop + plotH}
+                        stroke="#6D28D9"
+                        strokeWidth="1.25"
+                        strokeDasharray="3 3"
+                        opacity="0.65"
+                      />
+                      <circle
+                        cx={trendPoints[hoveredTrendIdx].x}
+                        cy={trendPoints[hoveredTrendIdx].y}
+                        r="8"
+                        fill="#6D28D9"
+                        opacity="0.16"
+                      />
+                      <circle
+                        cx={trendPoints[hoveredTrendIdx].x}
+                        cy={trendPoints[hoveredTrendIdx].y}
+                        r="4.5"
+                        fill="#6D28D9"
+                        stroke="#FFFFFF"
+                        strokeWidth="2"
+                      />
+                    </g>
+                  )}
+
+                  {/* Subtle Data Points + Full-Height Interactive Hover Columns */}
+                  {trendPoints.map((pt, idx) => {
+                    const sliceW = plotW / Math.max(1, trendPoints.length - 1);
+                    return (
+                      <g key={monthlySeries[idx].key}>
+                        {pt.val > 0 && hoveredTrendIdx !== idx && (
+                          <circle cx={pt.x} cy={pt.y} r="3" fill="#6D28D9" opacity="0.7" />
+                        )}
+                        <rect
+                          x={pt.x - sliceW / 2}
+                          y={0}
+                          width={sliceW}
+                          height={chartH}
+                          fill="transparent"
+                          className="cursor-crosshair"
+                          onMouseEnter={() => setHoveredTrendIdx(idx)}
+                        />
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {/* X-Axis Month Labels */}
+                <div className="flex items-center justify-between px-3 mt-1">
+                  {monthlySeries.map((m, idx) => (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onMouseEnter={() => setHoveredTrendIdx(idx)}
+                      onMouseLeave={() => setHoveredTrendIdx(null)}
+                      className={`text-[11px] font-medium transition-colors cursor-pointer ${
+                        hoveredTrendIdx === idx ? 'text-[#6D28D9] font-bold' : 'text-slate-400 hover:text-slate-700'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </Card>
 
-          {/* Gateway & Feature Adoption */}
-          <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">Gateway &amp; Feature Adoption</h2>
-                <p className="text-xs text-slate-500">
-                  Live percentage of schools with connected payment, comms, and identity tools
-                </p>
+          {/* 2-COLUMN INTERACTIVE VISUALS: APPLE DONUT + STRIPE VERTICAL BAR CHART */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* APPLE-STYLE INTERACTIVE DONUT: Institutions by Category */}
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm flex flex-col justify-between gap-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Institutions by Category</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Hover a ring segment or category to inspect distribution
+                  </p>
+                </div>
+                <Badge variant="neutral" size="sm">
+                  {scopedSchools.length} total
+                </Badge>
               </div>
-              <Globe size={16} className="text-[#6D28D9]" />
-            </div>
-            <div className="space-y-3">
-              {adoptionStats.map((item) => (
-                <div key={item.label} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-800">{item.label}</span>
-                    <span className="font-semibold text-slate-700">
-                      {item.count}/{scopedSchools.length} ({item.share}%)
-                    </span>
+
+              {schoolsByType.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-400">
+                  No institutions in the selected scope.
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row items-center gap-8 py-2">
+                  {/* Interactive Donut Ring */}
+                  <div className="relative w-44 h-44 shrink-0 flex items-center justify-center">
+                    <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90">
+                      <circle
+                        cx="80"
+                        cy="80"
+                        r={donutRadius}
+                        fill="none"
+                        stroke="#F1F5F9"
+                        strokeWidth="18"
+                      />
+                      {donutSlices.map((slice) => {
+                        const isActive = hoveredCategory === slice.label;
+                        const isDimmed = hoveredCategory !== null && !isActive;
+                        return (
+                          <circle
+                            key={slice.label}
+                            cx="80"
+                            cy="80"
+                            r={donutRadius}
+                            fill="none"
+                            stroke={slice.color}
+                            strokeWidth={isActive ? 22 : 18}
+                            strokeDasharray={`${mounted ? slice.dash : 0} ${donutCirc}`}
+                            strokeDashoffset={-slice.offset}
+                            strokeLinecap="butt"
+                            opacity={isDimmed ? 0.28 : 1}
+                            className="transition-all duration-300 cursor-pointer"
+                            onMouseEnter={() => setHoveredCategory(slice.label)}
+                            onMouseLeave={() => setHoveredCategory(null)}
+                          />
+                        );
+                      })}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
+                      <span className="text-2xl font-extrabold text-slate-900 font-tabular leading-none">
+                        {activeCategorySlice ? `${activeCategorySlice.share}%` : scopedSchools.length}
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-500 mt-1 line-clamp-2">
+                        {activeCategorySlice ? activeCategorySlice.label : 'Institutions'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="h-2.5 w-full bg-slate-100 rounded-[4px] overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-600 rounded-[4px] transition-all duration-300"
-                      style={{ width: `${item.count > 0 ? Math.max(4, item.share) : 0}%` }}
-                    />
+
+                  {/* Interactive Legend Rows */}
+                  <div className="flex-1 w-full space-y-2.5">
+                    {donutSlices.map((slice) => {
+                      const isActive = hoveredCategory === slice.label;
+                      return (
+                        <div
+                          key={slice.label}
+                          onMouseEnter={() => setHoveredCategory(slice.label)}
+                          onMouseLeave={() => setHoveredCategory(null)}
+                          className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[4px] border transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-violet-50/70 border-violet-200 shadow-xs'
+                              : 'bg-slate-50/60 border-transparent hover:border-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-[2px] shrink-0"
+                              style={{ backgroundColor: slice.color }}
+                            />
+                            <span className="text-xs font-semibold text-slate-800 truncate">
+                              {slice.label}
+                            </span>
+                          </div>
+                          <div className="text-xs font-tabular shrink-0">
+                            <span className="font-bold text-slate-900">{slice.count}</span>
+                            <span className="text-slate-400 ml-1.5">({slice.share}%)</span>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-              ))}
-            </div>
-          </Card>
+              )}
+            </Card>
 
-          {/* Onboarding Funnel */}
-          <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">Onboarding Pipeline Funnel</h2>
-                <p className="text-xs text-slate-500">
-                  Lead progression from first inquiry to live tenant conversion
-                </p>
+            {/* STRIPE-STYLE VERTICAL COLUMN CHART: Gateway & Feature Adoption */}
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm flex flex-col justify-between gap-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Gateway &amp; Feature Adoption</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {hoveredAdoptionIdx !== null
+                      ? `${adoptionStats[hoveredAdoptionIdx].label}: ${adoptionStats[hoveredAdoptionIdx].count} of ${scopedSchools.length} schools (${adoptionStats[hoveredAdoptionIdx].share}%)`
+                      : 'Hover any column to inspect connected school coverage'}
+                  </p>
+                </div>
+                <div className="w-8 h-8 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center shrink-0">
+                  <Globe size={15} />
+                </div>
               </div>
-              <Badge variant="primary" size="sm">
-                {scopedLeads.length} leads
-              </Badge>
-            </div>
-            {scopedLeads.length === 0 ? (
-              <p className="text-xs text-slate-500 py-8 text-center">
-                No onboarding leads recorded in this time window.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {onboardingFunnel.map((stage) => (
-                  <div key={stage.key} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-800">{stage.label}</span>
-                      <span className="text-slate-600">
-                        {stage.count} ({stage.share}%)
-                      </span>
-                    </div>
-                    <div className="h-2.5 w-full bg-slate-100 rounded-[4px] overflow-hidden">
-                      <div
-                        className={`h-full ${stage.color} rounded-[4px] transition-all duration-300`}
-                        style={{ width: `${stage.count > 0 ? Math.max(4, stage.share) : 0}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
 
-          {/* Portal Users by Role */}
-          <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">Portal Accounts by Role</h2>
-                <p className="text-xs text-slate-500">
-                  Breakdown of registered portal accounts across all scoped institutions
-                </p>
-              </div>
-              <Badge variant="neutral" size="sm">
-                {scopedUsers.length} accounts
-              </Badge>
-            </div>
-            {roleDistribution.length === 0 ? (
-              <p className="text-xs text-slate-500 py-8 text-center">
-                No user accounts recorded in this scope.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {roleDistribution.map((row) => (
-                  <div key={row.role} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800">{row.role}</span>
-                      <span className="text-slate-600">
-                        {row.count} ({row.share}%)
-                      </span>
-                    </div>
-                    <div className="h-2.5 w-full bg-slate-100 rounded-[4px] overflow-hidden">
+              <div className="pt-2">
+                {/* Vertical Column Plot Area */}
+                <div className="relative h-48 flex items-end justify-between gap-3 sm:gap-5 px-2 pb-1 border-b border-slate-200">
+                  {/* Subtle background gridlines */}
+                  <div className="absolute inset-x-0 top-0 border-t border-dashed border-slate-100 pointer-events-none" />
+                  <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-slate-100 pointer-events-none" />
+
+                  {adoptionStats.map((item, idx) => {
+                    const isHovered = hoveredAdoptionIdx === idx;
+                    const isDimmed = hoveredAdoptionIdx !== null && !isHovered;
+                    const barHeightPct = mounted ? Math.max(item.count > 0 ? 12 : 4, item.share) : 0;
+                    return (
                       <div
-                        className="h-full bg-indigo-600 rounded-[4px] transition-all duration-300"
-                        style={{ width: `${Math.max(4, row.share)}%` }}
-                      />
+                        key={item.short}
+                        onMouseEnter={() => setHoveredAdoptionIdx(idx)}
+                        onMouseLeave={() => setHoveredAdoptionIdx(null)}
+                        className="flex-1 h-full flex flex-col items-center justify-end gap-2 cursor-pointer group"
+                      >
+                        <span
+                          className={`text-[11px] font-bold font-tabular transition-all ${
+                            isHovered ? 'text-slate-900 scale-105' : 'text-slate-500'
+                          }`}
+                        >
+                          {item.share}%
+                        </span>
+                        <div className="w-full max-w-[44px] flex-1 flex items-end">
+                          <div
+                            className="w-full rounded-t-[4px] transition-all duration-300"
+                            style={{
+                              height: `${barHeightPct}%`,
+                              backgroundColor: item.count > 0 ? item.color : '#E2E8F0',
+                              opacity: isDimmed ? 0.35 : 1,
+                              transform: isHovered ? 'translateY(-2px)' : 'none',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Column Labels */}
+                <div className="flex items-center justify-between gap-3 sm:gap-5 px-2 mt-3">
+                  {adoptionStats.map((item, idx) => (
+                    <div
+                      key={item.short}
+                      onMouseEnter={() => setHoveredAdoptionIdx(idx)}
+                      onMouseLeave={() => setHoveredAdoptionIdx(null)}
+                      className="flex-1 text-center cursor-pointer"
+                    >
+                      <p
+                        className={`text-xs font-semibold truncate ${
+                          hoveredAdoptionIdx === idx ? 'text-[#6D28D9]' : 'text-slate-700'
+                        }`}
+                      >
+                        {item.short}
+                      </p>
+                      <p className="text-[11px] text-slate-400 font-tabular">
+                        {item.count}/{scopedSchools.length}
+                      </p>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            )}
-          </Card>
+            </Card>
+          </div>
+
+          {/* 2-COLUMN SECONDARY VISUALS: ONBOARDING FUNNEL + ROLE DISTRIBUTION */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* ONBOARDING PIPELINE FUNNEL */}
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm space-y-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Onboarding Pipeline Funnel</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Lead progression from first inquiry to live school tenant
+                  </p>
+                </div>
+                <Badge variant="primary" size="sm">
+                  {scopedLeads.length} leads
+                </Badge>
+              </div>
+
+              {scopedLeads.length === 0 ? (
+                <div className="py-10 px-4 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px] space-y-2">
+                  <div className="w-10 h-10 mx-auto rounded-[4px] bg-white border border-slate-200 flex items-center justify-center text-slate-400">
+                    <Layers size={18} />
+                  </div>
+                  <p className="text-xs font-semibold text-slate-700">No onboarding leads yet</p>
+                  <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
+                    As prospective schools request demos or trials, conversion stages will populate here automatically.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {onboardingFunnel.map((stage) => (
+                    <div key={stage.key} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-800">{stage.label}</span>
+                        <span className="text-slate-500 font-tabular">
+                          <strong className="text-slate-900">{stage.count}</strong> ({stage.share}%)
+                        </span>
+                      </div>
+                      <div className="h-3 w-full bg-slate-100 rounded-[4px] overflow-hidden">
+                        <div
+                          className="h-full rounded-[4px] transition-all duration-500"
+                          style={{
+                            width: `${stage.count > 0 ? Math.max(6, stage.share) : 0}%`,
+                            backgroundColor: stage.color,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* STRIPE-STYLE PROPORTION BAR: Portal Accounts by Role */}
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm space-y-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Portal Accounts by Role</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Active role composition across all scoped institutions
+                  </p>
+                </div>
+                <Badge variant="neutral" size="sm">
+                  {scopedUsers.length} accounts
+                </Badge>
+              </div>
+
+              {roleDistribution.length === 0 ? (
+                <div className="py-10 px-4 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px]">
+                  <p className="text-xs text-slate-500">No portal user accounts recorded in this scope.</p>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {/* Segmented Multi-Color Bar */}
+                  <div className="h-3.5 w-full bg-slate-100 rounded-[4px] overflow-hidden flex gap-0.5">
+                    {roleDistribution.map((r) => {
+                      const isDimmed = hoveredRole !== null && hoveredRole !== r.role;
+                      return (
+                        <div
+                          key={r.role}
+                          onMouseEnter={() => setHoveredRole(r.role)}
+                          onMouseLeave={() => setHoveredRole(null)}
+                          className="h-full transition-all duration-300 cursor-pointer first:rounded-l-[4px] last:rounded-r-[4px]"
+                          style={{
+                            width: `${Math.max(4, r.share)}%`,
+                            backgroundColor: r.color,
+                            opacity: isDimmed ? 0.3 : 1,
+                          }}
+                          title={`${r.label}: ${r.count} (${r.share}%)`}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  {/* Breathable Role Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {roleDistribution.map((r) => {
+                      const isActive = hoveredRole === r.role;
+                      return (
+                        <div
+                          key={r.role}
+                          onMouseEnter={() => setHoveredRole(r.role)}
+                          onMouseLeave={() => setHoveredRole(null)}
+                          className={`flex items-center justify-between gap-3 px-3.5 py-3 rounded-[4px] border transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-violet-50/70 border-violet-200 shadow-xs'
+                              : 'bg-slate-50/70 border-slate-200/70 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-[2px] shrink-0"
+                              style={{ backgroundColor: r.color }}
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-slate-900 truncate">{r.label}</p>
+                              <p className="text-[10px] text-slate-400">{r.role}</p>
+                            </div>
+                          </div>
+                          <div className="text-right font-tabular shrink-0">
+                            <p className="text-xs font-bold text-slate-900">{r.count}</p>
+                            <p className="text-[10px] text-slate-500">{r.share}%</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </Card>
+          </div>
         </div>
       )}
 
@@ -926,7 +1472,8 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-900 truncate">{row.institution_name}</p>
                     <p className="text-[11px] text-slate-500">
-                      {row.college_id} · {getInstitutionProfile(row.institution_type)?.label || row.institution_type}
+                      {row.college_id} &middot;{' '}
+                      {getInstitutionProfile(row.institution_type)?.label || row.institution_type}
                     </p>
                   </div>
                 ),
@@ -955,7 +1502,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                 header: 'Students / Cap',
                 render: (row) => (
                   <div className="w-32 space-y-1">
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center justify-between text-xs font-tabular">
                       <span className="font-semibold text-slate-900">
                         {row.student_count.toLocaleString()}
                       </span>
@@ -984,7 +1531,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                 key: 'user_count',
                 header: 'Users',
                 render: (row) => (
-                  <span className="font-semibold text-slate-800">
+                  <span className="font-semibold text-slate-800 font-tabular">
                     {row.user_count.toLocaleString()}
                   </span>
                 ),
@@ -993,7 +1540,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                 key: 'revenue_kobo',
                 header: 'Fee Volume (GMV)',
                 render: (row) => (
-                  <div>
+                  <div className="font-tabular">
                     <p className="font-semibold text-slate-900">
                       {formatNaira(row.revenue_kobo || 0)}
                     </p>
@@ -1053,10 +1600,10 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
       {activeTab === 'revenue' && (
         <div className="space-y-6">
           <Card className="border border-slate-200 rounded-[4px] shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">Revenue Breakdown by Plan Tier</h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Live subscriptions, collected SaaS fees, and open invoice balances per plan
                 </p>
               </div>
@@ -1087,19 +1634,19 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                   key: 'priceKobo',
                   header: 'List Price',
                   render: (p) => (
-                    <span className="font-medium text-slate-800">{formatNaira(p.priceKobo)}</span>
+                    <span className="font-medium text-slate-800 font-tabular">{formatNaira(p.priceKobo)}</span>
                   ),
                 },
                 {
                   key: 'schoolCount',
                   header: 'Subscribed Schools',
-                  render: (p) => <span className="font-semibold text-slate-900">{p.schoolCount}</span>,
+                  render: (p) => <span className="font-semibold text-slate-900 font-tabular">{p.schoolCount}</span>,
                 },
                 {
                   key: 'collectedKobo',
                   header: 'Collected Revenue',
                   render: (p) => (
-                    <span className="font-bold text-emerald-700">
+                    <span className="font-bold text-emerald-700 font-tabular">
                       {formatNaira(p.collectedKobo)}
                     </span>
                   ),
@@ -1108,7 +1655,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                   key: 'pendingKobo',
                   header: 'Pending / Overdue',
                   render: (p) => (
-                    <span className="font-semibold text-amber-700">
+                    <span className="font-semibold text-amber-700 font-tabular">
                       {formatNaira(p.pendingKobo)}
                     </span>
                   ),
@@ -1118,9 +1665,9 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
           </Card>
 
           <Card className="border border-slate-200 rounded-[4px] shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200">
+            <div className="px-6 py-4 border-b border-slate-200">
               <h2 className="text-sm font-bold text-slate-900">Granular SaaS Invoice Ledger</h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Every subscription invoice issued across scoped institutions
               </p>
             </div>
@@ -1172,7 +1719,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                   key: 'amount_kobo',
                   header: 'Amount',
                   render: (inv) => (
-                    <span className="font-bold text-slate-900">
+                    <span className="font-bold text-slate-900 font-tabular">
                       {formatNaira(inv.amount_kobo || 0)}
                     </span>
                   ),
@@ -1219,38 +1766,50 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Gateway Health Breakdown */}
-            <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm space-y-6">
+              <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">Integration Delivery by Gateway</h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Live success vs failure volume across Paystack, Resend, Termii, and UseOneID
                   </p>
                 </div>
-                <ShieldCheck size={16} className="text-[#6D28D9]" />
+                <div className="w-8 h-8 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center shrink-0">
+                  <ShieldCheck size={15} />
+                </div>
               </div>
               {gatewayBreakdown.length === 0 ? (
-                <p className="text-xs text-slate-500 py-8 text-center">
-                  No integration events recorded in this scope.
-                </p>
+                <div className="py-10 px-4 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px] space-y-2">
+                  <div className="w-10 h-10 mx-auto rounded-[4px] bg-white border border-slate-200 flex items-center justify-center text-slate-400">
+                    <Activity size={18} />
+                  </div>
+                  <p className="text-xs font-semibold text-slate-700">No gateway events yet</p>
+                  <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
+                    Webhook verifications, emails, and SMS deliveries will chart here in real time.
+                  </p>
+                </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {gatewayBreakdown.map((g) => {
                     const rate = pct(g.success, g.total);
                     return (
-                      <div key={g.gateway} className="space-y-1">
+                      <div key={g.gateway} className="space-y-2">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-slate-800">{g.gateway}</span>
-                          <span className="text-slate-600">
-                            {g.success} ok · {g.failed} failed ({rate}%)
+                          <span className="text-slate-600 font-tabular">
+                            <strong className="text-emerald-700">{g.success} ok</strong> &middot;{' '}
+                            <span className={g.failed > 0 ? 'text-rose-600 font-semibold' : ''}>
+                              {g.failed} failed
+                            </span>{' '}
+                            ({rate}%)
                           </span>
                         </div>
-                        <div className="h-2.5 w-full bg-slate-100 rounded-[4px] overflow-hidden">
+                        <div className="h-3 w-full bg-slate-100 rounded-[4px] overflow-hidden">
                           <div
-                            className={`h-full rounded-[4px] ${
+                            className={`h-full rounded-[4px] transition-all duration-300 ${
                               rate >= 95 ? 'bg-emerald-600' : rate >= 80 ? 'bg-amber-500' : 'bg-rose-600'
                             }`}
-                            style={{ width: `${Math.max(4, rate)}%` }}
+                            style={{ width: `${Math.max(5, rate)}%` }}
                           />
                         </div>
                       </div>
@@ -1260,12 +1819,12 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
               )}
             </Card>
 
-            {/* Top Audit Actions */}
-            <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
+            {/* Interactive Breathable Audit Actions Chart */}
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm space-y-6">
+              <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">Top System Audit Actions</h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Most frequent administrative and security events recorded
                   </p>
                 </div>
@@ -1274,27 +1833,45 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                 </Badge>
               </div>
               {auditActionBreakdown.length === 0 ? (
-                <p className="text-xs text-slate-500 py-8 text-center">
-                  No audit events recorded in this scope.
-                </p>
+                <div className="py-10 px-4 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px]">
+                  <p className="text-xs text-slate-500">No audit events recorded in this scope.</p>
+                </div>
               ) : (
                 <div className="space-y-3">
-                  {auditActionBreakdown.map((a) => (
-                    <div key={a.action} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-800 truncate">{a.action}</span>
-                        <span className="text-slate-600">
-                          {a.count} ({a.share}%)
-                        </span>
+                  {auditActionBreakdown.map((a, idx) => {
+                    const isHovered = hoveredAuditIdx === idx;
+                    const isDimmed = hoveredAuditIdx !== null && !isHovered;
+                    return (
+                      <div
+                        key={a.action}
+                        onMouseEnter={() => setHoveredAuditIdx(idx)}
+                        onMouseLeave={() => setHoveredAuditIdx(null)}
+                        className={`p-3 rounded-[4px] border transition-all cursor-pointer space-y-2 ${
+                          isHovered
+                            ? 'bg-violet-50/70 border-violet-200 shadow-xs'
+                            : 'bg-slate-50/50 border-slate-200/60 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3 text-xs">
+                          <span className="font-semibold text-slate-900 truncate">{a.label}</span>
+                          <span className="text-slate-600 font-tabular shrink-0">
+                            <strong className="text-slate-900">{a.count}</strong>{' '}
+                            <span className="text-slate-400">({a.share}%)</span>
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full bg-white rounded-[4px] overflow-hidden border border-slate-200/60">
+                          <div
+                            className="h-full rounded-[4px] transition-all duration-300"
+                            style={{
+                              width: `${Math.max(6, a.share)}%`,
+                              backgroundColor: a.color,
+                              opacity: isDimmed ? 0.35 : 1,
+                            }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-2 w-full bg-slate-100 rounded-[4px] overflow-hidden">
-                        <div
-                          className="h-full bg-[#6D28D9] rounded-[4px]"
-                          style={{ width: `${Math.max(4, a.share)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </Card>
@@ -1302,9 +1879,9 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
 
           {/* Granular Integration Events Table */}
           <Card className="border border-slate-200 rounded-[4px] shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200">
+            <div className="px-6 py-4 border-b border-slate-200">
               <h2 className="text-sm font-bold text-slate-900">Granular Gateway Event Log</h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Individual webhook, email, SMS, and payment verification events
               </p>
             </div>
@@ -1421,7 +1998,8 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                   onInspectSchool(target);
                 }}
               >
-                Edit School Config
+                <span>Edit School Config</span>
+                <ArrowUpRight size={13} />
               </Button>
               <Button variant="primary" size="sm" onClick={() => setDrillSchool(null)}>
                 Close
@@ -1432,29 +2010,28 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
       >
         {drillSchool && drillData && (
           <div className="space-y-4">
-            {/* Mini KPI Strip for the selected school */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-[4px] border border-slate-200 bg-slate-50">
+              <div className="p-3.5 rounded-[4px] border border-slate-200 bg-slate-50">
                 <p className="text-[11px] font-semibold uppercase text-slate-500">Students</p>
-                <p className="text-lg font-bold text-slate-900 mt-0.5">
+                <p className="text-lg font-bold text-slate-900 mt-0.5 font-tabular">
                   {drillSchool.student_count.toLocaleString()}
                 </p>
               </div>
-              <div className="p-3 rounded-[4px] border border-slate-200 bg-slate-50">
+              <div className="p-3.5 rounded-[4px] border border-slate-200 bg-slate-50">
                 <p className="text-[11px] font-semibold uppercase text-slate-500">Portal Users</p>
-                <p className="text-lg font-bold text-slate-900 mt-0.5">
+                <p className="text-lg font-bold text-slate-900 mt-0.5 font-tabular">
                   {drillData.users.length.toLocaleString()}
                 </p>
               </div>
-              <div className="p-3 rounded-[4px] border border-slate-200 bg-slate-50">
+              <div className="p-3.5 rounded-[4px] border border-slate-200 bg-slate-50">
                 <p className="text-[11px] font-semibold uppercase text-slate-500">Fee Volume</p>
-                <p className="text-lg font-bold text-emerald-700 mt-0.5">
+                <p className="text-lg font-bold text-emerald-700 mt-0.5 font-tabular">
                   {formatNaira(drillSchool.revenue_kobo || 0)}
                 </p>
               </div>
-              <div className="p-3 rounded-[4px] border border-slate-200 bg-slate-50">
+              <div className="p-3.5 rounded-[4px] border border-slate-200 bg-slate-50">
                 <p className="text-[11px] font-semibold uppercase text-slate-500">Open Tickets</p>
-                <p className="text-lg font-bold text-slate-900 mt-0.5">
+                <p className="text-lg font-bold text-slate-900 mt-0.5 font-tabular">
                   {drillSchool.open_ticket_count}
                 </p>
               </div>
@@ -1490,7 +2067,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                   {
                     key: 'amount_kobo',
                     header: 'Amount',
-                    render: (i) => <span className="font-semibold">{formatNaira(i.amount_kobo || 0)}</span>,
+                    render: (i) => <span className="font-semibold font-tabular">{formatNaira(i.amount_kobo || 0)}</span>,
                   },
                   {
                     key: 'status',
@@ -1637,7 +2214,9 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                   {
                     key: 'action',
                     header: 'Action',
-                    render: (a) => <span className="font-semibold text-slate-800">{a.action}</span>,
+                    render: (a) => (
+                      <span className="font-semibold text-slate-800">{humanizeAuditAction(a.action)}</span>
+                    ),
                   },
                   {
                     key: 'actor_role',
