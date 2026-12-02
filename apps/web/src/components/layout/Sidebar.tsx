@@ -470,7 +470,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
             <button
               onClick={onToggleCollapse}
-              className="hidden lg:flex p-1.5 rounded-[4px] text-emerald-200/70 hover:text-white hover:bg-white/10 transition-colors"
+              className="hidden lg:flex p-1.5 rounded-[4px] text-white/70 hover:text-white hover:bg-white/10 transition-colors"
               title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {isCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
@@ -482,7 +482,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {filteredNavGroups.map((group) => (
               <div key={group.group} className="space-y-1 w-full min-w-0">
                 {!isCollapsed ? (
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300/60 px-3.5 py-1 select-none truncate">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-white/55 px-3.5 py-1 select-none truncate">
                     {group.group}
                   </div>
                 ) : (

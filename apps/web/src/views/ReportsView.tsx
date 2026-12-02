@@ -80,7 +80,7 @@ export interface StandardReportItem {
 export const ReportsView: React.FC = () => {
   const { tab } = useParams<{ tab?: string }>();
   const navigate = useNavigate();
-  const { isDense, recordAudit, schoolProfile } = useApp();
+  const { isDense, recordAudit, schoolProfile, departments } = useApp();
   const { showToast } = useToast();
 
   /* ─── TAB ROUTING STATE ─── */
@@ -111,86 +111,7 @@ export const ReportsView: React.FC = () => {
   const [isCustomReportGenerated, setIsCustomReportGenerated] = useState(false);
 
   /* ─── DATA: STATUTORY ACCREDITATION DOSSIERS ─── */
-  const [accreditations] = useSharedRecords<CouncilAccreditationItem>('reports.accreditation', [
-    {
-      id: 'acc-01',
-      councilCode: 'NBTE',
-      councilName: 'National Board for Technical Education',
-      programmesCovered: 'College Accreditation License & National Diploma (ND) Programs',
-      status: 'FULL_ACCREDITATION',
-      inspectionScore: 96.5,
-      accreditedDate: '2023-04-15',
-      expiryDate: '2028-04-14',
-      statutoryQuota: 1400,
-      approvedLabs: ['Pathology Laboratory', 'Demonstration Clinic', 'Pharmaceutical Lab', 'Public Health Lab'],
-      chiefInspector: 'Engr. Dr. A. Bello (NBTE Director of Monotechnics)',
-    },
-    {
-      id: 'acc-02',
-      councilCode: 'CHPRBN',
-      councilName: 'Community Health Practitioners Registration Board of Nigeria',
-      programmesCovered: 'Community Health Extension Worker (CHEW) Diploma & Certificate',
-      status: 'FULL_ACCREDITATION',
-      inspectionScore: 95.0,
-      accreditedDate: '2022-11-10',
-      expiryDate: '2027-11-09',
-      statutoryQuota: 500,
-      approvedLabs: ['Demonstration Primary Healthcare Clinic', 'Maternal & Child Health Sim Suite'],
-      chiefInspector: 'Bldr. Bashir Hamza (CHPRBN National Registrar)',
-    },
-    {
-      id: 'acc-03',
-      councilCode: 'MLSCN',
-      councilName: 'Medical Laboratory Science Council of Nigeria',
-      programmesCovered: 'Medical Laboratory Technician (MLT) Professional Certification',
-      status: 'FULL_ACCREDITATION',
-      inspectionScore: 93.8,
-      accreditedDate: '2023-02-18',
-      expiryDate: '2028-02-17',
-      statutoryQuota: 350,
-      approvedLabs: ['Diagnostic Pathology Lab', 'Chemical Enzymology Wing', 'Microbiology Lab'],
-      chiefInspector: 'Dr. Tosan Erhabor (Registrar / CEO MLSCN)',
-    },
-    {
-      id: 'acc-04',
-      councilCode: 'PCN',
-      councilName: 'Pharmacy Council of Nigeria',
-      programmesCovered: 'Pharmacy Technician Studies Professional Diploma',
-      status: 'FULL_ACCREDITATION',
-      inspectionScore: 91.5,
-      accreditedDate: '2023-09-05',
-      expiryDate: '2028-09-04',
-      statutoryQuota: 300,
-      approvedLabs: ['Pharmaceutical Formulations Lab', 'Dispensing Demonstration Room'],
-      chiefInspector: 'Pharm. Babashehu Ahmed (Registrar PCN)',
-    },
-    {
-      id: 'acc-05',
-      councilCode: 'HRORBN',
-      councilName: 'Health Records Officers Registration Board of Nigeria',
-      programmesCovered: 'Health Information Management (HIM) Professional Track',
-      status: 'FULL_ACCREDITATION',
-      inspectionScore: 94.2,
-      accreditedDate: '2022-08-20',
-      expiryDate: '2027-08-19',
-      statutoryQuota: 150,
-      approvedLabs: ['Electronic Medical Records EMR Lab', 'Health Biostatistics Suite'],
-      chiefInspector: 'Mrs. B. O. Njoku (HRORBN Council Inspectorate)',
-    },
-    {
-      id: 'acc-06',
-      councilCode: 'EHORECON',
-      councilName: 'Environmental Health Officers Registration Council of Nigeria',
-      programmesCovered: 'Environmental Health Sciences & Sanitation Officer Curriculum',
-      status: 'FULL_ACCREDITATION',
-      inspectionScore: 90.0,
-      accreditedDate: '2024-01-12',
-      expiryDate: '2029-01-11',
-      statutoryQuota: 100,
-      approvedLabs: ['Water Quality & Vector Inspection Lab', 'Public Health Sanitation Park'],
-      chiefInspector: 'Dr. Dominic Abonyi (Registrar EHORECON)',
-    },
-  ]);
+  const [accreditations] = useSharedRecords<CouncilAccreditationItem>('reports.accreditation', []);
 
   /* ─── DATA: CANDIDATE NOMINAL ROSTER ─── */
   const [rosterCandidates] = useSharedRecords<CandidateRosterItem>('reports.rosters', [
@@ -842,8 +763,12 @@ export const ReportsView: React.FC = () => {
             searchPlaceholder="Search council code, name, or programme..."
             toolbarFilters={
               <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                <span className="font-semibold text-slate-700">Federal Regulatory Status:</span>
-                <span>All 6 health councils verified current</span>
+                <span className="font-semibold text-slate-700">Accreditation Status:</span>
+                <span>
+                  {accreditations.length > 0
+                    ? `${accreditations.length} regulatory record${accreditations.length === 1 ? '' : 's'} active`
+                    : 'No regulatory records added yet'}
+                </span>
               </div>
             }
           />
@@ -867,11 +792,8 @@ export const ReportsView: React.FC = () => {
                   value={rosterDeptFilter}
                   onChange={(val) => setRosterDeptFilter(val)}
                   options={[
-                    { value: 'ALL', label: 'All Health Disciplines' },
-                    { value: 'CHE', label: 'Community Health (CHPRBN)' },
-                    { value: 'MLT', label: 'Medical Laboratory (MLSCN)' },
-                    { value: 'PHT', label: 'Pharmacy Tech (PCN)' },
-                    { value: 'HIM', label: 'Health Information (HRORBN)' },
+                    { value: 'ALL', label: 'All Departments' },
+                    ...departments.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
                   ]}
                 />
               </div>

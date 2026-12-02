@@ -642,19 +642,40 @@ export const AdminView: React.FC = () => {
       header: 'Action Performed',
       render: (a: AuditEventRecord) => (
         <span className="font-bold text-[#0F7640] block text-xs whitespace-nowrap">
-          {a.action.replace(/_/g, ' ')}
+          {String(a.action || '')
+            .toLowerCase()
+            .replace(/_/g, ' ')
+            .replace(/\b\w/g, (c) => c.toUpperCase())}
         </span>
       ),
     },
     {
       key: 'entity',
-      header: 'Target Record',
-      render: (a: AuditEventRecord) => (
-        <div className="whitespace-nowrap">
-          <span className="text-slate-800 font-semibold text-xs block">{a.entityType}</span>
-          <span className="text-slate-500 text-[11px] font-sans">{a.entityId}</span>
-        </div>
-      ),
+      header: 'Target Area',
+      render: (a: AuditEventRecord) => {
+        const entityLabels: Record<string, string> = {
+          USER_SESSION: 'Portal Session',
+          TENANT_SETTINGS: 'School Settings',
+          USER_PROFILE: 'User Account',
+          ADM_CANDIDATE: 'Admission Applicant',
+          SCHOOL_TENANT: 'School Account',
+          STUDENT_LEDGER: 'Student Fee Ledger',
+          OFFICIAL_RECEIPT: 'Payment Receipt',
+          STAFF_RECORD: 'Staff Record',
+        };
+        const friendlyEntity =
+          entityLabels[String(a.entityType || '').toUpperCase()] ||
+          String(a.entityType || 'Record')
+            .toLowerCase()
+            .replace(/_/g, ' ')
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+        return (
+          <div className="whitespace-nowrap">
+            <span className="text-slate-800 font-semibold text-xs block">{friendlyEntity}</span>
+            <span className="text-slate-500 text-[11px] font-sans">{a.entityId}</span>
+          </div>
+        );
+      },
     },
     {
       key: 'ip',
@@ -852,7 +873,7 @@ export const AdminView: React.FC = () => {
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#0F7640] font-semibold">Configured</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">64 Staff Assigned</span>
+              <span className="text-[11px] text-slate-400">Role-based access matrix</span>
             </div>
           </div>
         </div>

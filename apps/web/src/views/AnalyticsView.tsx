@@ -73,10 +73,35 @@ export interface HospitalCompliance {
 }
 
 export const AnalyticsView: React.FC = () => {
-  const { isDense, schoolProfile } = useApp();
+  const { isDense, schoolProfile, departments, candidates, receipts, ledgerEntries } = useApp();
   const { showToast } = useToast();
   const { tab: routeTab } = useParams();
   const navigate = useNavigate();
+
+  // Live institutional aggregates (100% real data — zero hardcoded demo figures)
+  const enrolledCandidates = candidates.filter((c) => c.status === 'ENROLLED');
+  const totalStudentsCount = enrolledCandidates.length;
+  const femaleCount = enrolledCandidates.filter((c) => String(c.gender || '').toUpperCase().startsWith('F')).length;
+  const maleCount = enrolledCandidates.filter((c) => String(c.gender || '').toUpperCase().startsWith('M')).length;
+  const femalePct = totalStudentsCount > 0 ? Math.round((femaleCount / totalStudentsCount) * 100) : 0;
+  const malePct = totalStudentsCount > 0 ? Math.round((maleCount / totalStudentsCount) * 100) : 0;
+
+  const totalCollectedKobo = receipts.reduce((sum, r) => sum + Number(r.amountKobo || 0), 0);
+  const totalBilledKobo = ledgerEntries
+    .filter((l) => l.entryType === 'debit')
+    .reduce((sum, l) => sum + Number(l.amountKobo || 0), 0);
+  const recoveryPct = totalBilledKobo > 0 ? Math.min(100, Math.round((totalCollectedKobo / totalBilledKobo) * 100)) : 0;
+
+  const paystackKobo = receipts
+    .filter((r) => String(r.paymentMethod || '').toLowerCase() === 'paystack')
+    .reduce((sum, r) => sum + Number(r.amountKobo || 0), 0);
+  const bankKobo = receipts
+    .filter((r) => String(r.paymentMethod || '').toLowerCase().includes('bank'))
+    .reduce((sum, r) => sum + Number(r.amountKobo || 0), 0);
+  const otherKobo = Math.max(0, totalCollectedKobo - paystackKobo - bankKobo);
+  const paystackShare = totalCollectedKobo > 0 ? Math.round((paystackKobo / totalCollectedKobo) * 100) : 0;
+  const bankShare = totalCollectedKobo > 0 ? Math.round((bankKobo / totalCollectedKobo) * 100) : 0;
+  const otherShare = totalCollectedKobo > 0 ? Math.max(0, 100 - paystackShare - bankShare) : 0;
 
   // Industry-standard page routing
   const activeTab =
@@ -527,142 +552,109 @@ export const AnalyticsView: React.FC = () => {
         onChange={handleTabChange}
       />
 
-      {/* ─── TAB 1: ENROLLMENT & DEMOGRAPHICS ─── */}
+      {/* ─── TAB 1: ENROLLMENT & DEMOGRAPHICS (100% LIVE SCHOOL DATA) ─── */}
       {activeTab === 'enrollment' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Multi-Session Enrollment Growth */}
+            {/* Active Session Enrollment Summary */}
             <Card
               header={
                 <span className="font-bold text-slate-900 uppercase tracking-wider text-xs">
-                  3-Year Multi-Session Enrollment Trajectory
+                  Active Session Enrollment Overview
                 </span>
               }
             >
               <div className="space-y-4 pt-2 text-xs">
                 <div className="space-y-1.5">
                   <div className="flex justify-between font-semibold">
-                    <span className="text-slate-900">2026/2027 Session (Current)</span>
-                    <span className="text-[#0F7640] font-bold font-sans">1,248 Students (+8.4% YoY)</span>
+                    <span className="text-slate-900">{schoolProfile?.activeSession || '2026/2027'} Session (Current)</span>
+                    <span className="text-[#0F7640] font-bold font-sans">{totalStudentsCount.toLocaleString()} Enrolled Students</span>
                   </div>
                   <div className="w-full h-3 bg-slate-100 rounded-[3px] overflow-hidden">
-                    <div className="h-full bg-[#0F7640] rounded-[3px] w-full" />
+                    <div
+                      className="h-full bg-[#0F7640] rounded-[3px] transition-all"
+                      style={{ width: totalStudentsCount > 0 ? '100%' : '0%' }}
+                    />
                   </div>
-                  <span className="text-[10px] text-slate-400 block">492 Freshers (100L) • 440 (200L) • 316 (300L)</span>
+                  <span className="text-[11px] text-slate-500 block">
+                    {candidates.length} total applicant{candidates.length === 1 ? '' : 's'} &middot; {departments.length} registered department{departments.length === 1 ? '' : 's'}
+                  </span>
                 </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex justify-between font-semibold">
-                    <span className="text-slate-700">2025/2026 Session</span>
-                    <span className="text-slate-700 font-bold font-sans">1,151 Students (+12.0% YoY)</span>
-                  </div>
-                  <div className="w-full h-3 bg-slate-100 rounded-[3px] overflow-hidden">
-                    <div className="h-full bg-emerald-600 rounded-[3px] w-[92%]" />
-                  </div>
-                  <span className="text-[10px] text-slate-400 block">Expansion of Pharmacy Tech track</span>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex justify-between font-semibold">
-                    <span className="text-slate-700">2024/2025 Session</span>
-                    <span className="text-slate-700 font-bold font-sans">1,028 Students</span>
-                  </div>
-                  <div className="w-full h-3 bg-slate-100 rounded-[3px] overflow-hidden">
-                    <div className="h-full bg-slate-400 rounded-[3px] w-[82%]" />
-                  </div>
-                  <span className="text-[10px] text-slate-400 block">Initial NBTE multi-programme accreditation</span>
-                </div>
+                {totalStudentsCount === 0 && (
+                  <p className="text-slate-500 text-xs pt-2 border-t border-slate-100">
+                    Enrollment trends and session-over-session growth will populate automatically as students are admitted and enrolled.
+                  </p>
+                )}
               </div>
             </Card>
 
-            {/* Trainee Demographics & Diversity */}
+            {/* Student Demographics */}
             <Card
               header={
                 <span className="font-bold text-slate-900 uppercase tracking-wider text-xs">
-                  Gender & Regional Catchment Demographics
+                  Student Gender &amp; Admission Demographics
                 </span>
               }
             >
               <div className="space-y-3 pt-2 text-xs">
                 <div className="flex items-center justify-between p-3 bg-slate-50 rounded-[4px] border border-slate-200">
                   <div>
-                    <p className="font-bold text-slate-900">Female Trainees</p>
-                    <span className="text-slate-500 font-sans">724 Students enrolled</span>
+                    <p className="font-bold text-slate-900">Female Students</p>
+                    <span className="text-slate-500 font-sans">{femaleCount.toLocaleString()} enrolled</span>
                   </div>
-                  <div className="text-right">
-                    <span className="text-lg font-extrabold text-[#0F7640] block font-sans">58.0%</span>
-                    <span className="text-[10px] text-emerald-700 font-semibold">Majority in CHEW & Pharmacy</span>
-                  </div>
+                  <span className="text-lg font-extrabold text-[#0F7640] font-sans">{femalePct}%</span>
                 </div>
 
                 <div className="flex items-center justify-between p-3 bg-slate-50 rounded-[4px] border border-slate-200">
                   <div>
-                    <p className="font-bold text-slate-900">Male Trainees</p>
-                    <span className="text-slate-500 font-sans">524 Students enrolled</span>
+                    <p className="font-bold text-slate-900">Male Students</p>
+                    <span className="text-slate-500 font-sans">{maleCount.toLocaleString()} enrolled</span>
                   </div>
-                  <div className="text-right">
-                    <span className="text-lg font-extrabold text-slate-800 block font-sans">42.0%</span>
-                    <span className="text-[10px] text-slate-500 font-semibold">Strong in Med Lab & Env Health</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-[4px] border border-slate-200">
-                  <div>
-                    <p className="font-bold text-slate-900">Catchment Residency Ratio</p>
-                    <span className="text-slate-500 font-sans">68% Oyo State Indigenes / 32% Other Geopolitical Zones</span>
-                  </div>
-                  <Badge variant="primary">Balanced</Badge>
+                  <span className="text-lg font-extrabold text-slate-800 font-sans">{malePct}%</span>
                 </div>
               </div>
             </Card>
           </div>
 
-          {/* Departmental Quota Allocation Table */}
+          {/* Departmental Enrollment Distribution (100% from School's Real Departments) */}
           <Card
             header={
               <span className="font-bold text-slate-900 uppercase tracking-wider text-xs">
-                Accredited Programmatic Enrollment Quotas vs Actual Trainees
+                Departmental Enrollment Distribution
               </span>
             }
           >
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3 pt-2">
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] text-center">
-                <span className="font-bold text-slate-900 text-xs block">Community Health</span>
-                <span className="text-xl font-extrabold text-[#0F7640] block my-1 font-sans">480</span>
-                <span className="text-[10px] text-slate-500 font-semibold">Quota: 500 (96.0%)</span>
+            {departments.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                No departments registered yet. Add your school&apos;s departments under the <strong>Departments</strong> module to see live breakdown cards here.
               </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] text-center">
-                <span className="font-bold text-slate-900 text-xs block">Medical Laboratory</span>
-                <span className="text-xl font-extrabold text-[#0F7640] block my-1 font-sans">320</span>
-                <span className="text-[10px] text-slate-500 font-semibold">Quota: 350 (91.4%)</span>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2">
+                {departments.map((dept) => {
+                  const deptCount = enrolledCandidates.filter(
+                    (c) => c.programmeCode === dept.code || c.department === dept.name
+                  ).length;
+                  return (
+                    <div key={dept.code} className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] text-center">
+                      <span className="font-bold text-slate-900 text-xs block truncate">{dept.name}</span>
+                      <span className="text-xl font-extrabold text-[#0F7640] block my-1 font-sans">{deptCount}</span>
+                      <span className="text-[10px] text-slate-500 font-semibold">{dept.code}</span>
+                    </div>
+                  );
+                })}
               </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] text-center">
-                <span className="font-bold text-slate-900 text-xs block">Pharmacy Technician</span>
-                <span className="text-xl font-extrabold text-amber-700 block my-1 font-sans">260</span>
-                <span className="text-[10px] text-slate-500 font-semibold">Quota: 300 (86.7%)</span>
-              </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] text-center">
-                <span className="font-bold text-slate-900 text-xs block">Health Information</span>
-                <span className="text-xl font-extrabold text-emerald-700 block my-1 font-sans">120</span>
-                <span className="text-[10px] text-slate-500 font-semibold">Quota: 150 (80.0%)</span>
-              </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] text-center">
-                <span className="font-bold text-slate-900 text-xs block">Environmental Health</span>
-                <span className="text-xl font-extrabold text-slate-800 block my-1 font-sans">68</span>
-                <span className="text-[10px] text-slate-500 font-semibold">Quota: 100 (68.0%)</span>
-              </div>
-            </div>
+            )}
           </Card>
         </div>
       )}
 
-      {/* ─── TAB 2: FINANCIAL FEE RECOVERY & REVENUE ─── */}
+      {/* ─── TAB 2: FINANCIAL FEE RECOVERY & REVENUE (100% LIVE RECEIPTS & LEDGER) ─── */}
       {activeTab === 'financial' && (
         <div className="space-y-6">
           <Card
             header={
               <span className="font-bold text-slate-900 uppercase tracking-wider text-xs">
-                Tuition & College Fee Collection Efficiency by Level
+                Tuition &amp; Fee Collection Efficiency
               </span>
             }
           >
@@ -674,50 +666,50 @@ export const AnalyticsView: React.FC = () => {
               toolbarFilters={
                 <div className="text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 font-sans w-full">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-semibold text-slate-700 whitespace-nowrap">Net Reconciled:</span>
-                    <span className="font-bold text-[#0F7640] whitespace-nowrap">₦84,250,000.00</span>
+                    <span className="font-semibold text-slate-700 whitespace-nowrap">Total Collected:</span>
+                    <span className="font-bold text-[#0F7640] whitespace-nowrap">{formatNaira(totalCollectedKobo)}</span>
                   </div>
                   <span className="hidden sm:inline text-slate-300">•</span>
                   <span className="text-slate-500 text-[11px] sm:text-xs">
-                    Target: ₦114,000,000.00 (74.0% recovery)
+                    Billed: {formatNaira(totalBilledKobo)} ({recoveryPct}% recovery)
                   </span>
                 </div>
               }
             />
           </Card>
 
-          {/* Revenue Source Breakdown */}
+          {/* Live Revenue Channel Breakdown */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div className="p-4 bg-white border border-slate-200 rounded-[4px] shadow-sm space-y-2">
-              <span className="text-slate-400 block uppercase font-semibold text-[10px]">Primary Online Channel</span>
+              <span className="text-slate-400 block uppercase font-semibold text-[10px]">Online Card / USSD</span>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-900 text-sm">Paystack Checkout</span>
-                <span className="font-extrabold text-[#0F7640] text-sm font-sans">54.0%</span>
+                <span className="font-extrabold text-[#0F7640] text-sm font-sans">{paystackShare}%</span>
               </div>
               <p className="text-slate-500 text-[11px]">
-                ₦45,500,000.00 settled automatically into college commercial bank treasury.
+                {formatNaira(paystackKobo)} verified via Paystack.
               </p>
             </div>
 
             <div className="p-4 bg-white border border-slate-200 rounded-[4px] shadow-sm space-y-2">
-              <span className="text-slate-400 block uppercase font-semibold text-[10px]">Commercial Bank e-Collection</span>
+              <span className="text-slate-400 block uppercase font-semibold text-[10px]">Direct Bank Settlement</span>
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-900 text-sm">Remita RRR Gateway</span>
-                <span className="font-extrabold text-[#0F7640] text-sm font-sans">36.0%</span>
+                <span className="font-bold text-slate-900 text-sm">Bank Transfer</span>
+                <span className="font-extrabold text-[#0F7640] text-sm font-sans">{bankShare}%</span>
               </div>
               <p className="text-slate-500 text-[11px]">
-                ₦30,330,000.00 verified via direct bank branch teller settlements.
+                {formatNaira(bankKobo)} verified via bank transfer receipts.
               </p>
             </div>
 
             <div className="p-4 bg-white border border-slate-200 rounded-[4px] shadow-sm space-y-2">
-              <span className="text-slate-400 block uppercase font-semibold text-[10px]">Campus Bursary Cashier</span>
+              <span className="text-slate-400 block uppercase font-semibold text-[10px]">Other Channels</span>
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-900 text-sm">Direct POS & Drafts</span>
-                <span className="font-extrabold text-slate-700 text-sm font-sans">10.0%</span>
+                <span className="font-bold text-slate-900 text-sm">Remita / Flutterwave / Other</span>
+                <span className="font-extrabold text-slate-700 text-sm font-sans">{otherShare}%</span>
               </div>
               <p className="text-slate-500 text-[11px]">
-                ₦8,420,000.00 processed on campus and audited daily by internal audit desk.
+                {formatNaira(otherKobo)} settled across additional gateways.
               </p>
             </div>
           </div>
@@ -729,7 +721,7 @@ export const AnalyticsView: React.FC = () => {
         <Card
           header={
             <span className="font-bold text-slate-900 uppercase tracking-wider text-xs">
-              Accrediting Council National Qualifying Board Examination Results
+              Academic &amp; Examination Pass Rates
             </span>
           }
         >
@@ -740,19 +732,15 @@ export const AnalyticsView: React.FC = () => {
             isDense={isDense}
             searchValue={academicSearch}
             onSearchChange={setAcademicSearch}
-            searchPlaceholder="Search discipline, council, or department..."
+            searchPlaceholder="Search department or exam standard..."
             toolbarFilters={
               <div className="w-52">
                 <Select
                   value={councilFilter}
                   onChange={(val) => setCouncilFilter(val)}
                   options={[
-                    { value: 'ALL', label: 'All Regulatory Councils' },
-                    { value: 'CHPRBN', label: 'CHPRBN (Community Health)' },
-                    { value: 'MLSCN', label: 'MLSCN (Medical Laboratory)' },
-                    { value: 'PCN', label: 'PCN (Pharmacy Tech)' },
-                    { value: 'HRORBN', label: 'HRORBN (Health Records)' },
-                    { value: 'EHORECON', label: 'EHORECON (Env Health)' },
+                    { value: 'ALL', label: 'All Standards / Councils' },
+                    ...(schoolProfile?.regulatoryCouncils || []).map((c) => ({ value: c, label: c })),
                   ]}
                 />
               </div>
@@ -761,13 +749,13 @@ export const AnalyticsView: React.FC = () => {
         </Card>
       )}
 
-      {/* ─── TAB 4: CLINICAL HOSPITAL POSTING COMPLIANCE ─── */}
+      {/* ─── TAB 4: CLINICAL / INDUSTRIAL PLACEMENT COMPLIANCE ─── */}
       {activeTab === 'clinical' && (
         <div className="space-y-6">
           <Card
             header={
               <span className="font-bold text-slate-900 uppercase tracking-wider text-xs">
-                Hospital Clinical Postings & Logbook Performance
+                Placement &amp; Logbook Performance
               </span>
             }
           >
@@ -778,15 +766,19 @@ export const AnalyticsView: React.FC = () => {
               isDense={isDense}
               searchValue={hospitalSearch}
               onSearchChange={setHospitalSearch}
-              searchPlaceholder="Search hospital facility or facility type..."
+              searchPlaceholder="Search placement site or facility type..."
               toolbarFilters={
                 <div className="text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 font-sans w-full">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-semibold text-slate-700 whitespace-nowrap">Total Trainees Posted:</span>
-                    <span className="font-bold text-[#0F7640] whitespace-nowrap">640 Students</span>
+                    <span className="font-semibold text-slate-700 whitespace-nowrap">Total Students Placed:</span>
+                    <span className="font-bold text-[#0F7640] whitespace-nowrap">
+                      {hospitalData.reduce((s, h) => s + h.postedTrainees, 0)} Students
+                    </span>
                   </div>
                   <span className="hidden sm:inline text-slate-300">•</span>
-                  <span className="text-slate-500 text-[11px] sm:text-xs">96.2% Overall Posting Compliance</span>
+                  <span className="text-slate-500 text-[11px] sm:text-xs">
+                    {hospitalData.length} Active Placement Sites
+                  </span>
                 </div>
               }
             />
@@ -794,7 +786,7 @@ export const AnalyticsView: React.FC = () => {
         </div>
       )}
 
-      {/* ─── MODAL: EXECUTIVE REPORT PRINT PREVIEW ─── */}
+      {/* ─── MODAL: EXECUTIVE REPORT PRINT PREVIEW (100% LIVE DATA) ─── */}
       <Modal
         isOpen={isExecutiveReportModalOpen}
         onClose={() => setIsExecutiveReportModalOpen(false)}
@@ -803,54 +795,47 @@ export const AnalyticsView: React.FC = () => {
       >
         <div className="space-y-6 text-xs text-slate-800">
           <div className="border border-slate-200 p-6 rounded-[4px] bg-white relative">
-            {/* Header Letterhead */}
             <div className="text-center pb-4 border-b border-slate-200">
-              <img
-                src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
-                alt="College Crest"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
-                }}
-                className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
-              />
+              {schoolProfile?.logoUrl && (
+                <img
+                  src={schoolProfile.logoUrl}
+                  alt={schoolProfile.institutionName}
+                  className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
+                />
+              )}
               <h2 className="text-base font-bold text-slate-900 tracking-wide uppercase">
                 {schoolProfile?.institutionName || 'Official School Portal'}
               </h2>
               <p className="text-[11px] text-slate-500">
-                Directorate of Academic Planning & Quality Assurance • {schoolProfile?.campusAddress || ''}
+                Academic Planning &amp; Quality Assurance &bull; {schoolProfile?.campusAddress || ''}
               </p>
               <div className="mt-2 inline-block px-3 py-1 bg-emerald-50 rounded-[4px] text-xs font-bold text-[#0F7640] border border-emerald-200 uppercase">
-                EXECUTIVE ACADEMIC & FINANCIAL SUMMARY • {schoolProfile?.activeSession || "2026/2027"} ACADEMIC SESSION
+                EXECUTIVE ACADEMIC &amp; FINANCIAL SUMMARY &bull; {schoolProfile?.activeSession || '2026/2027'} SESSION
               </div>
             </div>
 
-            {/* Key Findings Summary */}
             <div className="space-y-3 py-4 border-b border-slate-100 text-xs text-slate-700">
-              <h4 className="font-bold text-slate-900 uppercase text-[11px]">Executive Summary & College Standing:</h4>
+              <h4 className="font-bold text-slate-900 uppercase text-[11px]">Live Executive Summary:</h4>
               <p>
-                1. <strong>Enrollment Expansion:</strong> Total college enrollment reached 1,248 students (+8.4% YoY), driven by strong demand in Community Health Extension Worker (CHEW) and Medical Laboratory Technology programs.
+                1. <strong>Enrollment:</strong> {totalStudentsCount.toLocaleString()} enrolled students across {departments.length} registered department{departments.length === 1 ? '' : 's'} ({candidates.length} total applicants).
               </p>
               <p>
-                2. <strong>Financial Performance:</strong> Revenue recovery efficiency stands at 74.0% with ₦84.25M realized out of ₦114.0M billable tuition. Final year debtors recovery protocols remain in effect.
+                2. <strong>Financial Performance:</strong> {formatNaira(totalCollectedKobo)} collected out of {formatNaira(totalBilledKobo)} billed ({recoveryPct}% recovery rate across {receipts.length} verified receipts).
               </p>
               <p>
-                3. <strong>Board Examination Excellence:</strong> Aggregate first diet pass rate across national regulatory boards ({schoolProfile?.regulatoryCouncils?.join(", ") || "NBTE, CHPRBN, MLSCN, PCN"}) reached 88.4%, with Health Information Management leading at 93.3%.
-              </p>
-              <p>
-                4. <strong>Clinical Hospital Postings:</strong> 640 trainees successfully deployed across 4 accredited hospital complexes with 96.2% procedural logbook completion verified by consultant preceptors.
+                3. <strong>Academic &amp; Placement Records:</strong> {academicData.length} evaluated exam cohorts and {hospitalData.length} active placement sites recorded for {schoolProfile?.activeSession || 'the current session'}.
               </p>
             </div>
 
-            {/* Official Signatures */}
             <div className="mt-8 pt-4 border-t border-slate-200 grid grid-cols-2 items-end">
               <div>
                 <div className="w-28 border-b border-slate-700 mb-1"></div>
                 <span className="font-bold text-slate-900 text-xs block">Director of Academic Planning</span>
-                <span className="text-[10px] text-slate-400">Planning & Quality Assurance</span>
+                <span className="text-[10px] text-slate-400">Planning &amp; Quality Assurance</span>
               </div>
               <div className="text-right">
                 <div className="w-28 border-b border-slate-700 ml-auto mb-1"></div>
-                <span className="font-bold text-slate-900 text-xs block">Dr. Timothy Balogun (Provost)</span>
+                <span className="font-bold text-slate-900 text-xs block">Head of Institution</span>
                 <span className="text-[10px] text-slate-400">{schoolProfile?.institutionName || 'Official School Portal'}</span>
               </div>
             </div>
@@ -865,23 +850,22 @@ export const AnalyticsView: React.FC = () => {
                 printInstitutionalDocument({
                   title: 'Official Executive Intelligence Report',
                   badgeText: `EXECUTIVE ACADEMIC & FINANCIAL SUMMARY • ${schoolProfile?.activeSession || '2026/2027'} SESSION`,
-                  referenceNo: `BCHT/DAP/${schoolProfile?.activeSession?.split('/')[0] || '2026'}/EXEC-01`,
+                  referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/EXEC/${schoolProfile?.activeSession?.split('/')[0] || '2026'}-01`,
                   schoolProfile,
-                  officeSubtitle: 'Directorate of Academic Planning & Quality Assurance',
+                  officeSubtitle: 'Academic Planning & Quality Assurance',
                   metaItems: [
-                    { label: 'Total Enrolled Students', value: '1,248 (+8.4% YoY)', highlight: true },
-                    { label: 'Student Retention Rate', value: '94.8%' },
-                    { label: 'Tuition Recovery Rate', value: '74.0% (₦84.25M Collected)', highlight: true },
-                    { label: 'Board Qualifying Pass Rate', value: '88.4% (First Diet)', highlight: true },
-                    { label: 'Clinical Posting Compliance', value: '96.2% (640 Trainees)' },
-                    { label: 'Accredited Health Tracks', value: '5 / 5 Full Standing' },
+                    { label: 'Enrolled Students', value: `${totalStudentsCount.toLocaleString()}`, highlight: true },
+                    { label: 'Registered Departments', value: `${departments.length}` },
+                    { label: 'Total Fees Collected', value: formatNaira(totalCollectedKobo), highlight: true },
+                    { label: 'Fee Recovery Rate', value: `${recoveryPct}%` },
+                    { label: 'Verified Receipts', value: `${receipts.length}` },
+                    { label: 'Active Placement Sites', value: `${hospitalData.length}` },
                   ],
                   bodyHtml: `
                     <div class="callout-box">
-                      <p><strong>1. Enrollment Expansion:</strong> Total college enrollment reached 1,248 students (+8.4% YoY), driven by strong demand in Community Health Extension Worker (CHEW) and Medical Laboratory Technology programmes.</p>
-                      <p><strong>2. Financial Performance:</strong> Revenue recovery efficiency stands at 74.0% with ₦84.25M realized out of ₦114.0M billable tuition. Final year debtors recovery protocols remain in effect.</p>
-                      <p><strong>3. Board Examination Excellence:</strong> Aggregate first diet pass rate across national regulatory boards reached 88.4%, with Health Information Management leading at 93.3%.</p>
-                      <p style="margin-bottom:0;"><strong>4. Clinical Hospital Postings:</strong> 640 trainees deployed across accredited teaching &amp; specialist hospitals with 96.2% procedural logbook completion verified by consultant preceptors.</p>
+                      <p><strong>1. Enrollment:</strong> ${totalStudentsCount.toLocaleString()} enrolled students across ${departments.length} registered departments (${candidates.length} total applicants).</p>
+                      <p><strong>2. Financial Performance:</strong> ${formatNaira(totalCollectedKobo)} collected out of ${formatNaira(totalBilledKobo)} billed (${recoveryPct}% recovery across ${receipts.length} receipts).</p>
+                      <p style="margin-bottom:0;"><strong>3. Academic &amp; Placement Standing:</strong> ${academicData.length} exam cohorts and ${hospitalData.length} placement sites recorded.</p>
                     </div>
                   `,
                   tableColumns: [
@@ -894,7 +878,7 @@ export const AnalyticsView: React.FC = () => {
                     { key: 'councilRating', header: 'Standing', align: 'center', format: (v) => String(v).replace('_', ' ') },
                   ],
                   tableData: academicData,
-                  stampText: 'SENATE & PROVOST VERIFIED',
+                  stampText: 'VERIFIED INSTITUTIONAL REPORT',
                   signatures: [
                     { title: 'Director of Academic Planning', subtitle: 'Planning & Quality Assurance' },
                     { title: 'Head of Institution', subtitle: schoolProfile?.institutionName || 'Official School Portal' },

@@ -995,26 +995,35 @@ export const AdmissionsView: React.FC = () => {
       {activeTab === 'cbt' && <EntranceExamCbtTab />}
 
       {/* ─── TAB 3: Admission Lists (Merit & Supplementary) ─── */}
-      {activeTab === 'lists' && (
+      {activeTab === 'lists' && (() => {
+        const admittedList = candidates.filter((c) => c.status === 'ADMITTED' || c.status === 'ENROLLED');
+        const screenedReady = candidates.filter((c) => c.status === 'SCREENED');
+        return (
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card header={<span className="font-bold text-slate-900">Merit Admission List (Batch 1)</span>}>
               <div className="space-y-3 text-xs">
-                <div className="p-3 bg-slate-50 rounded-[4px] border border-slate-200 flex justify-between items-center">
+                <div className="p-3 bg-slate-50 rounded-[4px] border border-slate-200 flex justify-between items-center gap-3">
                   <div>
-                    <p className="font-bold text-slate-900">Approved by Academic Board & Provost</p>
-                    <span className="text-slate-500">Published on 02 November 2026 • 210 Candidates</span>
+                    <p className="font-bold text-slate-900">
+                      {admittedList.length > 0 ? 'Published Admission Offers' : 'No Admission Offers Published Yet'}
+                    </p>
+                    <span className="text-slate-500">
+                      {schoolProfile?.activeSession || '2026/2027'} Session &bull; {pluralize(admittedList.length, 'Admitted Candidate')}
+                    </span>
                   </div>
-                  <Badge variant="success">Published</Badge>
+                  <Badge variant={admittedList.length > 0 ? 'success' : 'neutral'}>
+                    {admittedList.length > 0 ? 'Published' : 'Not Published'}
+                  </Badge>
                 </div>
                 <div className="flex items-center justify-between text-slate-600 pt-2 border-t border-slate-100">
-                  <span>Acceptance Deadline: 25 November 2026</span>
+                  <span>Active Batch: {schoolProfile?.admissionBatch || 'Batch 1'}</span>
                   <Button
                     size="sm"
                     variant="secondary"
+                    disabled={admittedList.length === 0}
                     leftIcon={<Download className="w-3.5 h-3.5" />}
                     onClick={() => {
-                      const admitted = candidates.filter((c) => c.status === 'ADMITTED' || c.status === 'ENROLLED');
                       exportToCsv({
                         filename: `${schoolProfile?.institutionAcronym || 'SCH'}_Admission_List_Batch1_${new Date().toISOString().slice(0, 10)}.csv`,
                         columns: [
@@ -1027,16 +1036,16 @@ export const AdmissionsView: React.FC = () => {
                           { key: 'cbtScore', header: 'CBT Score (%)' },
                           { key: 'olevelStatus', header: "O'Level Verification" },
                           { key: 'admissionListBatch', header: 'Admission Batch', format: (v) => v || 'Merit List Batch 1' },
-                          { key: 'acceptanceFeePaid', header: 'Acceptance Fee Status', format: (v) => (v ? 'Cleared (NGN 25,000)' : 'Pending') },
+                          { key: 'acceptanceFeePaid', header: 'Acceptance Fee Status', format: (v) => (v ? 'Cleared' : 'Pending') },
                           { key: 'email', header: 'Email Address' },
                           { key: 'phone', header: 'Phone Number' },
                         ],
-                        data: admitted,
+                        data: admittedList,
                       });
                       showToast({
                         type: 'success',
                         title: 'Admission List Exported',
-                        message: `Exported ${admitted.length} admitted candidates to official CSV spreadsheet.`,
+                        message: `Exported ${admittedList.length} admitted candidates to official CSV spreadsheet.`,
                       });
                     }}
                   >
@@ -1048,19 +1057,26 @@ export const AdmissionsView: React.FC = () => {
 
             <Card header={<span className="font-bold text-slate-900">Supplementary Admission List (Batch 2)</span>}>
               <div className="space-y-3 text-xs">
-                <div className="p-3 bg-slate-50 rounded-[4px] border border-slate-200 flex justify-between items-center">
+                <div className="p-3 bg-slate-50 rounded-[4px] border border-slate-200 flex justify-between items-center gap-3">
                   <div>
-                    <p className="font-bold text-slate-900">Second Batch Processing</p>
-                    <span className="text-slate-500">Drafted • 76 Qualified Candidates Under Quota</span>
+                    <p className="font-bold text-slate-900">Second Batch Queue</p>
+                    <span className="text-slate-500">
+                      {screenedReady.length > 0
+                        ? `${pluralize(screenedReady.length, 'Qualified Candidate')} ready for admission offer`
+                        : 'No screened candidates queued for Batch 2 yet'}
+                    </span>
                   </div>
-                  <Badge variant="warning">Awaiting Approval</Badge>
+                  <Badge variant={screenedReady.length > 0 ? 'warning' : 'neutral'}>
+                    {screenedReady.length > 0 ? 'Ready to Publish' : 'Empty Queue'}
+                  </Badge>
                 </div>
                 <div className="flex items-center justify-between text-slate-600 pt-2 border-t border-slate-100">
                   <span>
-                    Screened &amp; Ready: {pluralize(candidates.filter((c) => c.status === 'SCREENED').length, 'Candidate')}
+                    Screened &amp; Ready: {pluralize(screenedReady.length, 'Candidate')}
                   </span>
                   <Button
                     size="sm"
+                    disabled={screenedReady.length === 0}
                     onClick={() => setIsBatch2ModalOpen(true)}
                   >
                     Publish Batch 2
@@ -1145,7 +1161,8 @@ export const AdmissionsView: React.FC = () => {
             />
           </Card>
         </div>
-      )}
+        );
+      })()}
 
       {/* ─── TAB 4: Accepted & Enrolled Students ─── */}
       {activeTab === 'enrolled' && (

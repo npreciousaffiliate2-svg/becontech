@@ -129,8 +129,12 @@ html[data-custom-brand="true"] .text-\[\#093322\] {
 }
 html[data-custom-brand="true"] .text-emerald-100,
 html[data-custom-brand="true"] .text-emerald-100\/90,
-html[data-custom-brand="true"] .text-emerald-200 {
-  color: rgba(255, 255, 255, 0.88) !important;
+html[data-custom-brand="true"] .text-emerald-200,
+html[data-custom-brand="true"] .text-emerald-200\/70,
+html[data-custom-brand="true"] .text-emerald-300,
+html[data-custom-brand="true"] .text-emerald-300\/60,
+html[data-custom-brand="true"] .text-emerald-400 {
+  color: rgba(255, 255, 255, 0.85) !important;
 }
 /* Soft tinted surfaces & badges */
 html[data-custom-brand="true"] .bg-emerald-50,

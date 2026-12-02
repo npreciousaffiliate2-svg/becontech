@@ -161,7 +161,7 @@ export const StaffView: React.FC = () => {
   const [newStaffName, setNewStaffName] = useState('');
   const [newStaffCredentials, setNewStaffCredentials] = useState('');
   const [newStaffDesignation, setNewStaffDesignation] = useState('');
-  const [newStaffDept, setNewStaffDept] = useState('CHE');
+  const [newStaffDept, setNewStaffDept] = useState('GENERAL');
   const [newStaffType, setNewStaffType] = useState<EmploymentType>('FULL_TIME');
   const [newStaffLicenseBody, setNewStaffLicenseBody] = useState('CHPRBN');
   const [newStaffLicenseNum, setNewStaffLicenseNum] = useState('');
@@ -446,8 +446,10 @@ export const StaffView: React.FC = () => {
       fullName: newStaffName.trim(),
       credentials: newStaffCredentials.trim() || 'BSc, MSc',
       designation: newStaffDesignation.trim() || 'Lecturer II',
-      departmentCode: newStaffDept,
-      departmentName: newStaffDept === 'CHE' ? 'Community Health' : newStaffDept === 'MLT' ? 'Medical Laboratory' : 'Health Sciences',
+      departmentCode: newStaffDept || 'GENERAL',
+      departmentName:
+        departments.find((d) => d.code === newStaffDept)?.name ||
+        (newStaffDept === 'GENERAL' ? 'General / Administration' : newStaffDept || 'General / Administration'),
       employmentType: newStaffType,
       licenseBody: newStaffLicenseBody,
       licenseNumber: newStaffLicenseNum.trim() || 'VERIFIED-NEW',
@@ -1708,13 +1710,14 @@ export const StaffView: React.FC = () => {
               <Select
                 value={newStaffDept}
                 onChange={(val) => setNewStaffDept(val)}
-                options={[
-                  { value: 'CHE', label: 'Community Health' },
-                  { value: 'MLT', label: 'Medical Laboratory' },
-                  { value: 'PHT', label: 'Pharmacy Tech' },
-                  { value: 'HIM', label: 'Health Information' },
-                  { value: 'EHT', label: 'Environmental Health' },
-                ]}
+                options={
+                  departments.length > 0
+                    ? [
+                        { value: 'GENERAL', label: 'General / Administration' },
+                        ...departments.map((d) => ({ value: d.code, label: d.name })),
+                      ]
+                    : [{ value: 'GENERAL', label: 'General / Administration (No departments added yet)' }]
+                }
               />
             </div>
             <div className="space-y-1.5">

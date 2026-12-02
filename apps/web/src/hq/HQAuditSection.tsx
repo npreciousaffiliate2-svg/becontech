@@ -278,7 +278,14 @@ export const HQAuditSection: React.FC<HQAuditSectionProps> = ({ schools, audits 
               {
                 key: 'action',
                 header: 'Operation',
-                render: (a) => <span className="font-semibold text-slate-900">{a.action}</span>,
+                render: (a) => (
+                  <span className="font-semibold text-slate-900">
+                    {String(a.action || '')
+                      .toLowerCase()
+                      .replace(/_/g, ' ')
+                      .replace(/\b\w/g, (c) => c.toUpperCase())}
+                  </span>
+                ),
               },
               {
                 key: 'entity_id',
