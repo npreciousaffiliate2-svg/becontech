@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Card, Badge, Select, Table, Tabs } from '@campusone/ui';
+import { Card, Button, Badge, Modal, Select, Table, Tabs, useToast } from '@campusone/ui';
 import {
   Users,
   ShieldCheck,
@@ -9,8 +9,9 @@ import {
   List,
   Search,
   Mail,
+  Trash2,
 } from 'lucide-react';
-import type { HQSchool, HQSnapshot } from './hqApi.ts';
+import { deleteSchoolUser, type HQSchool, type HQSnapshot, type HQUser } from './hqApi.ts';
 
 function getInitials(name?: string | null): string {
   const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
@@ -22,15 +23,48 @@ function getInitials(name?: string | null): string {
 interface HQUsersSectionProps {
   schools: HQSchool[];
   users: HQSnapshot['users'];
+  canDelete?: boolean;
+  onRefresh: () => Promise<void>;
 }
 
-export const HQUsersSection: React.FC<HQUsersSectionProps> = ({ schools, users }) => {
+export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
+  schools,
+  users,
+  canDelete,
+  onRefresh,
+}) => {
+  const { showToast } = useToast();
   const [tab, setTab] = useState<'ALL' | 'ADMINS' | 'STAFF' | 'STUDENTS'>('ALL');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [search, setSearch] = useState('');
   const [schoolFilter, setSchoolFilter] = useState('ALL');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [deleteTarget, setDeleteTarget] = useState<HQUser | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteSchoolUser(deleteTarget.id);
+      showToast({
+        type: 'success',
+        title: 'User Permanently Deleted',
+        message: `${deleteTarget.full_name} (${deleteTarget.email}) has been removed from database and auth.`,
+      });
+      setDeleteTarget(null);
+      await onRefresh();
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Delete Failed',
+        message: err?.message || 'Could not delete user.',
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const kpis = useMemo(() => {
     const total = users.length;
@@ -246,6 +280,24 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({ schools, users }
                   </Badge>
                 ),
               },
+              ...(canDelete
+                ? [
+                    {
+                      key: 'actions',
+                      header: 'Actions',
+                      render: (u: HQUser) => (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          leftIcon={<Trash2 size={12} />}
+                          onClick={() => setDeleteTarget(u)}
+                        >
+                          Delete
+                        </Button>
+                      ),
+                    },
+                  ]
+                : []),
             ]}
           />
         </Card>
@@ -316,9 +368,21 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({ schools, users }
                       <span className="text-slate-600 font-medium truncate">
                         {getSchoolName(u.college_id)}
                       </span>
-                      <Badge variant={u.role === 'SADMIN' ? 'primary' : 'neutral'} size="sm">
-                        {u.role}
-                      </Badge>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge variant={u.role === 'SADMIN' ? 'primary' : 'neutral'} size="sm">
+                          {u.role}
+                        </Badge>
+                        {canDelete && (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            leftIcon={<Trash2 size={12} />}
+                            onClick={() => setDeleteTarget(u)}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </Card>
@@ -327,6 +391,38 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({ schools, users }
           )}
         </div>
       )}
+
+      {/* Permanent Delete User Modal */}
+      <Modal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Permanently Delete School User"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <div className="p-3.5 rounded-[4px] bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1.5">
+            <p className="font-bold">This action cannot be undone.</p>
+            <p>
+              Deleting <strong>{deleteTarget?.full_name}</strong> ({deleteTarget?.email}) will permanently remove their profile, matching student/admission records, and Supabase Auth login so the email can be reused cleanly.
+            </p>
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              leftIcon={<Trash2 size={13} />}
+              isLoading={deleting}
+              onClick={() => void handleConfirmDelete()}
+            >
+              Permanently Delete User
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

@@ -165,6 +165,10 @@ export interface HQBillingGateway {
   is_enabled: boolean;
   is_live_mode: boolean;
   paystack_public_key: string;
+  test_public_key?: string;
+  live_public_key?: string;
+  has_test_secret_key?: boolean;
+  has_live_secret_key?: boolean;
   billing_email: string;
   has_secret_key: boolean;
 }
@@ -409,6 +413,34 @@ export async function toggleAnnouncement(announcementId: string, isActive: boole
     throw new Error(json?.error?.message || 'Could not update announcement.');
   }
   return json.data as HQAnnouncement;
+}
+
+export async function deleteSchool(collegeId: string, confirmSlug: string) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ action: 'DELETE_SCHOOL', collegeId, confirmSlug }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not delete institution.');
+  }
+  return json.data as { deletedCollegeId: string; deletedAuthUsers: number };
+}
+
+export async function deleteSchoolUser(userId: string) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ action: 'DELETE_SCHOOL_USER', userId }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not delete school user.');
+  }
+  return json.data as { deletedUserId: string; email: string };
 }
 
 export async function createLead(payload: {

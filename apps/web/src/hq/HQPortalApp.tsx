@@ -7,7 +7,7 @@ import {
   useNavigate,
   useLocation,
 } from 'react-router-dom';
-import { Button, ToastProvider, useToast } from '@campusone/ui';
+import { Button, Input, Modal, ToastProvider, useToast } from '@campusone/ui';
 import {
   LayoutDashboard,
   Building2,
@@ -36,6 +36,7 @@ import { hqSupabase as supabase } from './hqSupabase.ts';
 import {
   fetchHQSnapshot,
   updateSchoolStatus,
+  deleteSchool,
   type HQSnapshot,
   type HQSchool,
   type HQLead,
@@ -126,6 +127,9 @@ const HQShell: React.FC = () => {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [inspectSchool, setInspectSchool] = useState<HQSchool | null>(null);
   const [drawerSchool, setDrawerSchool] = useState<HQSchool | null>(null);
+  const [deleteSchoolTarget, setDeleteSchoolTarget] = useState<HQSchool | null>(null);
+  const [deleteConfirmSlug, setDeleteConfirmSlug] = useState('');
+  const [deletingSchool, setDeletingSchool] = useState(false);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -222,6 +226,32 @@ const HQShell: React.FC = () => {
       showToast({ type: 'danger', title: 'Update Failed', message: err?.message || 'Could not update institution.' });
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const handleConfirmDeleteSchool = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteSchoolTarget) return;
+    setDeletingSchool(true);
+    try {
+      const res = await deleteSchool(deleteSchoolTarget.college_id, deleteConfirmSlug.trim().toLowerCase());
+      showToast({
+        type: 'success',
+        title: 'Institution Permanently Deleted',
+        message: `${deleteSchoolTarget.institution_name} and all tenant data (${res.deletedAuthUsers} auth logins) were cleanly wiped.`,
+      });
+      setDeleteSchoolTarget(null);
+      setDeleteConfirmSlug('');
+      setDrawerSchool(null);
+      await loadSnapshot();
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Delete Failed',
+        message: err?.message || 'Could not delete institution.',
+      });
+    } finally {
+      setDeletingSchool(false);
     }
   };
 
@@ -573,11 +603,16 @@ const HQShell: React.FC = () => {
                   plans={snapshot.plans || []}
                   subscriptions={snapshot.subscriptions || []}
                   togglingId={togglingId}
+                  canDelete={owner?.role === 'OWNER'}
                   getSchoolUrl={getSchoolUrl}
                   getSchoolLogo={getSchoolLogo}
                   onViewDrawer={(s) => setDrawerSchool(s)}
                   onEditSchool={(s) => setInspectSchool(s)}
                   onToggleSchool={(s) => void handleToggleSchool(s)}
+                  onDeleteSchool={(s) => {
+                    setDeleteConfirmSlug('');
+                    setDeleteSchoolTarget(s);
+                  }}
                 />
               }
             />
@@ -636,7 +671,17 @@ const HQShell: React.FC = () => {
                 />
               }
             />
-            <Route path="/users" element={<HQUsersSection schools={schools} users={users} />} />
+            <Route
+              path="/users"
+              element={
+                <HQUsersSection
+                  schools={schools}
+                  users={users}
+                  canDelete={owner?.role === 'OWNER'}
+                  onRefresh={loadSnapshot}
+                />
+              }
+            />
             <Route path="/support" element={<HQSupportSection schools={schools} tickets={tickets} />} />
             <Route path="/audit" element={<HQAuditSection schools={schools} audits={audits} />} />
             <Route
@@ -680,6 +725,7 @@ const HQShell: React.FC = () => {
         users={users}
         audits={audits}
         togglingId={togglingId}
+        canDelete={owner?.role === 'OWNER'}
         schoolUrl={drawerSchool ? getSchoolUrl(drawerSchool) : ''}
         schoolLogo={drawerSchool ? getSchoolLogo(drawerSchool) : ''}
         onClose={() => setDrawerSchool(null)}
@@ -688,7 +734,57 @@ const HQShell: React.FC = () => {
           setInspectSchool(s);
         }}
         onToggleStatus={(s) => void handleToggleSchool(s)}
+        onDeleteSchool={(s) => {
+          setDeleteConfirmSlug('');
+          setDeleteSchoolTarget(s);
+        }}
       />
+
+      {/* Permanent Delete Institution Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(deleteSchoolTarget)}
+        onClose={() => !deletingSchool && setDeleteSchoolTarget(null)}
+        title={`Permanently Delete — ${deleteSchoolTarget?.institution_name || ''}`}
+        size="md"
+      >
+        <form onSubmit={handleConfirmDeleteSchool} className="space-y-4">
+          <div className="p-3.5 rounded-[4px] bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1.5">
+            <p className="font-bold">Irreversible Complete Tenant Wipe</p>
+            <p>
+              This will permanently delete <strong>{deleteSchoolTarget?.institution_name}</strong> and wipe all associated records from PostgreSQL and Supabase Auth: student records, portal users, fee ledgers, receipts, subscriptions, invoices, domains, integrations, audit logs, and school settings. Nothing will remain in the database.
+            </p>
+          </div>
+
+          <Input
+            label={`Type "${deleteSchoolTarget?.college_id || ''}" to confirm permanent deletion`}
+            placeholder={deleteSchoolTarget?.college_id || ''}
+            value={deleteConfirmSlug}
+            onChange={(e) => setDeleteConfirmSlug(e.target.value)}
+            required
+          />
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setDeleteSchoolTarget(null)}
+              disabled={deletingSchool}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              size="sm"
+              isLoading={deletingSchool}
+              disabled={deleteConfirmSlug.trim().toLowerCase() !== (deleteSchoolTarget?.college_id || '')}
+            >
+              Permanently Delete Institution
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* 360° School Inspector Modal */}
       <HQSchoolInspectorModal

@@ -47,15 +47,29 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
   const [invSchoolFilter, setInvSchoolFilter] = useState('ALL');
   const [invStatusFilter, setInvStatusFilter] = useState('ALL');
 
-  // HQ SaaS Paystack Gateway state
+  // HQ SaaS Paystack Gateway state (Test & Live vaults preserved independently)
   const [gwForm, setGwForm] = useState({
     isEnabled: billingGateway?.is_enabled ?? false,
     isLiveMode: billingGateway?.is_live_mode ?? false,
-    paystackPublicKey: billingGateway?.paystack_public_key || '',
-    paystackSecretKey: '',
+    testPublicKey: billingGateway?.test_public_key ?? (!billingGateway?.is_live_mode ? billingGateway?.paystack_public_key || '' : ''),
+    testSecretKey: '',
+    livePublicKey: billingGateway?.live_public_key ?? (billingGateway?.is_live_mode ? billingGateway?.paystack_public_key || '' : ''),
+    liveSecretKey: '',
     billingEmail: billingGateway?.billing_email || '',
   });
   const [savingGw, setSavingGw] = useState(false);
+
+  React.useEffect(() => {
+    if (!billingGateway) return;
+    setGwForm((prev) => ({
+      ...prev,
+      isEnabled: Boolean(billingGateway.is_enabled),
+      isLiveMode: Boolean(billingGateway.is_live_mode),
+      testPublicKey: billingGateway.test_public_key ?? (!billingGateway.is_live_mode ? billingGateway.paystack_public_key || '' : prev.testPublicKey),
+      livePublicKey: billingGateway.live_public_key ?? (billingGateway.is_live_mode ? billingGateway.paystack_public_key || '' : prev.livePublicKey),
+      billingEmail: billingGateway.billing_email || '',
+    }));
+  }, [billingGateway]);
 
   // Assign Plan Modal
   const [subModalSchool, setSubModalSchool] = useState<HQSchool | null>(null);
@@ -221,17 +235,47 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
 
   const handleSaveGateway = async (e: React.FormEvent) => {
     e.preventDefault();
+    const activePub = (gwForm.isLiveMode ? gwForm.livePublicKey : gwForm.testPublicKey).trim();
+    const activeSec = (gwForm.isLiveMode ? gwForm.liveSecretKey : gwForm.testSecretKey).trim();
+    if (activePub) {
+      if (gwForm.isLiveMode && !activePub.startsWith('pk_live_')) {
+        showToast({ type: 'warning', title: 'Invalid Live Key', message: 'Live Mode requires a Paystack Public Key starting with pk_live_.' });
+        return;
+      }
+      if (!gwForm.isLiveMode && !activePub.startsWith('pk_test_')) {
+        showToast({ type: 'warning', title: 'Invalid Test Key', message: 'Test Mode requires a Paystack Public Key starting with pk_test_.' });
+        return;
+      }
+    }
+    if (activeSec) {
+      if (gwForm.isLiveMode && !activeSec.startsWith('sk_live_')) {
+        showToast({ type: 'warning', title: 'Invalid Live Secret Key', message: 'Live Mode requires a Paystack Secret Key starting with sk_live_.' });
+        return;
+      }
+      if (!gwForm.isLiveMode && !activeSec.startsWith('sk_test_')) {
+        showToast({ type: 'warning', title: 'Invalid Test Secret Key', message: 'Test Mode requires a Paystack Secret Key starting with sk_test_.' });
+        return;
+      }
+    }
     setSavingGw(true);
     try {
       await saveHQBillingGateway({
         isEnabled: gwForm.isEnabled,
         isLiveMode: gwForm.isLiveMode,
-        paystackPublicKey: gwForm.paystackPublicKey,
-        paystackSecretKey: gwForm.paystackSecretKey || undefined,
+        paystackPublicKey: activePub,
+        paystackSecretKey: activeSec || undefined,
         billingEmail: gwForm.billingEmail,
       });
-      setGwForm((prev) => ({ ...prev, paystackSecretKey: '' }));
-      showToast({ type: 'success', title: 'Billing Gateway Saved', message: 'Your OneCampusOS Paystack billing settings are live.' });
+      setGwForm((prev) => ({
+        ...prev,
+        testSecretKey: prev.isLiveMode ? prev.testSecretKey : '',
+        liveSecretKey: prev.isLiveMode ? '' : prev.liveSecretKey,
+      }));
+      showToast({
+        type: 'success',
+        title: `${gwForm.isLiveMode ? 'Live' : 'Test'} Paystack Keys Saved`,
+        message: 'Your HQ billing keys are saved securely. Both Test and Live keys are preserved independently.',
+      });
       await onRefresh();
     } catch (err: any) {
       showToast({ type: 'danger', title: 'Save Failed', message: err?.message || 'Could not save billing gateway.' });
@@ -699,17 +743,45 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
       {/* Tab 4: OneCampusOS HQ Payment Gateway */}
       {tab === 'gateway' && (
         <Card className="border border-slate-200 rounded-[4px] shadow-sm max-w-2xl">
-          <form onSubmit={handleSaveGateway} className="space-y-4">
+          <form onSubmit={handleSaveGateway} className="space-y-5">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">OneCampusOS Paystack Billing Account</h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Used when schools pay their subscription invoices to you. Completely isolated from schools&apos; student payment keys.
+                  Used when schools pay their subscription invoices to you. Test and Live keys are stored in separate secure vaults so switching modes never wipes the other environment.
                 </p>
               </div>
               <Badge variant={gwForm.isEnabled ? 'success' : 'neutral'} size="sm">
-                {gwForm.isEnabled ? 'Enabled' : 'Disabled'}
+                {gwForm.isEnabled ? (gwForm.isLiveMode ? 'Live Active' : 'Test Active') : 'Disabled'}
               </Badge>
+            </div>
+
+            {/* Dual Environment Vault Status */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className={`p-3 rounded-[4px] border text-xs flex items-center justify-between ${!gwForm.isLiveMode ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
+                <div>
+                  <span className="font-bold text-slate-900 block">Test Vault</span>
+                  <span className="text-[11px] text-slate-500">
+                    {billingGateway?.test_public_key ? 'Public Key Set' : 'No Public Key'} &bull;{' '}
+                    {billingGateway?.has_test_secret_key ? 'Secret Saved' : 'No Secret'}
+                  </span>
+                </div>
+                <Badge variant={billingGateway?.has_test_secret_key && billingGateway?.test_public_key ? 'success' : 'neutral'} size="sm">
+                  {billingGateway?.has_test_secret_key && billingGateway?.test_public_key ? 'Ready' : 'Incomplete'}
+                </Badge>
+              </div>
+              <div className={`p-3 rounded-[4px] border text-xs flex items-center justify-between ${gwForm.isLiveMode ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                <div>
+                  <span className="font-bold text-slate-900 block">Live Vault</span>
+                  <span className="text-[11px] text-slate-500">
+                    {billingGateway?.live_public_key ? 'Public Key Set' : 'No Public Key'} &bull;{' '}
+                    {billingGateway?.has_live_secret_key ? 'Secret Saved' : 'No Secret'}
+                  </span>
+                </div>
+                <Badge variant={billingGateway?.has_live_secret_key && billingGateway?.live_public_key ? 'success' : 'neutral'} size="sm">
+                  {billingGateway?.has_live_secret_key && billingGateway?.live_public_key ? 'Ready' : 'Incomplete'}
+                </Badge>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -723,7 +795,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                 ]}
               />
               <Select
-                label="Environment Mode"
+                label="Active Environment Mode"
                 value={gwForm.isLiveMode ? 'live' : 'test'}
                 onChange={(v) => setGwForm({ ...gwForm, isLiveMode: v === 'live' })}
                 options={[
@@ -734,22 +806,40 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
             </div>
 
             <Input
-              label="Paystack Public Key"
-              placeholder="pk_live_... or pk_test_..."
-              value={gwForm.paystackPublicKey}
-              onChange={(e) => setGwForm({ ...gwForm, paystackPublicKey: e.target.value })}
+              label={gwForm.isLiveMode ? 'Live Paystack Public Key' : 'Test Paystack Public Key'}
+              placeholder={gwForm.isLiveMode ? 'pk_live_...' : 'pk_test_...'}
+              value={gwForm.isLiveMode ? gwForm.livePublicKey : gwForm.testPublicKey}
+              onChange={(e) =>
+                setGwForm(
+                  gwForm.isLiveMode
+                    ? { ...gwForm, livePublicKey: e.target.value }
+                    : { ...gwForm, testPublicKey: e.target.value }
+                )
+              }
             />
 
             <Input
               label={
-                billingGateway?.has_secret_key
-                  ? 'Paystack Secret Key (Saved — enter new key to rotate)'
-                  : 'Paystack Secret Key'
+                (gwForm.isLiveMode ? billingGateway?.has_live_secret_key : billingGateway?.has_test_secret_key)
+                  ? `${gwForm.isLiveMode ? 'Live' : 'Test'} Paystack Secret Key (Saved securely — enter new key to rotate)`
+                  : `${gwForm.isLiveMode ? 'Live' : 'Test'} Paystack Secret Key`
               }
               type="password"
-              placeholder={billingGateway?.has_secret_key ? '••••••••••••••••••••' : 'sk_live_... or sk_test_...'}
-              value={gwForm.paystackSecretKey}
-              onChange={(e) => setGwForm({ ...gwForm, paystackSecretKey: e.target.value })}
+              placeholder={
+                (gwForm.isLiveMode ? billingGateway?.has_live_secret_key : billingGateway?.has_test_secret_key)
+                  ? '••••••••••••••••••••'
+                  : gwForm.isLiveMode
+                  ? 'sk_live_...'
+                  : 'sk_test_...'
+              }
+              value={gwForm.isLiveMode ? gwForm.liveSecretKey : gwForm.testSecretKey}
+              onChange={(e) =>
+                setGwForm(
+                  gwForm.isLiveMode
+                    ? { ...gwForm, liveSecretKey: e.target.value }
+                    : { ...gwForm, testSecretKey: e.target.value }
+                )
+              }
             />
 
             <Input
@@ -762,7 +852,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
 
             <div className="pt-3 border-t border-slate-100 flex justify-end">
               <Button type="submit" size="sm" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={savingGw}>
-                Save Gateway
+                Save {gwForm.isLiveMode ? 'Live' : 'Test'} Gateway Keys
               </Button>
             </div>
           </form>

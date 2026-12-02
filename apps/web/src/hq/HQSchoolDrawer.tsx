@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Button, Badge } from '@campusone/ui';
 import { formatNaira, getInstitutionProfile } from '@campusone/contracts';
-import { X, ExternalLink, Sliders, PauseCircle, CheckCircle2, XCircle } from 'lucide-react';
+import { X, ExternalLink, Sliders, PauseCircle, CheckCircle2, XCircle, Trash2 } from 'lucide-react';
 import type {
   HQSchool,
   HQPlan,
@@ -18,11 +18,13 @@ interface HQSchoolDrawerProps {
   users: HQUser[];
   audits: HQAudit[];
   togglingId: string | null;
+  canDelete?: boolean;
   schoolUrl: string;
   schoolLogo: string;
   onClose: () => void;
   onEdit: (school: HQSchool) => void;
   onToggleStatus: (school: HQSchool) => void;
+  onDeleteSchool?: (school: HQSchool) => void;
 }
 
 export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
@@ -32,11 +34,13 @@ export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
   users,
   audits,
   togglingId,
+  canDelete,
   schoolUrl,
   schoolLogo,
   onClose,
   onEdit,
   onToggleStatus,
+  onDeleteSchool,
 }) => {
   useEffect(() => {
     if (!school) return;
@@ -345,15 +349,27 @@ export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
             </Button>
           </div>
           {school.college_id !== 'bethsaida' && (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={togglingId === school.college_id}
-              leftIcon={school.is_active !== false ? <PauseCircle size={13} /> : <CheckCircle2 size={13} />}
-              onClick={() => onToggleStatus(school)}
-            >
-              {school.is_active !== false ? 'Pause School' : 'Activate School'}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={togglingId === school.college_id}
+                leftIcon={school.is_active !== false ? <PauseCircle size={13} /> : <CheckCircle2 size={13} />}
+                onClick={() => onToggleStatus(school)}
+              >
+                {school.is_active !== false ? 'Pause School' : 'Activate School'}
+              </Button>
+              {canDelete && onDeleteSchool && (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  leftIcon={<Trash2 size={13} />}
+                  onClick={() => onDeleteSchool(school)}
+                >
+                  Delete
+                </Button>
+              )}
+            </div>
           )}
         </div>
       </div>

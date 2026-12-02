@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   List,
   Search,
+  Trash2,
 } from 'lucide-react';
 import type { HQSchool, HQPlan, HQSubscription } from './hqApi.ts';
 
@@ -19,11 +20,13 @@ interface HQInstitutionsSectionProps {
   plans: HQPlan[];
   subscriptions: HQSubscription[];
   togglingId: string | null;
+  canDelete?: boolean;
   getSchoolUrl: (s: HQSchool) => string;
   getSchoolLogo: (s: HQSchool) => string;
   onViewDrawer: (s: HQSchool) => void;
   onEditSchool: (s: HQSchool) => void;
   onToggleSchool: (s: HQSchool) => void;
+  onDeleteSchool?: (s: HQSchool) => void;
 }
 
 export const HQInstitutionsSection: React.FC<HQInstitutionsSectionProps> = ({
@@ -31,11 +34,13 @@ export const HQInstitutionsSection: React.FC<HQInstitutionsSectionProps> = ({
   plans,
   subscriptions,
   togglingId,
+  canDelete,
   getSchoolUrl,
   getSchoolLogo,
   onViewDrawer,
   onEditSchool,
   onToggleSchool,
+  onDeleteSchool,
 }) => {
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [search, setSearch] = useState('');
@@ -294,14 +299,26 @@ export const HQInstitutionsSection: React.FC<HQInstitutionsSectionProps> = ({
                       Open
                     </Button>
                     {s.college_id !== 'bethsaida' && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={togglingId === s.college_id}
-                        onClick={() => onToggleSchool(s)}
-                      >
-                        {s.is_active !== false ? 'Pause' : 'Activate'}
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={togglingId === s.college_id}
+                          onClick={() => onToggleSchool(s)}
+                        >
+                          {s.is_active !== false ? 'Pause' : 'Activate'}
+                        </Button>
+                        {canDelete && onDeleteSchool && (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            leftIcon={<Trash2 size={12} />}
+                            onClick={() => onDeleteSchool(s)}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </>
                     )}
                   </div>
                 ),
@@ -389,15 +406,27 @@ export const HQInstitutionsSection: React.FC<HQInstitutionsSectionProps> = ({
                         </Button>
                       </div>
                       {s.college_id !== 'bethsaida' && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={togglingId === s.college_id}
-                          leftIcon={s.is_active !== false ? <PauseCircle size={12} /> : <CheckCircle2 size={12} />}
-                          onClick={() => onToggleSchool(s)}
-                        >
-                          {s.is_active !== false ? 'Pause' : 'Activate'}
-                        </Button>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={togglingId === s.college_id}
+                            leftIcon={s.is_active !== false ? <PauseCircle size={12} /> : <CheckCircle2 size={12} />}
+                            onClick={() => onToggleSchool(s)}
+                          >
+                            {s.is_active !== false ? 'Pause' : 'Activate'}
+                          </Button>
+                          {canDelete && onDeleteSchool && (
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              leftIcon={<Trash2 size={12} />}
+                              onClick={() => onDeleteSchool(s)}
+                            >
+                              Delete
+                            </Button>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>

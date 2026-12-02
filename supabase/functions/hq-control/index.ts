@@ -156,13 +156,35 @@ serve(async (req: Request) => {
     const leads: any[] = leadRes && leadRes.ok ? await leadRes.json() : [];
     const hqBillRows: any[] = hqBillRes && hqBillRes.ok ? await hqBillRes.json() : [];
     const hqBill = hqBillRows[0] || {};
+    const isLive = Boolean(hqBill.is_live_mode);
+    const testPub = String(hqBill.paystack_test_public_key || (!isLive ? hqBill.paystack_public_key || '' : ''));
+    const livePub = String(hqBill.paystack_live_public_key || (isLive ? hqBill.paystack_public_key || '' : ''));
+    const hasTestSec = Boolean(
+      (hqBill.paystack_test_secret_key && String(hqBill.paystack_test_secret_key).trim()) ||
+      (!isLive && hqBill.paystack_secret_key && String(hqBill.paystack_secret_key).trim())
+    );
+    const hasLiveSec = Boolean(
+      (hqBill.paystack_live_secret_key && String(hqBill.paystack_live_secret_key).trim()) ||
+      (isLive && hqBill.paystack_secret_key && String(hqBill.paystack_secret_key).trim())
+    );
     const billingGateway = {
       is_enabled: Boolean(hqBill.is_enabled),
-      is_live_mode: Boolean(hqBill.is_live_mode),
-      paystack_public_key: String(hqBill.paystack_public_key || ''),
+      is_live_mode: isLive,
+      paystack_public_key: isLive ? livePub : testPub,
+      test_public_key: testPub,
+      live_public_key: livePub,
+      has_test_secret_key: hasTestSec,
+      has_live_secret_key: hasLiveSec,
       billing_email: String(hqBill.billing_email || ''),
-      has_secret_key: Boolean(hqBill.paystack_secret_key && String(hqBill.paystack_secret_key).trim()),
+      has_secret_key: isLive ? hasLiveSec : hasTestSec,
     };
+
+    // Exclude HQ Platform Owners from School Users directory so HQ Super Admins live exclusively under HQ Team
+    const ownerEmails = new Set(team.map((m: any) => String(m?.email || '').trim().toLowerCase()).filter(Boolean));
+    const schoolProfiles = profiles.filter((p: any) => {
+      const em = String(p?.email || '').trim().toLowerCase();
+      return !ownerEmails.has(em);
+    });
 
     const enrichedSchools = tenants.map((t) => {
       const cid = String(t.college_id);
@@ -173,7 +195,7 @@ serve(async (req: Request) => {
       return {
         ...t,
         student_count: students.filter((s) => String(s?.college_id || 'bethsaida') === cid).length,
-        user_count: profiles.filter((p) => String(p?.college_id || 'bethsaida') === cid && p?.status !== 'EXITED').length,
+        user_count: schoolProfiles.filter((p) => String(p?.college_id || 'bethsaida') === cid && p?.status !== 'EXITED').length,
         open_ticket_count: tickets.filter(
           (tk) => String(tk?.college_id || 'bethsaida') === cid && tk?.status !== 'RESOLVED' && tk?.status !== 'CLOSED'
         ).length,
@@ -193,7 +215,7 @@ serve(async (req: Request) => {
       totalSchools: enrichedSchools.length,
       activeSchools: enrichedSchools.filter((s) => s.is_active !== false).length,
       totalStudents: students.length,
-      totalUsers: profiles.filter((p) => p?.status !== 'EXITED').length,
+      totalUsers: schoolProfiles.filter((p) => p?.status !== 'EXITED').length,
       openTickets: tickets.filter((tk) => tk?.status !== 'RESOLVED' && tk?.status !== 'CLOSED').length,
       totalRevenueKobo: receipts.reduce((sum, r) => sum + Number(r?.amount_kobo || 0), 0),
       saasCollectedKobo: invoices
@@ -210,7 +232,7 @@ serve(async (req: Request) => {
         owner: authCheck.owner,
         summary,
         schools: enrichedSchools,
-        users: profiles,
+        users: schoolProfiles,
         tickets,
         audits,
         team,
@@ -631,16 +653,52 @@ serve(async (req: Request) => {
     }
 
     if (body.action === 'SAVE_HQ_BILLING_GATEWAY') {
+      const isLiveMode = Boolean(body.isLiveMode);
+      const incomingPub = String(body.paystackPublicKey || '').trim();
+      const incomingSec = typeof body.paystackSecretKey === 'string' ? body.paystackSecretKey.trim() : '';
+
+      // Validate key prefixes when provided so test and live keys are never mixed up
+      if (incomingPub) {
+        if (isLiveMode && !incomingPub.startsWith('pk_live_')) {
+          return jsonResponse({ success: false, error: { code: 'INVALID_KEY', message: 'Live Mode requires a Paystack Live Public Key starting with pk_live_.' } }, 400);
+        }
+        if (!isLiveMode && !incomingPub.startsWith('pk_test_')) {
+          return jsonResponse({ success: false, error: { code: 'INVALID_KEY', message: 'Test Mode requires a Paystack Test Public Key starting with pk_test_.' } }, 400);
+        }
+      }
+      if (incomingSec) {
+        if (isLiveMode && !incomingSec.startsWith('sk_live_')) {
+          return jsonResponse({ success: false, error: { code: 'INVALID_KEY', message: 'Live Mode requires a Paystack Live Secret Key starting with sk_live_.' } }, 400);
+        }
+        if (!isLiveMode && !incomingSec.startsWith('sk_test_')) {
+          return jsonResponse({ success: false, error: { code: 'INVALID_KEY', message: 'Test Mode requires a Paystack Test Secret Key starting with sk_test_.' } }, 400);
+        }
+      }
+
+      // Fetch current row so switching modes preserves both environments' saved keys
+      const curRes = await fetch(`${supabaseUrl}/rest/v1/hq_billing_settings?id=eq.default&limit=1`, { headers: restHeaders });
+      const curRows: any[] = curRes.ok ? await curRes.json() : [];
+      const cur = curRows[0] || {};
+
+      const nextTestPub = !isLiveMode ? (incomingPub || cur.paystack_test_public_key || null) : (cur.paystack_test_public_key || null);
+      const nextTestSec = !isLiveMode ? (incomingSec || cur.paystack_test_secret_key || null) : (cur.paystack_test_secret_key || null);
+      const nextLivePub = isLiveMode ? (incomingPub || cur.paystack_live_public_key || null) : (cur.paystack_live_public_key || null);
+      const nextLiveSec = isLiveMode ? (incomingSec || cur.paystack_live_secret_key || null) : (cur.paystack_live_secret_key || null);
+
       const patch: Record<string, any> = {
         is_enabled: Boolean(body.isEnabled),
-        is_live_mode: Boolean(body.isLiveMode),
-        paystack_public_key: String(body.paystackPublicKey || '').trim() || null,
+        is_live_mode: isLiveMode,
+        paystack_test_public_key: nextTestPub,
+        paystack_test_secret_key: nextTestSec,
+        paystack_live_public_key: nextLivePub,
+        paystack_live_secret_key: nextLiveSec,
+        // Keep active paystack_public_key / paystack_secret_key synced to active mode for checkout & verification
+        paystack_public_key: isLiveMode ? nextLivePub : nextTestPub,
+        paystack_secret_key: isLiveMode ? nextLiveSec : nextTestSec,
         billing_email: String(body.billingEmail || '').trim() || null,
         updated_at: new Date().toISOString(),
       };
-      if (typeof body.paystackSecretKey === 'string' && body.paystackSecretKey.trim()) {
-        patch.paystack_secret_key = body.paystackSecretKey.trim();
-      }
+
       const res = await fetch(`${supabaseUrl}/rest/v1/hq_billing_settings?id=eq.default`, {
         method: 'PATCH',
         headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -649,7 +707,164 @@ serve(async (req: Request) => {
       if (!res.ok) {
         return jsonResponse({ success: false, error: { code: 'BILLING_GW_FAILED', message: await res.text() } }, 500);
       }
-      return jsonResponse({ success: true, data: { saved: true } });
+      return jsonResponse({ success: true, data: { saved: true, isLiveMode } });
+    }
+
+    if (body.action === 'DELETE_SCHOOL') {
+      if (actorRole !== 'OWNER') {
+        return jsonResponse({ success: false, error: { code: 'FORBIDDEN', message: 'Only Platform Owners can permanently delete an institution.' } }, 403);
+      }
+      const collegeId = sanitizeSlug(String(body.collegeId || ''));
+      const confirmSlug = sanitizeSlug(String(body.confirmSlug || ''));
+      if (!collegeId || collegeId !== confirmSlug) {
+        return jsonResponse({ success: false, error: { code: 'CONFIRM_MISMATCH', message: 'Confirmation slug does not match the institution slug.' } }, 400);
+      }
+      if (collegeId === 'bethsaida') {
+        return jsonResponse({ success: false, error: { code: 'PROTECTED_TENANT', message: 'Flagship institution cannot be deleted.' } }, 400);
+      }
+
+      // 1. Collect platform owners so we NEVER delete an HQ owner account
+      const ownersRes = await fetch(`${supabaseUrl}/rest/v1/platform_owners?select=email,auth_user_id`, { headers: restHeaders });
+      const ownersList: any[] = ownersRes.ok ? await ownersRes.json() : [];
+      const protectedEmails = new Set(ownersList.map((o) => String(o?.email || '').trim().toLowerCase()).filter(Boolean));
+      const protectedAuthIds = new Set(ownersList.map((o) => String(o?.auth_user_id || '')).filter(Boolean));
+
+      // 2. Find all school profiles for this tenant and delete their Supabase Auth accounts
+      const profsRes = await fetch(
+        `${supabaseUrl}/rest/v1/profiles?college_id=eq.${encodeURIComponent(collegeId)}&select=id,email`,
+        { headers: restHeaders }
+      );
+      const schoolProfs: any[] = profsRes.ok ? await profsRes.json() : [];
+      let deletedAuthUsers = 0;
+      for (const p of schoolProfs) {
+        const em = String(p?.email || '').trim().toLowerCase();
+        if (protectedEmails.has(em) || protectedAuthIds.has(String(p?.id || ''))) continue;
+        if (p?.id) {
+          const delAuth = await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(p.id)}`, {
+            method: 'DELETE',
+            headers: restHeaders,
+          }).catch(() => null);
+          if (delAuth && delAuth.ok) deletedAuthUsers++;
+        }
+      }
+
+      // 3. Unlink any converted onboarding_leads referencing this school
+      await fetch(`${supabaseUrl}/rest/v1/onboarding_leads?converted_college_id=eq.${encodeURIComponent(collegeId)}`, {
+        method: 'PATCH',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ converted_college_id: null }),
+      }).catch(() => null);
+
+      // 4. Delete all tenant-scoped rows across every table in dependency order
+      const deleteByCol = async (table: string, col = 'college_id') => {
+        await fetch(`${supabaseUrl}/rest/v1/${table}?${col}=eq.${encodeURIComponent(collegeId)}`, {
+          method: 'DELETE',
+          headers: restHeaders,
+        }).catch(() => null);
+      };
+
+      const orderedTables: [string, string][] = [
+        ['saas_invoices', 'college_id'],
+        ['school_subscriptions', 'college_id'],
+        ['integration_events', 'college_id'],
+        ['platform_announcements', 'target_college_id'],
+        ['cbt_attempts', 'college_id'],
+        ['operational_records', 'college_id'],
+        ['app_records', 'college_id'],
+        ['support_tickets', 'college_id'],
+        ['notifications', 'college_id'],
+        ['course_materials', 'college_id'],
+        ['cbt_questions', 'college_id'],
+        ['admission_candidates', 'college_id'],
+        ['candidates', 'college_id'],
+        ['college_courses', 'college_id'],
+        ['courses', 'college_id'],
+        ['college_departments', 'college_id'],
+        ['departments', 'college_id'],
+        ['hostel_allocations', 'college_id'],
+        ['clinical_postings', 'college_id'],
+        ['course_scores', 'college_id'],
+        ['official_receipts', 'college_id'],
+        ['student_ledgers', 'college_id'],
+        ['students', 'college_id'],
+        ['audit_logs', 'college_id'],
+        ['integration_settings', 'college_id'],
+        ['profiles', 'college_id'],
+        ['tenant_settings', 'college_id'],
+        ['colleges', 'id'],
+      ];
+
+      for (const [tbl, col] of orderedTables) {
+        await deleteByCol(tbl, col);
+      }
+
+      return jsonResponse({
+        success: true,
+        data: { deletedCollegeId: collegeId, deletedAuthUsers },
+      });
+    }
+
+    if (body.action === 'DELETE_SCHOOL_USER') {
+      if (actorRole !== 'OWNER') {
+        return jsonResponse({ success: false, error: { code: 'FORBIDDEN', message: 'Only Platform Owners can delete school users.' } }, 403);
+      }
+      const userId = String(body.userId || '').trim();
+      if (!userId) {
+        return jsonResponse({ success: false, error: { code: 'USER_ID_REQUIRED', message: 'userId is required.' } }, 400);
+      }
+
+      const profRes = await fetch(
+        `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=id,email,college_id,full_name&limit=1`,
+        { headers: restHeaders }
+      );
+      const profRows: any[] = profRes.ok ? await profRes.json() : [];
+      const targetProf = profRows[0];
+      if (!targetProf) {
+        return jsonResponse({ success: false, error: { code: 'NOT_FOUND', message: 'User profile not found.' } }, 404);
+      }
+
+      const targetEmail = String(targetProf.email || '').trim().toLowerCase();
+      const targetCollege = String(targetProf.college_id || 'bethsaida');
+
+      // Protect HQ Platform Owners
+      const ownersRes = await fetch(`${supabaseUrl}/rest/v1/platform_owners?select=email,auth_user_id`, { headers: restHeaders });
+      const ownersList: any[] = ownersRes.ok ? await ownersRes.json() : [];
+      const isPlatformOwner = ownersList.some(
+        (o) => String(o?.email || '').trim().toLowerCase() === targetEmail || String(o?.auth_user_id || '') === userId
+      );
+      if (isPlatformOwner) {
+        return jsonResponse({ success: false, error: { code: 'PROTECTED_USER', message: 'HQ Platform Owners cannot be deleted from School Users.' } }, 400);
+      }
+
+      // Clean up related student/candidate rows matching this email + tenant
+      if (targetEmail) {
+        await fetch(
+          `${supabaseUrl}/rest/v1/students?college_id=eq.${encodeURIComponent(targetCollege)}&email=ilike.${encodeURIComponent(targetEmail)}`,
+          { method: 'DELETE', headers: restHeaders }
+        ).catch(() => null);
+        await fetch(
+          `${supabaseUrl}/rest/v1/admission_candidates?college_id=eq.${encodeURIComponent(targetCollege)}&email=ilike.${encodeURIComponent(targetEmail)}`,
+          { method: 'DELETE', headers: restHeaders }
+        ).catch(() => null);
+        await fetch(
+          `${supabaseUrl}/rest/v1/candidates?college_id=eq.${encodeURIComponent(targetCollege)}&email=ilike.${encodeURIComponent(targetEmail)}`,
+          { method: 'DELETE', headers: restHeaders }
+        ).catch(() => null);
+      }
+
+      // Delete profile row
+      await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        headers: restHeaders,
+      });
+
+      // Delete Supabase Auth account so email can be reused cleanly
+      await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        headers: restHeaders,
+      }).catch(() => null);
+
+      return jsonResponse({ success: true, data: { deletedUserId: userId, email: targetEmail } });
     }
 
     if (body.action === 'UPDATE_LEAD_STAGE') {
