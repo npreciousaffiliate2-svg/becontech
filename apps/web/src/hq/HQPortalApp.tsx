@@ -71,6 +71,8 @@ import { HQAnnouncementsSection } from './HQAnnouncementsSection.tsx';
 import { HQHealthAndUsageSection } from './HQHealthAndUsageSection.tsx';
 import { HQOnboardingPipelineSection } from './HQOnboardingPipelineSection.tsx';
 import { HQOverviewSection } from './HQOverviewSection.tsx';
+import { HQInstitutionsSection } from './HQInstitutionsSection.tsx';
+import { HQSchoolDrawer } from './HQSchoolDrawer.tsx';
 
 const SCHOOL_PORTAL_BASE_URL =
   typeof window !== 'undefined' ? window.location.origin : 'https://onecampusos.vercel.app';
@@ -203,6 +205,7 @@ const HQShell: React.FC = () => {
   // HQ Team Modal state
   const [showAddTeamModal, setShowAddTeamModal] = useState(false);
   const [inspectSchool, setInspectSchool] = useState<HQSchool | null>(null);
+  const [drawerSchool, setDrawerSchool] = useState<HQSchool | null>(null);
   const [convertingLeadId, setConvertingLeadId] = useState<string | null>(null);
   const [addingTeam, setAddingTeam] = useState(false);
   const [teamForm, setTeamForm] = useState({
@@ -899,108 +902,25 @@ const HQShell: React.FC = () => {
               togglingId={togglingId}
               getSchoolUrl={getSchoolUrl}
               getSchoolLogo={getSchoolLogo}
-              onInspectSchool={(s) => setInspectSchool(s)}
+              onViewDrawer={(s) => setDrawerSchool(s)}
               onToggleSchool={(s) => void handleToggleSchool(s)}
               onNavigate={(route) => setActiveRoute(route)}
             />
           )}
 
-          {/* ─── INSTITUTIONS TABLE ─── */}
+          {/* ─── INSTITUTIONS DIRECTORY (KPIs + FILTERS + TABLE/CARDS + SIDE DRAWER) ─── */}
           {activeRoute === 'schools' && (
-            <Card>
-              <Table
-                data={schools}
-                keyExtractor={(s) => s.college_id}
-                columns={[
-                  {
-                    key: 'institution_name',
-                    header: 'Institution',
-                    render: (s) => {
-                      const logo = getSchoolLogo(s);
-                      return (
-                        <div className="flex items-center gap-2.5">
-                          {logo ? (
-                            <img
-                              src={logo}
-                              alt={s.institution_name}
-                              className="w-8 h-8 rounded-[4px] object-contain bg-white border border-slate-200 p-0.5 shrink-0"
-                            />
-                          ) : (
-                            <span
-                              className="w-8 h-8 rounded-[4px] flex items-center justify-center text-[10px] font-bold text-white shrink-0"
-                              style={{ backgroundColor: s.primary_color || '#0F7640' }}
-                            >
-                              {(s.institution_acronym || s.college_id).slice(0, 4).toUpperCase()}
-                            </span>
-                          )}
-                          <div>
-                            <p className="font-bold text-slate-900">{s.institution_name}</p>
-                            <p className="text-[11px] text-slate-500">{s.custom_domain || `${s.subdomain}.onecampusos.com`}</p>
-                          </div>
-                        </div>
-                      );
-                    },
-                  },
-                  {
-                    key: 'institution_type',
-                    header: 'Type',
-                    render: (s) => <Badge variant="primary" size="sm">{getInstitutionProfile(s.institution_type).label}</Badge>,
-                  },
-                  {
-                    key: 'student_count',
-                    header: 'Students / Logins',
-                    render: (s) => <span className="font-semibold text-slate-800">{s.student_count} / {s.user_count}</span>,
-                  },
-                  {
-                    key: 'revenue_kobo',
-                    header: 'Fee Volume',
-                    render: (s) => <span className="font-semibold text-slate-800">{formatNaira(s.revenue_kobo)}</span>,
-                  },
-                  {
-                    key: 'is_active',
-                    header: 'Status',
-                    render: (s) => (
-                      <Badge variant={s.is_active !== false ? 'success' : 'warning'} size="sm">
-                        {s.is_active !== false ? 'Active' : 'Paused'}
-                      </Badge>
-                    ),
-                  },
-                  {
-                    key: 'actions',
-                    header: 'Actions',
-                    render: (s) => (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setInspectSchool(s)}
-                        >
-                          Inspect
-                        </Button>
-                        <a
-                          href={getSchoolUrl(s)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs font-semibold text-[#0F7640] hover:underline inline-flex items-center gap-1"
-                        >
-                          <ExternalLink size={12} /> Open
-                        </a>
-                        {s.college_id !== 'bethsaida' && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={togglingId === s.college_id}
-                            onClick={() => void handleToggleSchool(s)}
-                          >
-                            {s.is_active !== false ? 'Pause' : 'Activate'}
-                          </Button>
-                        )}
-                      </div>
-                    ),
-                  },
-                ]}
-              />
-            </Card>
+            <HQInstitutionsSection
+              schools={schools}
+              plans={snapshot?.plans || []}
+              subscriptions={snapshot?.subscriptions || []}
+              togglingId={togglingId}
+              getSchoolUrl={getSchoolUrl}
+              getSchoolLogo={getSchoolLogo}
+              onViewDrawer={(s) => setDrawerSchool(s)}
+              onEditSchool={(s) => setInspectSchool(s)}
+              onToggleSchool={(s) => void handleToggleSchool(s)}
+            />
           )}
 
           {/* ─── ONBOARDING PIPELINE & LAUNCH READINESS ─── */}
@@ -1750,6 +1670,30 @@ const HQShell: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      {/* ─── FULL INSTITUTION SLIDE-OVER DRAWER ─── */}
+      <HQSchoolDrawer
+        school={drawerSchool ? schools.find((s) => s.college_id === drawerSchool.college_id) || drawerSchool : null}
+        subscription={drawerSchool ? (snapshot?.subscriptions || []).find((sub) => sub.college_id === drawerSchool.college_id) : undefined}
+        plan={
+          drawerSchool
+            ? (snapshot?.plans || []).find(
+                (p) => p.id === (snapshot?.subscriptions || []).find((sub) => sub.college_id === drawerSchool.college_id)?.plan_id
+              )
+            : undefined
+        }
+        users={users}
+        audits={audits}
+        togglingId={togglingId}
+        schoolUrl={drawerSchool ? getSchoolUrl(drawerSchool) : ''}
+        schoolLogo={drawerSchool ? getSchoolLogo(drawerSchool) : ''}
+        onClose={() => setDrawerSchool(null)}
+        onEdit={(s) => {
+          setDrawerSchool(null);
+          setInspectSchool(s);
+        }}
+        onToggleStatus={(s) => void handleToggleSchool(s)}
+      />
 
       {/* ─── 360° SCHOOL INSPECTOR MODAL ─── */}
       <HQSchoolInspectorModal
