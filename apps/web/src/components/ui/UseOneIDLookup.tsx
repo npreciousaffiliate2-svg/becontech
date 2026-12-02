@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { useOneIdService, type LookupResult } from '../../lib/useOneIdService.ts';
+import {
+  useOneIdService,
+  subscribeUseOneIdConfig,
+  type LookupResult,
+} from '../../lib/useOneIdService.ts';
 
 export interface VerifiedApplicantData {
   fullName: string;
@@ -36,7 +40,7 @@ export interface UseOneIDLookupProps {
  * - Strictly 4px border radius, Inter font, single-line button text
  */
 export const UseOneIDLookup: React.FC<UseOneIDLookupProps> = ({
-  clientId = useOneIdService.getClientId(),
+  clientId: propClientId,
   lookupEmail,
   lookupPhone,
   onLookupComplete,
@@ -52,6 +56,10 @@ export const UseOneIDLookup: React.FC<UseOneIDLookupProps> = ({
   const [checkingWallet, setCheckingWallet] = useState(false);
   const [walletFound, setWalletFound] = useState(false);
   const [matchedInfo, setMatchedInfo] = useState<LookupResult | null>(null);
+  const [, setConfigVersion] = useState(0);
+
+  useEffect(() => subscribeUseOneIdConfig(() => setConfigVersion((v) => v + 1)), []);
+  const clientId = propClientId || useOneIdService.getClientId();
 
   const effectiveEmail = (lookupEmail || '').trim().toLowerCase();
   const effectivePhone = (lookupPhone || '').trim();
@@ -128,11 +136,13 @@ export const UseOneIDLookup: React.FC<UseOneIDLookupProps> = ({
       }
     }
 
+    const resolvedClientId = propClientId || useOneIdService.getClientId();
     const authBase = useOneIdService.getAuthBaseUrl();
     const params = new URLSearchParams({
-      client_id: clientId,
+      client_id: resolvedClientId,
       response_type: 'token',
       scope: 'openid+profile+email+kyc',
+      env: useOneIdService.isLiveMode() ? 'live' : 'sandbox',
     });
 
     if (isReuse) {

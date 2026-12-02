@@ -1365,9 +1365,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           p_college_id: resolvedCollegeId,
         });
         if (u1Cfg && typeof u1Cfg === 'object') {
-          setTenantUseOneIdConfig((u1Cfg as any).clientId || null, (u1Cfg as any).isEnabled !== false);
+          setTenantUseOneIdConfig(
+            (u1Cfg as any).clientId || null,
+            (u1Cfg as any).isEnabled !== false,
+            Boolean((u1Cfg as any).isLiveMode)
+          );
         } else {
-          setTenantUseOneIdConfig(null, resolvedCollegeId === 'bethsaida');
+          setTenantUseOneIdConfig(null, resolvedCollegeId === 'bethsaida', false);
         }
       } catch {
         setTenantUseOneIdConfig(null, resolvedCollegeId === 'bethsaida');

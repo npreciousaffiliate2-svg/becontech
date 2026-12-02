@@ -9,6 +9,18 @@
       "destination": "https://useoneid.com/api/v1/verify/lookup-user"
     },
     {
+      "source": "/api/webhooks/useoneid",
+      "destination": "https://fkurdkmokuvifgzrdlvm.supabase.co/functions/v1/tenant-integrations?action=useoneid-webhook"
+    },
+    {
+      "source": "/api/webhooks/paystack",
+      "destination": "https://fkurdkmokuvifgzrdlvm.supabase.co/functions/v1/tenant-integrations?action=paystack-webhook"
+    },
+    {
+      "source": "/api/useoneid/verify",
+      "destination": "https://fkurdkmokuvifgzrdlvm.supabase.co/functions/v1/tenant-integrations?action=useoneid-verify"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

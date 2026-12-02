@@ -4,15 +4,34 @@ const USEONEID_API_BASE = 'https://useoneid.com/api/v1';
 const DEFAULT_CLIENT_ID = 'cid_bf27f8dd65c77b0eec105349';
 
 let tenantClientIdOverride: string | null = null;
-let tenantUseOneIdEnabled = true;
+let tenantUseOneIdEnabled = false;
+let tenantUseOneIdLiveMode = false;
+const configListeners = new Set<() => void>();
 
-export function setTenantUseOneIdConfig(clientId?: string | null, isEnabled = true) {
+export function setTenantUseOneIdConfig(
+  clientId?: string | null,
+  isEnabled = false,
+  isLiveMode = false
+) {
   tenantClientIdOverride = clientId && clientId.trim() ? clientId.trim() : null;
   tenantUseOneIdEnabled = isEnabled;
+  tenantUseOneIdLiveMode = isLiveMode;
+  configListeners.forEach((fn) => fn());
+}
+
+export function subscribeUseOneIdConfig(listener: () => void): () => void {
+  configListeners.add(listener);
+  return () => {
+    configListeners.delete(listener);
+  };
 }
 
 export function isTenantUseOneIdEnabled(): boolean {
   return tenantUseOneIdEnabled;
+}
+
+export function isTenantUseOneIdLiveMode(): boolean {
+  return tenantUseOneIdLiveMode;
 }
 
 export interface UseOneIDUser {
@@ -57,6 +76,10 @@ export const useOneIdService = {
       );
     }
     return '';
+  },
+
+  isLiveMode(): boolean {
+    return tenantUseOneIdLiveMode;
   },
 
   getAuthBaseUrl(): string {

@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-paystack-signature',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-paystack-signature, x-useoneid-signature, x-webhook-signature',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -70,7 +70,7 @@ Deno.serve(async (req: Request) => {
   async function getSchoolGateway(collegeId: string, gatewayType: string) {
     const { data } = await admin
       .from('integration_settings')
-      .select('is_enabled, is_live_mode, public_key, secret_key, webhook_secret, sender_email, sender_name')
+      .select('is_enabled, environment, public_key, secret_key, webhook_secret, sender_email, sender_name')
       .eq('college_id', collegeId)
       .eq('gateway_type', gatewayType)
       .maybeSingle();
@@ -478,5 +478,53 @@ Deno.serve(async (req: Request) => {
     return json(200, { success: true, data: { verified: true, invoiceId, reference } });
   }
 
-  return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, dispatch-email, dispatch-sms.' } });
+  // 7. PER-SCHOOL USEONEID WEBHOOK RECEIVER (webhook.ping, identity.verified, kyc.verified, etc.)
+  if (action === 'useoneid-webhook') {
+    const schoolSlug = String(url.searchParams.get('school') || body.school || 'bethsaida')
+      .trim()
+      .toLowerCase();
+    const eventName = String(body.event || body.type || body.event_type || 'webhook.ping').trim();
+    const gw = await getSchoolGateway(schoolSlug, 'identity_useoneid');
+
+    // Optional HMAC-SHA256 verification when webhook_secret is saved AND signature header is sent
+    const incomingSig = (
+      req.headers.get('x-useoneid-signature') ||
+      req.headers.get('x-webhook-signature') ||
+      ''
+    )
+      .trim()
+      .replace(/^sha256=/i, '');
+    const whSecret = String(gw?.webhook_secret || '').trim();
+    if (whSecret && incomingSig && eventName !== 'webhook.ping') {
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey(
+        'raw',
+        enc.encode(whSecret),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+      const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(rawBody));
+      const expectedHex = Array.from(new Uint8Array(sigBuf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      if (!timingSafeEqualHex(expectedHex, incomingSig)) {
+        await logIntegrationEvent(schoolSlug, 'identity_useoneid', eventName, 'FAILED', undefined, 'Invalid UseOneID webhook signature');
+        return json(401, { success: false, error: { code: 'INVALID_SIGNATURE', message: 'Webhook signature mismatch.' } });
+      }
+    }
+
+    const ref = String(body.data?.id || body.data?.email || body.id || eventName).slice(0, 120);
+    await logIntegrationEvent(schoolSlug, 'identity_useoneid', eventName, 'SUCCESS', ref);
+
+    return json(200, {
+      success: true,
+      received: true,
+      school: schoolSlug,
+      event: eventName,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify.' } });
 });

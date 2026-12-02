@@ -453,7 +453,11 @@ export const AdminView: React.FC = () => {
         localStorage.setItem(gwStorageKey('campusone_paystack_enabled'), String(editingGateway.is_enabled));
       }
       if (editingGateway.gateway_type === 'identity_useoneid') {
-        setTenantUseOneIdConfig(editingGateway.public_key || null, editingGateway.is_enabled);
+        setTenantUseOneIdConfig(
+          editingGateway.public_key || null,
+          editingGateway.is_enabled,
+          editingGateway.environment === 'LIVE'
+        );
       }
     } catch (e) {}
 

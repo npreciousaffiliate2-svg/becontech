@@ -1,5 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useOneIdService, UseOneIDPayload, LookupResult } from '../../lib/useOneIdService.ts';
+import {
+  useOneIdService,
+  subscribeUseOneIdConfig,
+  UseOneIDPayload,
+  LookupResult,
+} from '../../lib/useOneIdService.ts';
 
 export interface UseOneIDButtonProps {
   clientId?: string;
@@ -30,7 +35,7 @@ export interface UseOneIDButtonProps {
  * - Automatically routes to 1-Click Reuse Authorization if account exists, or First-Time Flow if not
  */
 export const UseOneIDButton: React.FC<UseOneIDButtonProps> = ({
-  clientId = useOneIdService.getClientId(),
+  clientId: propClientId,
   redirectUri: customRedirectUri,
   lookupEmail,
   lookupPhone,
@@ -52,6 +57,10 @@ export const UseOneIDButton: React.FC<UseOneIDButtonProps> = ({
   const [checkingAccount, setCheckingAccount] = useState(false);
   const [accountFound, setAccountFound] = useState(false);
   const [matchedInfo, setMatchedInfo] = useState<LookupResult | null>(null);
+  const [, setConfigVersion] = useState(0);
+
+  useEffect(() => subscribeUseOneIdConfig(() => setConfigVersion((v) => v + 1)), []);
+  const clientId = propClientId || useOneIdService.getClientId();
 
   const effectiveEmail = (
     lookupEmail ||
@@ -177,10 +186,12 @@ export const UseOneIDButton: React.FC<UseOneIDButtonProps> = ({
       customRedirectUri ||
       ((import.meta as any).env?.VITE_USEONEID_REDIRECT_URI as string);
 
+    const resolvedClientId = propClientId || useOneIdService.getClientId();
     const params = new URLSearchParams({
-      client_id: clientId,
+      client_id: resolvedClientId,
       response_type: 'token',
       scope: normalizedScope,
+      env: useOneIdService.isLiveMode() ? 'live' : 'sandbox',
     });
 
     // In popup mode, UseOneID communicates directly via window.opener postMessage (USEONEID_AUTH_SUCCESS).
