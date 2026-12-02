@@ -1324,7 +1324,7 @@ const LandingContent: React.FC = () => {
           </div>
 
           {onboardTab === 'self' ? (
-            <Card className="p-6 sm:p-8 border border-slate-200 rounded-[4px] shadow-sm">
+            <Card className="p-4 sm:p-5 border border-slate-200 rounded-[4px] shadow-sm">
               {provisionedSchool ? (
                 <div className="space-y-5 text-center py-4">
                   <div className="w-12 h-12 mx-auto rounded-[4px] bg-violet-50 border border-violet-200 text-[#6D28D9] flex items-center justify-center">
@@ -1469,7 +1469,7 @@ const LandingContent: React.FC = () => {
               )}
             </Card>
           ) : (
-            <Card className="p-6 sm:p-8 border border-slate-200 rounded-[4px] shadow-sm">
+            <Card className="p-4 sm:p-5 border border-slate-200 rounded-[4px] shadow-sm">
               {leadSubmitted ? (
                 <div className="p-5 rounded-[4px] bg-violet-50 border border-violet-200 text-slate-900 space-y-2">
                   <div className="flex items-center gap-2 font-bold text-sm text-[#6D28D9]">
@@ -1616,46 +1616,46 @@ const LandingContent: React.FC = () => {
               </p>
             </div>
 
-            <div className="lg:col-span-2 space-y-3">
+            <div className="lg:col-span-2 space-y-3 text-left">
               <h4 className="text-xs font-bold uppercase tracking-wider text-white">Features</h4>
               <ul className="space-y-2 text-xs text-slate-400">
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Online Admissions &amp; CBT</button></li>
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">School Fees &amp; Bank Transfers</button></li>
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Results, CGPA &amp; Transcripts</button></li>
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Student Records &amp; Profiles</button></li>
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">E-Learning &amp; Online Exams</button></li>
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Attendance &amp; Timetables</button></li>
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Hostels, Staff &amp; Payroll</button></li>
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Branded School Emails &amp; SMS</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="text-left block w-full hover:text-white cursor-pointer">Online Admissions &amp; CBT</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="text-left block w-full hover:text-white cursor-pointer">School Fees &amp; Bank Transfers</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="text-left block w-full hover:text-white cursor-pointer">Results, CGPA &amp; Transcripts</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="text-left block w-full hover:text-white cursor-pointer">Student Records &amp; Profiles</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="text-left block w-full hover:text-white cursor-pointer">E-Learning &amp; Online Exams</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="text-left block w-full hover:text-white cursor-pointer">Attendance &amp; Timetables</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="text-left block w-full hover:text-white cursor-pointer">Hostels, Staff &amp; Payroll</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="text-left block w-full hover:text-white cursor-pointer">Branded School Emails &amp; SMS</button></li>
               </ul>
             </div>
 
-            <div className="lg:col-span-2 space-y-3">
+            <div className="lg:col-span-2 space-y-3 text-left">
               <h4 className="text-xs font-bold uppercase tracking-wider text-white">Schools</h4>
               <ul className="space-y-2 text-xs text-slate-400">
-                <li><button type="button" onClick={() => scrollTo('institutions')} className="hover:text-white cursor-pointer">Health Colleges</button></li>
-                <li><button type="button" onClick={() => scrollTo('institutions')} className="hover:text-white cursor-pointer">Polytechnics</button></li>
-                <li><button type="button" onClick={() => scrollTo('institutions')} className="hover:text-white cursor-pointer">Universities</button></li>
-                <li><button type="button" onClick={() => scrollTo('institutions')} className="hover:text-white cursor-pointer">Primary &amp; Secondary</button></li>
+                <li><button type="button" onClick={() => scrollTo('institutions')} className="text-left block w-full hover:text-white cursor-pointer">Health Colleges</button></li>
+                <li><button type="button" onClick={() => scrollTo('institutions')} className="text-left block w-full hover:text-white cursor-pointer">Polytechnics</button></li>
+                <li><button type="button" onClick={() => scrollTo('institutions')} className="text-left block w-full hover:text-white cursor-pointer">Universities</button></li>
+                <li><button type="button" onClick={() => scrollTo('institutions')} className="text-left block w-full hover:text-white cursor-pointer">Primary &amp; Secondary</button></li>
               </ul>
             </div>
 
-            <div className="lg:col-span-2 space-y-3">
+            <div className="lg:col-span-2 space-y-3 text-left">
               <h4 className="text-xs font-bold uppercase tracking-wider text-white">Why Us</h4>
               <ul className="space-y-2 text-xs text-slate-400">
-                <li><button type="button" onClick={() => scrollTo('why-owners')} className="hover:text-white cursor-pointer">Direct Fee Settlement</button></li>
-                <li><button type="button" onClick={() => scrollTo('why-owners')} className="hover:text-white cursor-pointer">Custom School Domain</button></li>
-                <li><button type="button" onClick={() => scrollTo('why-owners')} className="hover:text-white cursor-pointer">Branded School Emails</button></li>
-                <li><button type="button" onClick={() => scrollTo('pricing')} className="hover:text-white cursor-pointer">Transparent Pricing</button></li>
+                <li><button type="button" onClick={() => scrollTo('why-owners')} className="text-left block w-full hover:text-white cursor-pointer">Direct Fee Settlement</button></li>
+                <li><button type="button" onClick={() => scrollTo('why-owners')} className="text-left block w-full hover:text-white cursor-pointer">Custom School Domain</button></li>
+                <li><button type="button" onClick={() => scrollTo('why-owners')} className="text-left block w-full hover:text-white cursor-pointer">Branded School Emails</button></li>
+                <li><button type="button" onClick={() => scrollTo('pricing')} className="text-left block w-full hover:text-white cursor-pointer">Transparent Pricing</button></li>
               </ul>
             </div>
 
-            <div className="lg:col-span-2 space-y-3">
+            <div className="lg:col-span-2 space-y-3 text-left">
               <h4 className="text-xs font-bold uppercase tracking-wider text-white">Get Started</h4>
               <ul className="space-y-2 text-xs text-slate-400">
-                <li><button type="button" onClick={() => { setOnboardTab('self'); scrollTo('onboard'); }} className="hover:text-white cursor-pointer">Start Free Trial</button></li>
-                <li><button type="button" onClick={() => { setOnboardTab('assisted'); scrollTo('onboard'); }} className="hover:text-white cursor-pointer">Book a Demo</button></li>
-                <li><button type="button" onClick={() => scrollTo('how-it-works')} className="hover:text-white cursor-pointer">How It Works</button></li>
+                <li><button type="button" onClick={() => { setOnboardTab('self'); scrollTo('onboard'); }} className="text-left block w-full hover:text-white cursor-pointer">Start Free Trial</button></li>
+                <li><button type="button" onClick={() => { setOnboardTab('assisted'); scrollTo('onboard'); }} className="text-left block w-full hover:text-white cursor-pointer">Book a Demo</button></li>
+                <li><button type="button" onClick={() => scrollTo('how-it-works')} className="text-left block w-full hover:text-white cursor-pointer">How It Works</button></li>
               </ul>
             </div>
           </div>

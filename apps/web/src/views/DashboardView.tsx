@@ -1305,7 +1305,7 @@ export const DashboardView: React.FC = () => {
       {/* Primary Analytics Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left (2/3): Revenue & Fee Collections Bar Chart */}
-        <div className="lg:col-span-2 bg-white rounded-[4px] border border-slate-200 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
+        <div className="lg:col-span-2 bg-white rounded-[4px] border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-base font-bold text-slate-900">
@@ -1387,7 +1387,7 @@ export const DashboardView: React.FC = () => {
         </div>
 
         {/* Right (1/3): Student Enrollment by Department */}
-        <div className="bg-white rounded-[4px] border border-slate-200 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
+        <div className="bg-white rounded-[4px] border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
           <div>
             <div className="border-b border-slate-100 pb-4">
               <h2 className="text-base font-bold text-slate-900">

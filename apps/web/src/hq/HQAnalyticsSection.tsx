@@ -826,7 +826,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
 
       {/* Top 4 Breathable KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-        <Card className="p-6 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-violet-200 transition-colors">
+        <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-violet-200 transition-colors">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -848,7 +848,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
           </div>
         </Card>
 
-        <Card className="p-6 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-emerald-200 transition-colors">
+        <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-emerald-200 transition-colors">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -870,7 +870,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
           </div>
         </Card>
 
-        <Card className="p-6 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-blue-200 transition-colors">
+        <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-blue-200 transition-colors">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -893,7 +893,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
           </div>
         </Card>
 
-        <Card className="p-6 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-amber-200 transition-colors">
+        <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm hover:border-amber-200 transition-colors">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -938,7 +938,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
       {activeTab === 'overview' && (
         <div className="space-y-6">
           {/* HERO STRIPE-STYLE INTERACTIVE AREA CHART */}
-          <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+          <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm">
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div>
@@ -1114,7 +1114,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
           {/* 2-COLUMN INTERACTIVE VISUALS: APPLE DONUT + STRIPE VERTICAL BAR CHART */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* APPLE-STYLE INTERACTIVE DONUT: Institutions by Category */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+            <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm">
               <div className="flex flex-col justify-between h-full space-y-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -1216,7 +1216,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
             </Card>
 
             {/* STRIPE-STYLE VERTICAL COLUMN CHART: Gateway & Feature Adoption */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+            <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm">
               <div className="flex flex-col justify-between h-full space-y-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -1300,7 +1300,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
           {/* 2-COLUMN SECONDARY VISUALS: ONBOARDING FUNNEL + ROLE DISTRIBUTION */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* ONBOARDING PIPELINE FUNNEL */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+            <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm">
               <div className="space-y-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -1351,7 +1351,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
             </Card>
 
             {/* STRIPE-STYLE PROPORTION BAR: Portal Accounts by Role */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+            <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm">
               <div className="space-y-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -1766,7 +1766,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Gateway Health Breakdown */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+            <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm">
               <div className="space-y-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -1822,7 +1822,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
             </Card>
 
             {/* Interactive Breathable Audit Actions Chart */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+            <Card className="p-4 sm:p-5 border border-slate-200/90 rounded-[4px] shadow-sm">
               <div className="space-y-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
