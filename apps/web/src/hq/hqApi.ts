@@ -73,7 +73,7 @@ export interface HQPlan {
   name: string;
   description?: string | null;
   price_kobo: number;
-  billing_cycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL';
+  billing_cycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL' | 'LIFETIME';
   max_students: number;
   max_staff: number;
   custom_domain_allowed: boolean;
@@ -86,7 +86,7 @@ export interface HQSubscription {
   college_id: string;
   plan_id: string | null;
   status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED';
-  billing_cycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL';
+  billing_cycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL' | 'LIFETIME';
   amount_kobo: number;
   current_period_start: string;
   current_period_end: string;
@@ -346,7 +346,7 @@ export async function assignSubscription(payload: {
   collegeId: string;
   planId: string;
   status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED';
-  billingCycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL';
+  billingCycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL' | 'LIFETIME';
   amountKobo: number;
   currentPeriodEnd?: string;
   notes?: string;
@@ -403,7 +403,7 @@ export async function savePlan(payload: {
   name: string;
   description?: string;
   priceKobo: number;
-  billingCycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL';
+  billingCycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL' | 'LIFETIME';
   maxStudents: number;
   maxStaff: number;
   customDomainAllowed: boolean;

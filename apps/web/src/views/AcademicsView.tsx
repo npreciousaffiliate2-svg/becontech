@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
@@ -112,68 +112,30 @@ export const AcademicsView: React.FC = () => {
   const [broadsheetSemester, setBroadsheetSemester] = useState('First Semester');
   const [isBroadsheetRatified, setIsBroadsheetRatified] = useState(true);
 
-  // Broadsheet Data
-  const broadsheetData: BroadsheetRow[] = [
-    {
-      matricNumber: 'CHE/2026/0014',
-      studentName: 'Blessing Adeyemi',
-      courseScores: {
-        'CHE 101': { total: 80, grade: 'A', points: 15 },
-        'CHE 102': { total: 68, grade: 'B', points: 12 },
-        'CHE 103': { total: 72, grade: 'A', points: 20 },
-      },
-      totalUnits: 10,
-      totalPoints: 47,
-      gpa: 4.70,
-      cgpa: 4.25,
-      standing: 'DEAN_LIST',
-    },
-    {
-      matricNumber: 'CHE/2026/0015',
-      studentName: 'Oluwaseun Bakare',
-      courseScores: {
-        'CHE 101': { total: 68, grade: 'B', points: 12 },
-        'CHE 102': { total: 62, grade: 'B', points: 12 },
-        'CHE 103': { total: 55, grade: 'C', points: 12 },
-      },
-      totalUnits: 10,
-      totalPoints: 36,
-      gpa: 3.60,
-      cgpa: 3.52,
-      standing: 'PASS',
-    },
-    {
-      matricNumber: 'CHE/2026/0016',
-      studentName: 'Fatima Ibrahim',
-      courseScores: {
-        'CHE 101': { total: 88, grade: 'A', points: 15 },
-        'CHE 102': { total: 84, grade: 'A', points: 15 },
-        'CHE 103': { total: 78, grade: 'A', points: 20 },
-      },
-      totalUnits: 10,
-      totalPoints: 50,
-      gpa: 5.00,
-      cgpa: 4.68,
-      standing: 'DEAN_LIST',
-    },
-    {
-      matricNumber: 'CHE/2026/0017',
-      studentName: 'Chinedu Eze',
-      courseScores: {
-        'CHE 101': { total: 38, grade: 'F', points: 0 },
-        'CHE 102': { total: 42, grade: 'F', points: 0 },
-        'CHE 103': { total: 46, grade: 'D', points: 8 },
-      },
-      totalUnits: 10,
-      totalPoints: 8,
-      gpa: 0.80,
-      cgpa: 1.45,
-      standing: 'PROBATION',
-    },
-  ];
+  // Broadsheet Data (100% Live Derived From Entered Scores — Zero Hardcoded Demo Students)
+  const broadsheetData: BroadsheetRow[] = useMemo(() => {
+    if (!scores || scores.length === 0) return [];
+    return scores.map((s) => {
+      const total = Number(s.caScore || 0) + Number(s.examScore || 0);
+      const grade = total >= 70 ? 'A' : total >= 60 ? 'B' : total >= 50 ? 'C' : total >= 45 ? 'D' : 'F';
+      const gp = grade === 'A' ? 5 : grade === 'B' ? 4 : grade === 'C' ? 3 : grade === 'D' ? 2 : 0;
+      return {
+        matricNumber: s.matricNumber,
+        studentName: s.studentName,
+        courseScores: {
+          [selectedCourse || 'COURSE']: { total, grade, points: gp * 3 },
+        },
+        totalUnits: 3,
+        totalPoints: gp * 3,
+        gpa: gp,
+        cgpa: gp,
+        standing: gp >= 4 ? 'DEAN_LIST' : gp >= 2 ? 'PASS' : 'PROBATION',
+      };
+    });
+  }, [scores, selectedCourse]);
 
   // Transcript State
-  const [transcriptMatric, setTranscriptMatric] = useState('CHE/2026/0014');
+  const [transcriptMatric, setTranscriptMatric] = useState('');
   const [selectedTranscript, setSelectedTranscript] = useState<boolean>(false);
 
   // Curriculum State
@@ -497,11 +459,17 @@ export const AcademicsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">88.4%</div>
+            <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">
+              {broadsheetData.length > 0
+                ? `${Math.round((broadsheetData.filter((r) => r.standing !== 'PROBATION').length / broadsheetData.length) * 100)}%`
+                : '0%'}
+            </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">+3.2% vs 2025</span>
+              <span className="text-[#13A348] font-semibold">
+                {broadsheetData.length > 0 ? `${broadsheetData.length} graded` : 'No scores yet'}
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">College-wide exam diets</span>
+              <span className="text-[11px] text-slate-400">Live exam diets</span>
             </div>
           </div>
         </Card>
@@ -516,9 +484,11 @@ export const AcademicsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">142</div>
+            <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">
+              {broadsheetData.filter((r) => r.standing === 'DEAN_LIST').length}
+            </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#0F7640] font-semibold">Trainees CGPA &ge; 4.00</span>
+              <span className="text-[#0F7640] font-semibold">Students CGPA &ge; 4.00</span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">Distinction standing</span>
             </div>
@@ -535,11 +505,15 @@ export const AcademicsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-emerald-700 font-sans tracking-tight">100%</div>
+            <div className="text-2xl font-bold text-emerald-700 font-sans tracking-tight">
+              {broadsheetData.length > 0 ? (isBroadsheetRatified ? 'Ratified' : 'Draft') : '0'}
+            </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">Senate Ratified</span>
+              <span className="text-[#13A348] font-semibold">
+                {broadsheetData.length > 0 ? 'Live broadsheets' : 'No broadsheets yet'}
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">First Semester diet</span>
+              <span className="text-[11px] text-slate-400">{schoolProfile?.activeSemester || 'First Semester'}</span>
             </div>
           </div>
         </Card>

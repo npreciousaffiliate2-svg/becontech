@@ -1008,7 +1008,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const saved = localStorage.getItem(tenantLocalKey('campusone_registry_departments', cid));
       if (saved) return JSON.parse(saved);
     } catch (e) {}
-    return cid === 'bethsaida' ? DEFAULT_DEPARTMENTS : [];
+    return [];
   });
   const [courses, setCoursesState] = useState<CurriculumCourseItem[]>(() => {
     const cid = getActiveCollegeId();
@@ -2369,13 +2369,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSupportTickets([]);
     try {
       const savedDepts = localStorage.getItem(tenantLocalKey('campusone_registry_departments', clean));
-      setDepartmentsState(savedDepts ? JSON.parse(savedDepts) : clean === 'bethsaida' ? DEFAULT_DEPARTMENTS : []);
+      setDepartmentsState(savedDepts ? JSON.parse(savedDepts) : []);
       const savedCourses = localStorage.getItem(tenantLocalKey('campusone_registry_courses', clean));
       setCoursesState(savedCourses ? JSON.parse(savedCourses) : []);
       const savedCands = localStorage.getItem(tenantLocalKey('campusone_admissions_candidates', clean));
       setCandidatesState(savedCands ? JSON.parse(savedCands) : []);
     } catch {
-      setDepartmentsState(clean === 'bethsaida' ? DEFAULT_DEPARTMENTS : []);
+      setDepartmentsState([]);
       setCoursesState([]);
       setCandidatesState([]);
     }

@@ -882,12 +882,16 @@ export const StudentsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {isStudent ? 'CHEW 200L' : '1,248'}
+              {isStudent ? (selectedStudent?.programmeCode || persona?.department || 'Enrolled') : students.length.toLocaleString()}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-slate-600 font-semibold">{isStudent ? 'Community Health' : '5 Health depts'}</span>
+              <span className="text-slate-600 font-semibold">
+                {isStudent ? (persona?.department || 'Student') : `${departments?.length || 0} departments`}
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{isStudent ? 'Matric CHE/2026/0014' : 'First Semester session active'}</span>
+              <span className="text-[11px] text-slate-400">
+                {isStudent ? (persona?.matricNumber || 'Active') : `${schoolProfile?.activeSemester || 'First Semester'} active`}
+              </span>
             </div>
           </div>
         </Card>
@@ -903,12 +907,18 @@ export const StudentsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">
-              {isStudent ? '3.82 CGPA' : '1,192'}
+              {isStudent
+                ? `${Number(students[0]?.cgpa || 0).toFixed(2)} CGPA`
+                : students.filter((s) => s.status === 'ACTIVE').length.toLocaleString()}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">{isStudent ? 'Distinction Track' : '95.5% benchmarks met'}</span>
+              <span className="text-[#13A348] font-semibold">
+                {isStudent
+                  ? 'Academic standing'
+                  : `${students.length > 0 ? Math.round((students.filter((s) => s.status === 'ACTIVE').length / students.length) * 100) : 0}% active`}
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{isStudent ? 'Top 5% Class Rank' : 'CGPA ≥ 2.00'}</span>
+              <span className="text-[11px] text-slate-400">CGPA ≥ 2.00</span>
             </div>
           </div>
         </Card>
@@ -916,7 +926,7 @@ export const StudentsView: React.FC = () => {
         <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              {isStudent ? 'Clinical Serology' : 'Clinical Cleared'}
+              {isStudent ? 'Clearance Status' : 'Cleared Students'}
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center shrink-0">
               <Activity className="w-4 h-4" />
@@ -924,12 +934,14 @@ export const StudentsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">
-              {isStudent ? 'CLEARED' : '1,140'}
+              {isStudent
+                ? (students[0]?.clinicalClearance || 'PENDING')
+                : students.filter((s) => s.clinicalClearance === 'CLEARED').length.toLocaleString()}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#0F7640] font-semibold">{isStudent ? 'Hep B Vaccinated' : 'Hepatitis B vaccinated'}</span>
+              <span className="text-[#0F7640] font-semibold">Verified clearance</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{isStudent ? '3 Doses Complete' : 'Serology verified'}</span>
+              <span className="text-[11px] text-slate-400">of {students.length} enrolled</span>
             </div>
           </div>
         </Card>

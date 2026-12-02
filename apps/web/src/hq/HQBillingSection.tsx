@@ -81,7 +81,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
   const [subForm, setSubForm] = useState({
     planId: '',
     status: 'ACTIVE' as 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED',
-    billingCycle: 'TERMLY' as 'MONTHLY' | 'TERMLY' | 'ANNUAL',
+    billingCycle: 'TERMLY' as 'MONTHLY' | 'TERMLY' | 'ANNUAL' | 'LIFETIME',
     amountNaira: '',
     periodEnd: '',
   });
@@ -106,7 +106,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
     name: '',
     description: '',
     priceNaira: '150000',
-    billingCycle: 'TERMLY' as 'MONTHLY' | 'TERMLY' | 'ANNUAL',
+    billingCycle: 'TERMLY' as 'MONTHLY' | 'TERMLY' | 'ANNUAL' | 'LIFETIME',
     maxStudents: '500',
     maxStaff: '50',
     customDomainAllowed: true,
@@ -975,6 +975,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                 { value: 'MONTHLY', label: 'Monthly' },
                 { value: 'TERMLY', label: 'Termly / Semester' },
                 { value: 'ANNUAL', label: 'Annual' },
+                { value: 'LIFETIME', label: 'Lifetime (HQ-Only / Private)' },
               ]}
             />
           </div>
@@ -1082,6 +1083,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                 { value: 'MONTHLY', label: 'Monthly' },
                 { value: 'TERMLY', label: 'Termly / Semester' },
                 { value: 'ANNUAL', label: 'Annual' },
+                { value: 'LIFETIME', label: 'Lifetime (HQ-Only / Private)' },
               ]}
             />
           </div>

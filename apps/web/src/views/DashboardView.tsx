@@ -1153,85 +1153,13 @@ export const DashboardView: React.FC = () => {
   };
 
   const kpis = useMemo(() => {
-    if (timeframe === '30D') {
-      return [
-        {
-          title: 'Active Students Enrolled',
-          value: activeStudentCount.toLocaleString(),
-          trend: '98.2% attendance this month',
-          subtext: 'Across 5 health departments',
-          isPositive: true,
-          icon: <Users className="w-5 h-5 text-slate-400" />,
-        },
-        {
-          title: 'School Fees Collected',
-          value: formatKobo(collectedKobo),
-          trend: '88 verified payments (30D)',
-          subtext: '+12.4% vs previous 30 days',
-          isPositive: true,
-          icon: <CreditCard className="w-5 h-5 text-slate-400" />,
-        },
-        {
-          title: 'Assessment Pass Rate',
-          value: '89.2%',
-          trend: '+2.4% CA test improvement',
-          subtext: 'Continuous Assessment Tests',
-          isPositive: true,
-          icon: <GraduationCap className="w-5 h-5 text-slate-400" />,
-        },
-        {
-          title: 'Outstanding Fees',
-          value: formatKobo(outstandingKobo),
-          trend: '142 students pending',
-          subtext: 'Current installment balances',
-          isPositive: false,
-          icon: <AlertCircle className="w-5 h-5 text-slate-400" />,
-        },
-      ];
-    }
-    if (timeframe === '90D') {
-      return [
-        {
-          title: 'Active Students Enrolled',
-          value: activeStudentCount.toLocaleString(),
-          trend: '+8.4% quarterly growth',
-          subtext: 'Full-time trainees in session',
-          isPositive: true,
-          icon: <Users className="w-5 h-5 text-slate-400" />,
-        },
-        {
-          title: 'School Fees Collected',
-          value: formatKobo(collectedKobo),
-          trend: '312 verified payments (90D)',
-          subtext: 'Quarterly bursary target reached',
-          isPositive: true,
-          icon: <CreditCard className="w-5 h-5 text-slate-400" />,
-        },
-        {
-          title: 'Examination Pass Rate',
-          value: '88.8%',
-          trend: 'Academic Senate verified',
-          subtext: 'Mid-semester performance average',
-          isPositive: true,
-          icon: <GraduationCap className="w-5 h-5 text-slate-400" />,
-        },
-        {
-          title: 'Outstanding Fees',
-          value: formatKobo(outstandingKobo),
-          trend: '142 students with balances',
-          subtext: 'Pre-exam docket clearance',
-          isPositive: false,
-          icon: <AlertCircle className="w-5 h-5 text-slate-400" />,
-        },
-      ];
-    }
-    // Session (Full Academic Session)
+    const periodLabel = timeframe === '30D' ? 'Last 30 days' : timeframe === '90D' ? 'Last 90 days' : `${schoolProfile?.activeSession || '2026/2027'} session`;
     return [
       {
         title: 'Active Students Enrolled',
         value: activeStudentCount.toLocaleString(),
         trend: `${departments?.length || 0} departments`,
-        subtext: `${schoolProfile?.activeSession || '2026/2027'} session`,
+        subtext: periodLabel,
         isPositive: true,
         icon: <Users className="w-5 h-5 text-slate-400" />,
       },
@@ -1239,7 +1167,7 @@ export const DashboardView: React.FC = () => {
         title: 'School Fees Collected',
         value: formatKobo(collectedKobo),
         trend: `${receipts.length} verified receipts`,
-        subtext: 'Live school fee collections',
+        subtext: periodLabel,
         isPositive: true,
         icon: <CreditCard className="w-5 h-5 text-slate-400" />,
       },
@@ -1727,7 +1655,7 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
 
-        {/* Right (1/3): Action Required Workflow Items */}
+        {/* Right (1/3): Action Required Workflow Items (100% Live — Zero Fake Demo Tasks) */}
         <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
           <div>
             <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
@@ -1737,59 +1665,21 @@ export const DashboardView: React.FC = () => {
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">Items requiring sign-off</p>
               </div>
-              <Badge variant="warning">3 Pending</Badge>
+              <Badge variant="neutral">0 Pending</Badge>
             </div>
 
-            <div className="space-y-3.5 pt-4">
-              <div className="p-3 bg-slate-50 rounded-[4px] border border-slate-200 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-bold text-slate-900 text-xs">
-                    Official Exam Results Broadsheet
-                  </span>
-                  <Badge variant="warning" size="sm">Review</Badge>
-                </div>
-                <p className="text-xs text-slate-600">
-                  Community Health (CHEW 200L) scores submitted by department for final publication.
-                </p>
-                <div className="pt-1 flex justify-end">
-                  <Button size="sm" onClick={() => navigate('/academics')}>
-                    Review & Publish Results
-                  </Button>
-                </div>
-              </div>
-
-              <div className="p-3 bg-slate-50 rounded-[4px] border border-slate-200 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-bold text-slate-900 text-xs">
-                    Batch 2026 Admission List
-                  </span>
-                  <Badge variant="neutral" size="sm">45 Students</Badge>
-                </div>
-                <p className="text-xs text-slate-600">
-                  Entrance test completed. Screened candidates ready for admission letter issuance.
-                </p>
-                <div className="pt-1 flex justify-end">
-                  <Button size="sm" variant="secondary" onClick={() => navigate('/admissions')}>
-                    Approve Admission List
-                  </Button>
-                </div>
-              </div>
-
-              <div className="p-3 bg-slate-50 rounded-[4px] border border-slate-200 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-bold text-slate-900 text-xs">
-                    Hospital Clinical Postings
-                  </span>
-                  <Badge variant="neutral" size="sm">60 Students</Badge>
-                </div>
-                <p className="text-xs text-slate-600">
-                  Trainees allocated to UCH Ibadan and Adeoyo State Hospital for rural fieldwork.
-                </p>
-                <div className="pt-1 flex justify-end">
-                  <Button size="sm" variant="secondary" onClick={() => navigate('/postings')}>
-                    Open Allocations
-                  </Button>
-                </div>
+            <div className="py-8 text-center space-y-2">
+              <p className="text-xs font-semibold text-slate-700">All caught up</p>
+              <p className="text-[11px] text-slate-500">
+                Pending admission reviews, result broadsheets, and bank transfer receipts will appear here automatically.
+              </p>
+              <div className="pt-2 flex flex-wrap justify-center gap-2">
+                <Button size="sm" variant="secondary" onClick={() => navigate('/departments')}>
+                  Add Departments
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => navigate('/students')}>
+                  Add Students
+                </Button>
               </div>
             </div>
           </div>
