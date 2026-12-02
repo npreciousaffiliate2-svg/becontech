@@ -337,8 +337,32 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
           ) : (
             <div className="space-y-4">
               <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                  <div className="relative flex-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-full sm:w-40">
+                      <Select
+                        value={paystackFilter}
+                        onChange={setPaystackFilter}
+                        options={[
+                          { value: 'ALL', label: 'Paystack: All' },
+                          { value: 'ACTIVE', label: 'Paystack: Active' },
+                          { value: 'OFF', label: 'Paystack: Off' },
+                        ]}
+                      />
+                    </div>
+                    <div className="w-full sm:w-40">
+                      <Select
+                        value={useoneidFilter}
+                        onChange={setUseoneidFilter}
+                        options={[
+                          { value: 'ALL', label: 'UseOneID: All' },
+                          { value: 'ACTIVE', label: 'UseOneID: Active' },
+                          { value: 'OFF', label: 'UseOneID: Off' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                  <div className="relative w-full sm:w-64">
                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       type="text"
@@ -346,28 +370,6 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
                       onChange={(e) => setReadinessSearch(e.target.value)}
                       placeholder="Search institution..."
                       className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
-                    />
-                  </div>
-                  <div className="w-full sm:w-40">
-                    <Select
-                      value={paystackFilter}
-                      onChange={setPaystackFilter}
-                      options={[
-                        { value: 'ALL', label: 'Paystack: All' },
-                        { value: 'ACTIVE', label: 'Paystack: Active' },
-                        { value: 'OFF', label: 'Paystack: Off' },
-                      ]}
-                    />
-                  </div>
-                  <div className="w-full sm:w-40">
-                    <Select
-                      value={useoneidFilter}
-                      onChange={setUseoneidFilter}
-                      options={[
-                        { value: 'ALL', label: 'UseOneID: All' },
-                        { value: 'ACTIVE', label: 'UseOneID: Active' },
-                        { value: 'OFF', label: 'UseOneID: Off' },
-                      ]}
                     />
                   </div>
                 </div>
@@ -601,8 +603,33 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
           ) : (
             <div className="space-y-4">
               <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                  <div className="relative flex-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-full sm:w-44">
+                      <Select
+                        value={quotaBandFilter}
+                        onChange={setQuotaBandFilter}
+                        options={[
+                          { value: 'ALL', label: 'All Quota Levels' },
+                          { value: 'HEALTHY', label: 'Healthy (< 70%)' },
+                          { value: 'NEAR_LIMIT', label: 'Near Limit (70–89%)' },
+                          { value: 'CRITICAL', label: 'Critical (90%+)' },
+                        ]}
+                      />
+                    </div>
+                    <div className="w-full sm:w-40">
+                      <Select
+                        value={usageStatusFilter}
+                        onChange={setUsageStatusFilter}
+                        options={[
+                          { value: 'ALL', label: 'All Statuses' },
+                          { value: 'ACTIVE', label: 'Active Schools' },
+                          { value: 'PAUSED', label: 'Paused Schools' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                  <div className="relative w-full sm:w-64">
                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       type="text"
@@ -610,29 +637,6 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
                       onChange={(e) => setUsageSearch(e.target.value)}
                       placeholder="Search institution..."
                       className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
-                    />
-                  </div>
-                  <div className="w-full sm:w-44">
-                    <Select
-                      value={quotaBandFilter}
-                      onChange={setQuotaBandFilter}
-                      options={[
-                        { value: 'ALL', label: 'All Quota Levels' },
-                        { value: 'HEALTHY', label: 'Healthy (< 70%)' },
-                        { value: 'NEAR_LIMIT', label: 'Near Limit (70–89%)' },
-                        { value: 'CRITICAL', label: 'Critical (90%+)' },
-                      ]}
-                    />
-                  </div>
-                  <div className="w-full sm:w-40">
-                    <Select
-                      value={usageStatusFilter}
-                      onChange={setUsageStatusFilter}
-                      options={[
-                        { value: 'ALL', label: 'All Statuses' },
-                        { value: 'ACTIVE', label: 'Active Schools' },
-                        { value: 'PAUSED', label: 'Paused Schools' },
-                      ]}
                     />
                   </div>
                 </div>

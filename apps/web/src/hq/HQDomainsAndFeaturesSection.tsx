@@ -410,38 +410,40 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
           ) : (
             <div className="space-y-4">
               <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                  <div className="relative flex-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-full sm:w-44">
+                      <Select
+                        value={dnsFilter}
+                        onChange={setDnsFilter}
+                        options={[
+                          { value: 'ALL', label: 'All DNS States' },
+                          { value: 'VERIFIED', label: 'Verified Custom DNS' },
+                          { value: 'PENDING', label: 'Pending DNS' },
+                          { value: 'SUBDOMAIN_ONLY', label: 'Subdomain Only' },
+                        ]}
+                      />
+                    </div>
+                    <div className="w-full sm:w-40">
+                      <Select
+                        value={domainStatusFilter}
+                        onChange={setDomainStatusFilter}
+                        options={[
+                          { value: 'ALL', label: 'All Statuses' },
+                          { value: 'ACTIVE', label: 'Active Schools' },
+                          { value: 'PAUSED', label: 'Paused Schools' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                  <div className="relative w-full sm:w-64">
                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       type="text"
                       value={domainSearch}
                       onChange={(e) => setDomainSearch(e.target.value)}
-                      placeholder="Search institution, subdomain, or custom domain..."
+                      placeholder="Search institution or domain..."
                       className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
-                    />
-                  </div>
-                  <div className="w-full sm:w-44">
-                    <Select
-                      value={dnsFilter}
-                      onChange={setDnsFilter}
-                      options={[
-                        { value: 'ALL', label: 'All DNS States' },
-                        { value: 'VERIFIED', label: 'Verified Custom DNS' },
-                        { value: 'PENDING', label: 'Pending DNS' },
-                        { value: 'SUBDOMAIN_ONLY', label: 'Subdomain Only' },
-                      ]}
-                    />
-                  </div>
-                  <div className="w-full sm:w-40">
-                    <Select
-                      value={domainStatusFilter}
-                      onChange={setDomainStatusFilter}
-                      options={[
-                        { value: 'ALL', label: 'All Statuses' },
-                        { value: 'ACTIVE', label: 'Active Schools' },
-                        { value: 'PAUSED', label: 'Paused Schools' },
-                      ]}
                     />
                   </div>
                 </div>
@@ -533,37 +535,39 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
       {tab === 'features' && (
         <div className="space-y-5">
           <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div className="relative flex-1">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-full sm:w-44">
+                  <Select
+                    value={featureStatusFilter}
+                    onChange={setFeatureStatusFilter}
+                    options={[
+                      { value: 'ALL', label: 'All Statuses' },
+                      { value: 'ACTIVE', label: 'Active Schools' },
+                      { value: 'PAUSED', label: 'Paused Schools' },
+                    ]}
+                  />
+                </div>
+                <div className="w-full sm:w-48">
+                  <Select
+                    value={featureCoverageFilter}
+                    onChange={setFeatureCoverageFilter}
+                    options={[
+                      { value: 'ALL', label: 'All Module Tiers' },
+                      { value: 'FULL', label: 'Full Suite (12/12)' },
+                      { value: 'CUSTOM', label: 'Customised Subset' },
+                    ]}
+                  />
+                </div>
+              </div>
+              <div className="relative w-full sm:w-64">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={featureSearch}
                   onChange={(e) => setFeatureSearch(e.target.value)}
-                  placeholder="Search institution name or subdomain..."
+                  placeholder="Search institution or subdomain..."
                   className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
-                />
-              </div>
-              <div className="w-full sm:w-44">
-                <Select
-                  value={featureStatusFilter}
-                  onChange={setFeatureStatusFilter}
-                  options={[
-                    { value: 'ALL', label: 'All Statuses' },
-                    { value: 'ACTIVE', label: 'Active Schools' },
-                    { value: 'PAUSED', label: 'Paused Schools' },
-                  ]}
-                />
-              </div>
-              <div className="w-full sm:w-48">
-                <Select
-                  value={featureCoverageFilter}
-                  onChange={setFeatureCoverageFilter}
-                  options={[
-                    { value: 'ALL', label: 'All Module Tiers' },
-                    { value: 'FULL', label: 'Full Suite (12/12)' },
-                    { value: 'CUSTOM', label: 'Customised Subset' },
-                  ]}
                 />
               </div>
             </div>

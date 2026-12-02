@@ -268,11 +268,11 @@ const HQShell: React.FC = () => {
         {
           id: 'pipeline',
           path: ROUTE_PATHS.pipeline,
-          label: 'Onboarding Pipeline',
+          label: 'Onboarding',
           icon: <Rocket size={19} />,
           badge: (snapshot.leads || []).filter((l) => l.stage !== 'CONVERTED' && l.stage !== 'LOST').length,
         },
-        { id: 'billing', path: ROUTE_PATHS.billing, label: 'Subscriptions & Billing', icon: <CreditCard size={19} /> },
+        { id: 'billing', path: ROUTE_PATHS.billing, label: 'Billing', icon: <CreditCard size={19} /> },
         { id: 'domains', path: ROUTE_PATHS.domains, label: 'Domains & Features', icon: <Globe size={19} /> },
       ],
     },
@@ -281,16 +281,16 @@ const HQShell: React.FC = () => {
       items: [
         { id: 'health', path: ROUTE_PATHS.health, label: 'Health & Usage', icon: <Activity size={19} /> },
         { id: 'broadcasts', path: ROUTE_PATHS.broadcasts, label: 'Broadcasts', icon: <Megaphone size={19} /> },
-        { id: 'users', path: ROUTE_PATHS.users, label: 'School Admins & Users', icon: <Users size={19} />, badge: users.length },
-        { id: 'support', path: ROUTE_PATHS.support, label: 'Support Escalations', icon: <LifeBuoy size={19} />, badge: summary?.openTickets || 0 },
-        { id: 'audit', path: ROUTE_PATHS.audit, label: 'Global Audit Trail', icon: <FileCheck size={19} /> },
+        { id: 'users', path: ROUTE_PATHS.users, label: 'School Users', icon: <Users size={19} />, badge: users.length },
+        { id: 'support', path: ROUTE_PATHS.support, label: 'Support', icon: <LifeBuoy size={19} />, badge: summary?.openTickets || 0 },
+        { id: 'audit', path: ROUTE_PATHS.audit, label: 'Audit Trail', icon: <FileCheck size={19} /> },
       ],
     },
     {
       group: 'HQ Administration',
       items: [
-        { id: 'team', path: ROUTE_PATHS.team, label: 'HQ Team & Access', icon: <UserPlus size={19} />, badge: team.length },
-        { id: 'profile', path: ROUTE_PATHS.profile, label: 'Profile & Company', icon: <Settings size={19} /> },
+        { id: 'team', path: ROUTE_PATHS.team, label: 'HQ Team', icon: <UserPlus size={19} />, badge: team.length },
+        { id: 'profile', path: ROUTE_PATHS.profile, label: 'Profile', icon: <Settings size={19} /> },
       ],
     },
   ];
@@ -637,7 +637,7 @@ const HQShell: React.FC = () => {
               }
             />
             <Route path="/users" element={<HQUsersSection schools={schools} users={users} />} />
-            <Route path="/support" element={<HQSupportSection tickets={tickets} />} />
+            <Route path="/support" element={<HQSupportSection schools={schools} tickets={tickets} />} />
             <Route path="/audit" element={<HQAuditSection schools={schools} audits={audits} />} />
             <Route
               path="/team"

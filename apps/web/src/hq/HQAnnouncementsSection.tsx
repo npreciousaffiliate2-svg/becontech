@@ -353,8 +353,26 @@ export const HQAnnouncementsSection: React.FC<HQAnnouncementsSectionProps> = ({
       ) : (
         <div className="space-y-4">
           <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div className="relative flex-1">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-full sm:w-44">
+                  <Select
+                    value={severityFilter}
+                    onChange={setSeverityFilter}
+                    options={[
+                      { value: 'ALL', label: 'All Categories' },
+                      { value: 'INFO', label: 'General Notice' },
+                      { value: 'RELEASE', label: 'Feature Release' },
+                      { value: 'MAINTENANCE', label: 'Maintenance' },
+                      { value: 'BILLING', label: 'Billing Reminder' },
+                    ]}
+                  />
+                </div>
+                <div className="w-full sm:w-48">
+                  <Select value={audienceFilter} onChange={setAudienceFilter} options={audienceOptions} />
+                </div>
+              </div>
+              <div className="relative w-full sm:w-64">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
@@ -363,22 +381,6 @@ export const HQAnnouncementsSection: React.FC<HQAnnouncementsSectionProps> = ({
                   placeholder="Search broadcast title or message..."
                   className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
                 />
-              </div>
-              <div className="w-full sm:w-44">
-                <Select
-                  value={severityFilter}
-                  onChange={setSeverityFilter}
-                  options={[
-                    { value: 'ALL', label: 'All Categories' },
-                    { value: 'INFO', label: 'General Notice' },
-                    { value: 'RELEASE', label: 'Feature Release' },
-                    { value: 'MAINTENANCE', label: 'Maintenance' },
-                    { value: 'BILLING', label: 'Billing Reminder' },
-                  ]}
-                />
-              </div>
-              <div className="w-full sm:w-48">
-                <Select value={audienceFilter} onChange={setAudienceFilter} options={audienceOptions} />
               </div>
             </div>
           </Card>
