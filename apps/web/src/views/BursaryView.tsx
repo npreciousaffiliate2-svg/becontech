@@ -672,49 +672,42 @@ export const BursaryView: React.FC = () => {
     setDeleteFeeTarget(null);
   };
 
-  /* ─── DATA: RECONCILIATION AUDIT ─── */
-  const reconciliations: ReconciliationRecord[] = [
-    {
-      id: 'rec-01',
-      date: '2026-11-13',
-      gateway: 'PAYSTACK',
-      gatewayReference: 'PSTK-SETTLE-20261113-0941',
-      transactionsCount: 48,
-      grossAmountKobo: 485000000,
-      netSettledKobo: 477725000,
-      status: 'RECONCILED',
-    },
-    {
-      id: 'rec-02',
-      date: '2026-11-12',
-      gateway: 'REMITA',
-      gatewayReference: 'REM-SETTLE-20261112-8802',
-      transactionsCount: 32,
-      grossAmountKobo: 340000000,
-      netSettledKobo: 334900000,
-      status: 'RECONCILED',
-    },
-    {
-      id: 'rec-03',
-      date: '2026-11-12',
-      gateway: 'DIRECT_BANK_WIRE',
-      gatewayReference: 'BNK-STANBIC-20261112-1402',
-      transactionsCount: 14,
-      grossAmountKobo: 210000000,
-      netSettledKobo: 210000000,
-      status: 'RECONCILED',
-    },
-    {
-      id: 'rec-04',
-      date: '2026-11-11',
-      gateway: 'FLUTTERWAVE',
-      gatewayReference: 'FLW-SETTLE-20261111-5510',
-      transactionsCount: 22,
-      grossAmountKobo: 185000000,
-      netSettledKobo: 182410000,
-      status: 'RECONCILED',
-    },
-  ];
+  /* ─── DATA: RECONCILIATION AUDIT (100% Live Derived From Issued Receipts) ─── */
+  const reconciliations: ReconciliationRecord[] = useMemo(() => {
+    const groups = new Map<string, ReconciliationRecord>();
+    for (const r of receipts) {
+      const dateStr = (r.paidAt || new Date().toISOString()).slice(0, 10);
+      const gwRaw = String(r.paymentMethod || 'bank_transfer_direct').toUpperCase();
+      const gateway: ReconciliationRecord['gateway'] =
+        gwRaw.includes('PAYSTACK')
+          ? 'PAYSTACK'
+          : gwRaw.includes('REMITA')
+          ? 'REMITA'
+          : gwRaw.includes('FLUTTERWAVE')
+          ? 'FLUTTERWAVE'
+          : 'DIRECT_BANK_WIRE';
+      const key = `${dateStr}_${gateway}`;
+      const existing = groups.get(key);
+      const amt = Number(r.amountKobo) || 0;
+      if (existing) {
+        existing.transactionsCount += 1;
+        existing.grossAmountKobo += amt;
+        existing.netSettledKobo += amt;
+      } else {
+        groups.set(key, {
+          id: `rec-${key}`,
+          date: dateStr,
+          gateway,
+          gatewayReference: `${gateway.slice(0, 4)}-${dateStr.replace(/-/g, '')}`,
+          transactionsCount: 1,
+          grossAmountKobo: amt,
+          netSettledKobo: amt,
+          status: 'RECONCILED',
+        });
+      }
+    }
+    return Array.from(groups.values());
+  }, [receipts]);
 
   /* ─── PAYMENT ACTION ─── */
   const handlePostPayment = (e: React.FormEvent) => {

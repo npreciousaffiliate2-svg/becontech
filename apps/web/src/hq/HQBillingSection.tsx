@@ -749,123 +749,134 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
         </div>
       )}
 
-      {/* Tab 4: OneCampusOS HQ Payment Gateway */}
+      {/* Tab 4: OneCampusOS HQ Payment Gateway & Platform Master Email (2 Separate Cards) */}
       {tab === 'gateway' && (
-        <Card className="border border-slate-200 rounded-[4px] shadow-sm max-w-2xl">
-          <form onSubmit={handleSaveGateway} className="space-y-5">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">OneCampusOS Paystack Billing Account</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Used when schools pay their subscription invoices to you. Test and Live keys are stored in separate secure vaults so switching modes never wipes the other environment.
-                </p>
-              </div>
-              <Badge variant={gwForm.isEnabled ? 'success' : 'neutral'} size="sm">
-                {gwForm.isEnabled ? (gwForm.isLiveMode ? 'Live Active' : 'Test Active') : 'Disabled'}
-              </Badge>
-            </div>
-
-            {/* Dual Environment Vault Status */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className={`p-3 rounded-[4px] border text-xs flex items-center justify-between ${!gwForm.isLiveMode ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+          {/* Card 1: OneCampusOS Paystack Billing Account */}
+          <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+            <form onSubmit={handleSaveGateway} className="space-y-5">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
-                  <span className="font-bold text-slate-900 block">Test Vault</span>
-                  <span className="text-[11px] text-slate-500">
-                    {billingGateway?.test_public_key ? 'Public Key Set' : 'No Public Key'} &bull;{' '}
-                    {billingGateway?.has_test_secret_key ? 'Secret Saved' : 'No Secret'}
-                  </span>
-                </div>
-                <Badge variant={billingGateway?.has_test_secret_key && billingGateway?.test_public_key ? 'success' : 'neutral'} size="sm">
-                  {billingGateway?.has_test_secret_key && billingGateway?.test_public_key ? 'Ready' : 'Incomplete'}
-                </Badge>
-              </div>
-              <div className={`p-3 rounded-[4px] border text-xs flex items-center justify-between ${gwForm.isLiveMode ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
-                <div>
-                  <span className="font-bold text-slate-900 block">Live Vault</span>
-                  <span className="text-[11px] text-slate-500">
-                    {billingGateway?.live_public_key ? 'Public Key Set' : 'No Public Key'} &bull;{' '}
-                    {billingGateway?.has_live_secret_key ? 'Secret Saved' : 'No Secret'}
-                  </span>
-                </div>
-                <Badge variant={billingGateway?.has_live_secret_key && billingGateway?.live_public_key ? 'success' : 'neutral'} size="sm">
-                  {billingGateway?.has_live_secret_key && billingGateway?.live_public_key ? 'Ready' : 'Incomplete'}
-                </Badge>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Select
-                label="Online SaaS Billing"
-                value={gwForm.isEnabled ? 'enabled' : 'disabled'}
-                onChange={(v) => setGwForm({ ...gwForm, isEnabled: v === 'enabled' })}
-                options={[
-                  { value: 'enabled', label: 'Enabled (Schools can pay online)' },
-                  { value: 'disabled', label: 'Disabled (Manual invoicing only)' },
-                ]}
-              />
-              <Select
-                label="Active Environment Mode"
-                value={gwForm.isLiveMode ? 'live' : 'test'}
-                onChange={(v) => setGwForm({ ...gwForm, isLiveMode: v === 'live' })}
-                options={[
-                  { value: 'test', label: 'Test Mode (pk_test_ / sk_test_)' },
-                  { value: 'live', label: 'Live Production (pk_live_ / sk_live_)' },
-                ]}
-              />
-            </div>
-
-            <Input
-              label={gwForm.isLiveMode ? 'Live Paystack Public Key' : 'Test Paystack Public Key'}
-              placeholder={gwForm.isLiveMode ? 'pk_live_...' : 'pk_test_...'}
-              value={gwForm.isLiveMode ? gwForm.livePublicKey : gwForm.testPublicKey}
-              onChange={(e) =>
-                setGwForm(
-                  gwForm.isLiveMode
-                    ? { ...gwForm, livePublicKey: e.target.value }
-                    : { ...gwForm, testPublicKey: e.target.value }
-                )
-              }
-            />
-
-            <Input
-              label={
-                (gwForm.isLiveMode ? billingGateway?.has_live_secret_key : billingGateway?.has_test_secret_key)
-                  ? `${gwForm.isLiveMode ? 'Live' : 'Test'} Paystack Secret Key (Saved securely — enter new key to rotate)`
-                  : `${gwForm.isLiveMode ? 'Live' : 'Test'} Paystack Secret Key`
-              }
-              type="password"
-              placeholder={
-                (gwForm.isLiveMode ? billingGateway?.has_live_secret_key : billingGateway?.has_test_secret_key)
-                  ? '••••••••••••••••••••'
-                  : gwForm.isLiveMode
-                  ? 'sk_live_...'
-                  : 'sk_test_...'
-              }
-              value={gwForm.isLiveMode ? gwForm.liveSecretKey : gwForm.testSecretKey}
-              onChange={(e) =>
-                setGwForm(
-                  gwForm.isLiveMode
-                    ? { ...gwForm, liveSecretKey: e.target.value }
-                    : { ...gwForm, testSecretKey: e.target.value }
-                )
-              }
-            />
-
-            <Input
-              label="Billing Notification Email (Optional)"
-              type="email"
-              placeholder="billing@onecampusos.com"
-              value={gwForm.billingEmail}
-              onChange={(e) => setGwForm({ ...gwForm, billingEmail: e.target.value })}
-            />
-
-            {/* Platform Master Resend Email Gateway (Hybrid Default for All Schools) */}
-            <div className="pt-5 mt-2 border-t border-slate-200 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">Platform Master Email (Resend) — Default for All Schools</h4>
+                  <h3 className="text-sm font-bold text-slate-900">OneCampusOS Paystack Billing Account</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Schools that haven&apos;t connected their own Resend account automatically send branded emails through your platform key — carrying each school&apos;s own name, logo, colors, and Reply-To email.
+                    Used when schools pay their subscription invoices to you. Test and Live keys are stored in separate secure vaults so switching modes never wipes the other environment.
+                  </p>
+                </div>
+                <Badge variant={gwForm.isEnabled ? 'success' : 'neutral'} size="sm">
+                  {gwForm.isEnabled ? (gwForm.isLiveMode ? 'Live Active' : 'Test Active') : 'Disabled'}
+                </Badge>
+              </div>
+
+              {/* Dual Environment Vault Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className={`p-3 rounded-[4px] border text-xs flex items-center justify-between ${!gwForm.isLiveMode ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
+                  <div>
+                    <span className="font-bold text-slate-900 block">Test Vault</span>
+                    <span className="text-[11px] text-slate-500">
+                      {billingGateway?.test_public_key ? 'Public Key Set' : 'No Public Key'} &bull;{' '}
+                      {billingGateway?.has_test_secret_key ? 'Secret Saved' : 'No Secret'}
+                    </span>
+                  </div>
+                  <Badge variant={billingGateway?.has_test_secret_key && billingGateway?.test_public_key ? 'success' : 'neutral'} size="sm">
+                    {billingGateway?.has_test_secret_key && billingGateway?.test_public_key ? 'Ready' : 'Incomplete'}
+                  </Badge>
+                </div>
+                <div className={`p-3 rounded-[4px] border text-xs flex items-center justify-between ${gwForm.isLiveMode ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                  <div>
+                    <span className="font-bold text-slate-900 block">Live Vault</span>
+                    <span className="text-[11px] text-slate-500">
+                      {billingGateway?.live_public_key ? 'Public Key Set' : 'No Public Key'} &bull;{' '}
+                      {billingGateway?.has_live_secret_key ? 'Secret Saved' : 'No Secret'}
+                    </span>
+                  </div>
+                  <Badge variant={billingGateway?.has_live_secret_key && billingGateway?.live_public_key ? 'success' : 'neutral'} size="sm">
+                    {billingGateway?.has_live_secret_key && billingGateway?.live_public_key ? 'Ready' : 'Incomplete'}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Select
+                  label="Online SaaS Billing"
+                  value={gwForm.isEnabled ? 'enabled' : 'disabled'}
+                  onChange={(v) => setGwForm({ ...gwForm, isEnabled: v === 'enabled' })}
+                  options={[
+                    { value: 'enabled', label: 'Enabled (Schools can pay online)' },
+                    { value: 'disabled', label: 'Disabled (Manual invoicing only)' },
+                  ]}
+                />
+                <Select
+                  label="Active Environment Mode"
+                  value={gwForm.isLiveMode ? 'live' : 'test'}
+                  onChange={(v) => setGwForm({ ...gwForm, isLiveMode: v === 'live' })}
+                  options={[
+                    { value: 'test', label: 'Test Mode (pk_test_ / sk_test_)' },
+                    { value: 'live', label: 'Live Production (pk_live_ / sk_live_)' },
+                  ]}
+                />
+              </div>
+
+              <Input
+                label={gwForm.isLiveMode ? 'Live Paystack Public Key' : 'Test Paystack Public Key'}
+                placeholder={gwForm.isLiveMode ? 'pk_live_...' : 'pk_test_...'}
+                value={gwForm.isLiveMode ? gwForm.livePublicKey : gwForm.testPublicKey}
+                onChange={(e) =>
+                  setGwForm(
+                    gwForm.isLiveMode
+                      ? { ...gwForm, livePublicKey: e.target.value }
+                      : { ...gwForm, testPublicKey: e.target.value }
+                  )
+                }
+              />
+
+              <Input
+                label={
+                  (gwForm.isLiveMode ? billingGateway?.has_live_secret_key : billingGateway?.has_test_secret_key)
+                    ? `${gwForm.isLiveMode ? 'Live' : 'Test'} Paystack Secret Key (Saved securely — enter new key to rotate)`
+                    : `${gwForm.isLiveMode ? 'Live' : 'Test'} Paystack Secret Key`
+                }
+                type="password"
+                placeholder={
+                  (gwForm.isLiveMode ? billingGateway?.has_live_secret_key : billingGateway?.has_test_secret_key)
+                    ? '••••••••••••••••••••'
+                    : gwForm.isLiveMode
+                    ? 'sk_live_...'
+                    : 'sk_test_...'
+                }
+                value={gwForm.isLiveMode ? gwForm.liveSecretKey : gwForm.testSecretKey}
+                onChange={(e) =>
+                  setGwForm(
+                    gwForm.isLiveMode
+                      ? { ...gwForm, liveSecretKey: e.target.value }
+                      : { ...gwForm, testSecretKey: e.target.value }
+                  )
+                }
+              />
+
+              <Input
+                label="Billing Notification Email (Optional)"
+                type="email"
+                placeholder="billing@onecampusos.com"
+                value={gwForm.billingEmail}
+                onChange={(e) => setGwForm({ ...gwForm, billingEmail: e.target.value })}
+              />
+
+              <div className="pt-3 border-t border-slate-100 flex justify-end">
+                <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingGw}>
+                  Save Paystack Keys
+                </Button>
+              </div>
+            </form>
+          </Card>
+
+          {/* Card 2: Platform Master Email (Resend) — Default for All Schools */}
+          <Card className="border border-slate-200 rounded-[4px] shadow-sm">
+            <form onSubmit={handleSaveGateway} className="space-y-5">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Platform Master Email (Resend) — Default for All Schools</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Automatic branded email delivery for every school that hasn&apos;t connected its own Resend account — carrying each school&apos;s own name, logo, colors, and Reply-To email.
                   </p>
                 </div>
                 <Badge variant={gwForm.resendEnabled && billingGateway?.has_resend_key ? 'success' : 'neutral'} size="sm">
@@ -873,24 +884,32 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Select
-                  label="Platform Default Email Delivery"
-                  value={gwForm.resendEnabled ? 'enabled' : 'disabled'}
-                  onChange={(v) => setGwForm({ ...gwForm, resendEnabled: v === 'enabled' })}
-                  options={[
-                    { value: 'enabled', label: 'Enabled (Fallback for all schools)' },
-                    { value: 'disabled', label: 'Disabled (Schools must bring own Resend)' },
-                  ]}
-                />
-                <Input
-                  label="Verified Platform Sender Email"
-                  type="email"
-                  placeholder="notifications@mail.onecampusos.com"
-                  value={gwForm.resendSenderEmail}
-                  onChange={(e) => setGwForm({ ...gwForm, resendSenderEmail: e.target.value })}
-                />
+              <div className="p-3 rounded-[4px] bg-violet-50/70 border border-violet-200 text-[11px] text-slate-700 space-y-1.5 leading-relaxed">
+                <p>
+                  <strong className="text-slate-900">Enabled (Fallback for all schools):</strong> Schools send branded emails immediately out of the box using your master Resend key. If a school connects its own Resend key in Settings, their own key automatically takes priority.
+                </p>
+                <p>
+                  <strong className="text-slate-900">Disabled:</strong> Your master Resend key is paused. Only schools that connect their own Resend account send branded emails (password resets fall back to Supabase&apos;s default mailer).
+                </p>
               </div>
+
+              <Select
+                label="Platform Default Email Delivery"
+                value={gwForm.resendEnabled ? 'enabled' : 'disabled'}
+                onChange={(v) => setGwForm({ ...gwForm, resendEnabled: v === 'enabled' })}
+                options={[
+                  { value: 'enabled', label: 'Enabled (Fallback for all schools)' },
+                  { value: 'disabled', label: 'Disabled (Schools must bring own Resend)' },
+                ]}
+              />
+
+              <Input
+                label="Verified Platform Sender Email"
+                type="email"
+                placeholder="notifications@mail.onecampusos.com"
+                value={gwForm.resendSenderEmail}
+                onChange={(e) => setGwForm({ ...gwForm, resendSenderEmail: e.target.value })}
+              />
 
               <Input
                 label={
@@ -903,15 +922,15 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                 value={gwForm.resendApiKey}
                 onChange={(e) => setGwForm({ ...gwForm, resendApiKey: e.target.value })}
               />
-            </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end">
-              <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingGw}>
-                Save Keys
-              </Button>
-            </div>
-          </form>
-        </Card>
+              <div className="pt-3 border-t border-slate-100 flex justify-end">
+                <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingGw}>
+                  Save Email Gateway
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
       )}
 
       {/* Assign Subscription Modal */}

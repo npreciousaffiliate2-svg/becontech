@@ -1098,11 +1098,11 @@ export const ClinicalPostingsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">640</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{allocations.length}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">+14% vs 2025</span>
+              <span className="text-[#13A348] font-semibold">Active postings</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Across 6 teaching hospitals</span>
+              <span className="text-[11px] text-slate-400">Across {sites.length} partner sites</span>
             </div>
           </div>
         </Card>

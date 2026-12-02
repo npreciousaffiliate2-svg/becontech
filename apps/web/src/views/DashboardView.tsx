@@ -1230,37 +1230,37 @@ export const DashboardView: React.FC = () => {
       {
         title: 'Active Students Enrolled',
         value: activeStudentCount.toLocaleString(),
-        trend: '+8.4% this session',
-        subtext: 'Capacity: 1,400 across 5 depts',
+        trend: `${departments?.length || 0} departments`,
+        subtext: `${schoolProfile?.activeSession || '2026/2027'} session`,
         isPositive: true,
         icon: <Users className="w-5 h-5 text-slate-400" />,
       },
       {
         title: 'School Fees Collected',
-          value: formatKobo(collectedKobo),
-        trend: '74% of session target',
-        subtext: 'Target: ₦114M for session',
+        value: formatKobo(collectedKobo),
+        trend: `${receipts.length} verified receipts`,
+        subtext: 'Live school fee collections',
         isPositive: true,
         icon: <CreditCard className="w-5 h-5 text-slate-400" />,
       },
       {
-        title: 'Examination Pass Rate',
-        value: '88.4%',
-        trend: '+2.1% improvement',
-        subtext: `${schoolProfile?.activeSemester || 'Semester'} Senate results`,
+        title: 'Registered Departments',
+        value: String(departments?.length || 0),
+        trend: `${schoolProfile?.activeSession || '2026/2027'} session`,
+        subtext: `${schoolProfile?.activeSemester || 'First Semester'}`,
         isPositive: true,
         icon: <GraduationCap className="w-5 h-5 text-slate-400" />,
       },
       {
         title: 'Outstanding Fees',
         value: formatKobo(outstandingKobo),
-        trend: '142 students in arrears',
-        subtext: 'Session uncollected receivables',
-        isPositive: false,
+        trend: outstandingKobo > 0 ? 'Unpaid balances' : 'No arrears recorded',
+        subtext: 'Live student receivables',
+        isPositive: outstandingKobo === 0,
         icon: <AlertCircle className="w-5 h-5 text-slate-400" />,
       },
     ];
-  }, [timeframe, schoolProfile, activeStudentCount, collectedKobo, outstandingKobo]);
+  }, [timeframe, schoolProfile, activeStudentCount, collectedKobo, outstandingKobo, departments, receipts]);
 
   const monthlyRevenue = useMemo(() => {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1287,7 +1287,7 @@ export const DashboardView: React.FC = () => {
 
   const departmentEnrollment = useMemo(() => {
     if (departments && departments.length > 0) {
-      const totalStudents = departments.reduce((acc, d) => acc + (d.studentsCount || 0), 0) || 1248;
+      const totalStudents = departments.reduce((acc, d) => acc + (d.studentsCount || 0), 0);
       const palette = [
         'bg-[#0F7640]',
         'bg-[#13A348]',
@@ -1300,63 +1300,28 @@ export const DashboardView: React.FC = () => {
       return departments.map((d, idx) => ({
         name: d.name.replace('Department of ', '').replace(' Department', ''),
         count: d.studentsCount || 0,
-        percentage: Math.round(((d.studentsCount || 0) / totalStudents) * 100),
+        percentage: totalStudents > 0 ? Math.round(((d.studentsCount || 0) / totalStudents) * 100) : 0,
         color: palette[idx % palette.length],
       }));
     }
-    return [
-      { name: 'Community Health', count: 380, percentage: 30, color: 'bg-[#0F7640]' },
-      { name: 'Pharmacy Technician', count: 230, percentage: 18, color: 'bg-[#13A348]' },
-      { name: 'Environmental Health', count: 198, percentage: 16, color: 'bg-teal-600' },
-      { name: 'Dental Health', count: 185, percentage: 15, color: 'bg-[#093322]' },
-      { name: 'Health Information (HIM)', count: 172, percentage: 14, color: 'bg-amber-500' },
-      { name: 'Health Technician', count: 145, percentage: 12, color: 'bg-emerald-700' },
-      { name: 'Health Assistant', count: 135, percentage: 11, color: 'bg-slate-600' },
-    ];
+    return [];
   }, [departments]);
 
-  const recentPayments = [
-    {
-      date: 'Today, 11:20 AM',
-      student: 'Blessing Adeyemi',
-      program: 'Community Health 200L',
-      item: 'First Semester Tuition',
-      channel: 'Paystack Card',
-      amount: '₦100,000.00',
-    },
-    {
-      date: 'Today, 09:45 AM',
-      student: 'Emmanuel Chukwuma',
-      program: 'Medical Laboratory 100L',
-      item: 'Tuition Fee Balance',
-      channel: 'Remita Bank',
-      amount: '₦140,000.00',
-    },
-    {
-      date: 'Yesterday',
-      student: 'Khadijat Sani',
-      program: 'Pharmacy Technician 100L',
-      item: 'Clinical Posting Levy',
-      channel: 'Paystack Card',
-      amount: '₦35,000.00',
-    },
-    {
-      date: 'Yesterday',
-      student: 'Amina Yusuf',
-      program: 'Applicant Screening',
-      item: 'Admission Application Fee',
-      channel: 'Bank Transfer',
-      amount: '₦15,000.00',
-    },
-    {
-      date: '11 Nov 2026',
-      student: 'David Adeleke',
-      program: 'Medical Laboratory 100L',
-      item: 'Laboratory Consumables',
-      channel: 'Paystack Card',
-      amount: '₦20,000.00',
-    },
-  ];
+  const recentPayments = useMemo(
+    () =>
+      receipts.slice(0, 6).map((r) => ({
+        date: r.paidAt ? new Date(r.paidAt).toLocaleDateString('en-NG', { dateStyle: 'medium' }) : 'Recent',
+        student: r.studentName || 'Student',
+        program: r.matricNumber || 'Portal Payment',
+        item: `Receipt #${r.receiptNumber || 'Verified'}`,
+        channel:
+          r.paymentMethod === 'bank_transfer_direct'
+            ? 'Bank Transfer'
+            : String(r.paymentMethod || 'Online').toUpperCase(),
+        amount: formatKobo(Number(r.amountKobo) || 0),
+      })),
+    [receipts]
+  );
 
   return (
     <div className="flex flex-col gap-6 font-sans">
@@ -1589,10 +1554,10 @@ export const DashboardView: React.FC = () => {
             </div>
             <div className="text-right">
               <span className="text-lg font-extrabold text-[#13A348] font-sans">
-                {timeframe === '30D' ? '₦14,250,000' : timeframe === '90D' ? '₦50,500,000' : '₦128,500,000'}
+                {formatKobo(collectedKobo)}
               </span>
               <span className="text-xs text-slate-400 block font-sans">
-                {timeframe === '30D' ? 'Collected in Last 30 Days' : timeframe === '90D' ? 'Collected in Last 90 Days' : 'Session Total to Date'}
+                {receipts.length > 0 ? `${receipts.length} Verified Payments` : 'No payments recorded yet'}
               </span>
             </div>
           </div>

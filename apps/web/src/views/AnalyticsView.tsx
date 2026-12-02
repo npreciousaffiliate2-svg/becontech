@@ -104,164 +104,14 @@ export const AnalyticsView: React.FC = () => {
   const [councilFilter, setCouncilFilter] = useState('ALL');
   const [hospitalSearch, setHospitalSearch] = useState('');
 
-  /* ─── DATA: DEPARTMENTAL ACADEMIC & COUNCIL PASS RATES ─── */
-  const [academicData] = useState<DepartmentPassRate[]>([
-    {
-      id: 'apr-01',
-      departmentCode: 'CHE',
-      departmentName: 'Department of Community Health (CHEW)',
-      accreditingCouncil: 'CHPRBN (Community Health Practitioners)',
-      candidatesExamined: 480,
-      candidatesPassed: 438,
-      passRatePct: 91.2,
-      distinctionCount: 84,
-      creditCount: 290,
-      passCount: 64,
-      failCount: 42,
-      councilRating: 'EXCELLENT',
-    },
-    {
-      id: 'apr-02',
-      departmentCode: 'MLT',
-      departmentName: 'Department of Medical Laboratory Technology',
-      accreditingCouncil: 'MLSCN (Medical Laboratory Science Council)',
-      candidatesExamined: 320,
-      candidatesPassed: 283,
-      passRatePct: 88.5,
-      distinctionCount: 52,
-      creditCount: 185,
-      passCount: 46,
-      failCount: 37,
-      councilRating: 'VERY_GOOD',
-    },
-    {
-      id: 'apr-03',
-      departmentCode: 'PHT',
-      departmentName: 'Department of Pharmacy Technician Studies',
-      accreditingCouncil: 'PCN (Pharmacy Council of Nigeria)',
-      candidatesExamined: 260,
-      candidatesPassed: 221,
-      passRatePct: 85.0,
-      distinctionCount: 38,
-      creditCount: 142,
-      passCount: 41,
-      failCount: 39,
-      councilRating: 'GOOD',
-    },
-    {
-      id: 'apr-04',
-      departmentCode: 'HIM',
-      departmentName: 'Department of Health Information Management',
-      accreditingCouncil: 'HRORBN (Health Records Officers Board)',
-      candidatesExamined: 120,
-      candidatesPassed: 112,
-      passRatePct: 93.3,
-      distinctionCount: 26,
-      creditCount: 74,
-      passCount: 12,
-      failCount: 8,
-      councilRating: 'EXCELLENT',
-    },
-    {
-      id: 'apr-05',
-      departmentCode: 'EHT',
-      departmentName: 'Department of Environmental Health Sciences',
-      accreditingCouncil: 'EHORECON (Environmental Health Officers)',
-      candidatesExamined: 68,
-      candidatesPassed: 56,
-      passRatePct: 82.4,
-      distinctionCount: 9,
-      creditCount: 34,
-      passCount: 13,
-      failCount: 12,
-      councilRating: 'SATISFACTORY',
-    },
-  ]);
+  /* ─── DATA: DEPARTMENTAL ACADEMIC & COUNCIL PASS RATES (Clean empty state until real exam data posts) ─── */
+  const [academicData] = useState<DepartmentPassRate[]>([]);
 
   /* ─── DATA: TUITION RECOVERY EFFICIENCY ─── */
-  const [feeRecoveryData] = useState<FeeRecoveryCohort[]>([
-    {
-      id: 'frc-01',
-      level: '100 Level (Freshers)',
-      enrolledStudents: 492,
-      totalBilledKobo: 4520000000,
-      totalCollectedKobo: 3842000000,
-      outstandingKobo: 678000000,
-      recoveryRatePct: 85.0,
-      debtorsCount: 38,
-      paymentGatewayShare: '62% Paystack • 38% Remita',
-    },
-    {
-      id: 'frc-02',
-      level: '200 Level (Clinical Rotations)',
-      enrolledStudents: 440,
-      totalBilledKobo: 3860000000,
-      totalCollectedKobo: 2950000000,
-      outstandingKobo: 910000000,
-      recoveryRatePct: 76.4,
-      debtorsCount: 54,
-      paymentGatewayShare: '51% Paystack • 49% Remita',
-    },
-    {
-      id: 'frc-03',
-      level: '300 Level (Final Year Board Candidates)',
-      enrolledStudents: 316,
-      totalBilledKobo: 3020000000,
-      totalCollectedKobo: 1633000000,
-      outstandingKobo: 1387000000,
-      recoveryRatePct: 54.1,
-      debtorsCount: 50,
-      paymentGatewayShare: '48% Paystack • 52% Remita',
-    },
-  ]);
+  const [feeRecoveryData] = useState<FeeRecoveryCohort[]>([]);
 
   /* ─── DATA: CLINICAL HOSPITAL ROTATION COMPLIANCE ─── */
-  const [hospitalData] = useState<HospitalCompliance[]>([
-    {
-      id: 'hsp-01',
-      hospitalName: 'State Specialist Hospital Moniya',
-      hospitalType: 'Zonal Teaching & Specialist Hospital',
-      accreditedSlots: 200,
-      postedTrainees: 180,
-      logbookCompletionPct: 98.4,
-      clinicalAttendancePct: 97.2,
-      preceptorEvaluation: 'Exemplary Clinical Skills (4.9 / 5.0)',
-      status: 'EXEMPLARY',
-    },
-    {
-      id: 'hsp-02',
-      hospitalName: 'General Hospital Asaba',
-      hospitalType: 'Public Secondary Healthcare Facility',
-      accreditedSlots: 240,
-      postedTrainees: 220,
-      logbookCompletionPct: 98.2,
-      clinicalAttendancePct: 96.5,
-      preceptorEvaluation: 'High Procedural Competence (4.8 / 5.0)',
-      status: 'EXEMPLARY',
-    },
-    {
-      id: 'hsp-03',
-      hospitalName: 'Adeoyo Maternity Teaching Hospital',
-      hospitalType: 'Maternal & Child Health Teaching Wing',
-      accreditedSlots: 120,
-      postedTrainees: 100,
-      logbookCompletionPct: 96.0,
-      clinicalAttendancePct: 95.8,
-      preceptorEvaluation: 'Strong Obstetric Palpation Skills (4.7 / 5.0)',
-      status: 'HIGH_COMPLIANCE',
-    },
-    {
-      id: 'hsp-04',
-      hospitalName: 'University College Hospital (UCH) Affiliate Wing',
-      hospitalType: 'Tertiary Medical Center Diagnostic Labs',
-      accreditedSlots: 150,
-      postedTrainees: 140,
-      logbookCompletionPct: 99.1,
-      clinicalAttendancePct: 98.6,
-      preceptorEvaluation: 'Outstanding Histopathology & Phlebotomy (4.95 / 5.0)',
-      status: 'EXEMPLARY',
-    },
-  ]);
+  const [hospitalData] = useState<HospitalCompliance[]>([]);
 
   /* ─── FILTERED DATA ─── */
   const filteredAcademic = academicData.filter((a) => {
@@ -588,11 +438,13 @@ export const AnalyticsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">94.8%</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
+              {academicData.length > 0 ? `${Math.round(academicData.reduce((s, d) => s + d.passRatePct, 0) / academicData.length)}%` : '0%'}
+            </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">+1.4% vs 2025</span>
+              <span className="text-[#13A348] font-semibold">Live cohort metric</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Low attrition across cohorts</span>
+              <span className="text-[11px] text-slate-400">{academicData.length} active tracks</span>
             </div>
           </div>
         </Card>
@@ -607,11 +459,15 @@ export const AnalyticsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">74.0%</div>
+            <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">
+              {feeRecoveryData.length > 0 ? `${Math.round(feeRecoveryData.reduce((s, d) => s + d.recoveryRatePct, 0) / feeRecoveryData.length)}%` : '0%'}
+            </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#0F7640] font-semibold">₦84.25M Collected</span>
+              <span className="text-[#0F7640] font-semibold">
+                {formatNaira(feeRecoveryData.reduce((s, d) => s + d.totalCollectedKobo, 0))} Collected
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Target: ₦114M Session</span>
+              <span className="text-[11px] text-slate-400">Live fee recovery</span>
             </div>
           </div>
         </Card>
@@ -619,18 +475,20 @@ export const AnalyticsView: React.FC = () => {
         <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Board Qualifying Average
+              Academic Pass Average
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center shrink-0">
               <GraduationCap className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">88.4%</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
+              {academicData.length > 0 ? `${Math.round(academicData.reduce((s, d) => s + d.passRatePct, 0) / academicData.length)}%` : '0%'}
+            </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#0F7640] font-semibold">First Diet Pass</span>
+              <span className="text-[#0F7640] font-semibold">Exam results</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">CHPRBN, MLSCN & PCN</span>
+              <span className="text-[11px] text-slate-400">Updated as grades post</span>
             </div>
           </div>
         </Card>
@@ -638,18 +496,20 @@ export const AnalyticsView: React.FC = () => {
         <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Clinical Posting Rate
+              Placement Compliance
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
               <Activity className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">96.2%</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
+              {hospitalData.length > 0 ? `${Math.round(hospitalData.reduce((s, h) => s + h.logbookCompletionPct, 0) / hospitalData.length)}%` : '0%'}
+            </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-amber-700 font-semibold">100% Cleared</span>
+              <span className="text-amber-700 font-semibold">{hospitalData.length} Active Sites</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">640 Trainees at 4 Hospitals</span>
+              <span className="text-[11px] text-slate-400">Live placement status</span>
             </div>
           </div>
         </Card>
