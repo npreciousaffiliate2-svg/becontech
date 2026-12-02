@@ -74,20 +74,6 @@ export const DashboardView: React.FC = () => {
       if (!matchingCandidate) {
         return (
           <div className="flex flex-col gap-6 font-sans">
-            <div className="bg-gradient-to-r from-[#0F7640] to-[#093322] rounded-[4px] p-6 text-white shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <span className="text-xs font-semibold text-emerald-200 block">
-                  {schoolProfile?.activeSession || '2026/2027'} Admission &amp; Screening Portal
-                </span>
-                <h1 className="text-2xl font-extrabold tracking-tight">
-                  Welcome, {currentPersona.fullName || 'Candidate'}
-                </h1>
-                <p className="text-xs text-emerald-100/90 mt-1">
-                  You are registered on the college portal. Complete your admission application below to enter the entrance screening queue.
-                </p>
-              </div>
-            </div>
-
             <Card className="p-8 text-center bg-white border border-slate-200 rounded-[4px] shadow-sm max-w-xl mx-auto w-full my-6">
               <div className="w-14 h-14 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center mx-auto mb-4 border border-emerald-200">
                 <FileText className="w-7 h-7" />
@@ -122,30 +108,24 @@ export const DashboardView: React.FC = () => {
 
       return (
         <div className="flex flex-col gap-6 font-sans">
-          {/* Executive Overview Banner without profile image */}
-          <div className="bg-gradient-to-r from-[#0F7640] to-[#093322] rounded-[4px] p-5 sm:p-6 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <span className="text-xs font-semibold text-emerald-200 block">
-                {schoolProfile?.activeSession || '2026/2027'} Admission &amp; Screening Portal
-              </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Welcome, {candidateData.fullName}
+          {/* Clean Applicant Header */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+            <div className="space-y-0.5">
+              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+                Admission &amp; Screening Overview
               </h1>
-              <p className="text-xs sm:text-sm text-emerald-100/90 font-medium flex items-center gap-2 flex-wrap">
-                <span>Application No: <strong className="text-white font-bold">{candidateData.applicationNumber}</strong></span>
+              <p className="text-xs text-slate-500 flex items-center gap-2 flex-wrap">
+                <span>Application No: <strong className="text-slate-800">{candidateData.applicationNumber}</strong></span>
                 <span>&bull; {candidateData.programme}</span>
-                <span className="bg-emerald-800/80 px-2 py-0.5 rounded text-[11px] text-emerald-100">
-                  {candidateData.regulatoryBody}
-                </span>
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {!hasTakenCbt && !isAdmitted && !isIdentityFrozen && schoolProfile?.onlineCbtEnabled !== false && (
                 <Button
-                  variant="secondary"
+                  variant="primary"
                   size="sm"
-                  className="!bg-white !text-[#0F7640] hover:!bg-emerald-50 border-white text-xs font-bold shadow-xs"
+                  className="bg-[#0F7640] hover:bg-[#093322] text-xs font-bold"
                   onClick={() => setIsOnlineCbtOpen(true)}
                 >
                   Start Online Entrance CBT
@@ -154,7 +134,7 @@ export const DashboardView: React.FC = () => {
               <Button
                 variant="secondary"
                 size="sm"
-                className="!bg-white/10 !text-white hover:!bg-white/20 !border-white/25 text-xs font-semibold"
+                className="text-xs font-semibold"
                 leftIcon={<Printer className="w-3.5 h-3.5" />}
                 onClick={() => {
                   printInstitutionalDocument({
@@ -566,34 +546,32 @@ export const DashboardView: React.FC = () => {
 
     return (
       <div className="flex flex-col gap-6 font-sans">
-        {/* Trainee Welcome & Identification Banner */}
-        <div className="bg-gradient-to-r from-[#0F7640] to-[#093322] rounded-[4px] p-5 sm:p-6 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-xs font-semibold text-emerald-200 block">
-              {studentData.session}
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Welcome, {studentData.fullName}
-            </h1>
-            <p className="text-xs sm:text-sm text-emerald-100/90 font-medium flex items-center gap-2 flex-wrap">
-              <span>Matric: <strong className="text-white font-bold">{studentData.matricNumber}</strong></span>
-              {studentData.department && <span>— {studentData.department}</span>}
-              <span className="bg-emerald-800/80 px-2 py-0.5 rounded text-[11px] text-emerald-100">{studentData.level}</span>
+        {/* Clean Student Overview Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Student Overview</h1>
+            <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
+              <span>{studentData.session}</span>
+              <span>&bull; Matric: <strong className="text-slate-800">{studentData.matricNumber}</strong></span>
+              {studentData.department && <span>&bull; {studentData.department}</span>}
+              <span>&bull; {studentData.level}</span>
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <Button
-              variant="secondary"
-              className="bg-white text-[#0F7640] hover:bg-emerald-50 border-white text-xs font-bold"
+              variant="primary"
+              size="sm"
+              className="bg-[#0F7640] hover:bg-[#093322] text-xs font-bold"
               onClick={() => navigate('/bursary')}
             >
               <CreditCard className="w-3.5 h-3.5 mr-1.5" />
               Pay Fees (₦{studentData.tuitionBalance.toLocaleString()})
             </Button>
             <Button
-              variant="ghost"
-              className="text-white border border-white/40 hover:bg-white/10 text-xs font-semibold"
+              variant="secondary"
+              size="sm"
+              className="text-xs font-semibold"
               onClick={() => navigate('/attendance')}
             >
               <Download className="w-3.5 h-3.5 mr-1.5" />
@@ -1017,33 +995,30 @@ export const DashboardView: React.FC = () => {
 
     return (
       <div className="flex flex-col gap-6 font-sans">
-        <div className="bg-gradient-to-r from-[#0F7640] to-[#093322] rounded-[4px] p-5 sm:p-6 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <span className="text-xs text-emerald-200 font-medium block">
-              {[schoolProfile?.activeSession || '2026/2027', schoolProfile?.activeSemester || 'First Semester']
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Faculty Overview</h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {[schoolProfile?.activeSession || '2026/2027', schoolProfile?.activeSemester || 'First Semester', currentPersona.department]
                 .filter(Boolean)
                 .join(' — ')}
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Welcome, {currentPersona.fullName}
-            </h1>
-            <p className="text-xs sm:text-sm text-emerald-100 font-medium">
-              {[currentPersona.title, currentPersona.department].filter(Boolean).join(' — ')}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <Button
-              variant="secondary"
-              className="bg-white text-[#0F7640] hover:bg-emerald-50 text-xs font-bold"
+              variant="primary"
+              size="sm"
+              className="bg-[#0F7640] hover:bg-[#093322] text-xs font-bold"
               onClick={() => navigate('/academics')}
             >
               <Award className="w-3.5 h-3.5 mr-1.5" />
               Enter CA Scores
             </Button>
             <Button
-              variant="ghost"
-              className="text-white border border-white/40 hover:bg-white/10 text-xs font-semibold"
+              variant="secondary"
+              size="sm"
+              className="text-xs font-semibold"
               onClick={() => navigate('/attendance')}
             >
               <CalendarCheck className="w-3.5 h-3.5 mr-1.5" />
@@ -1253,146 +1228,6 @@ export const DashboardView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-6 font-sans">
-      {/* Personalized Officer Welcome & Role Workspace Header */}
-      <div className="bg-gradient-to-r from-[#093322] to-[#0F7640] rounded-[4px] p-5 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <span className="text-xs text-emerald-200 font-medium block">
-            {[schoolProfile?.activeSession || '2026/2027', schoolProfile?.activeSemester || 'First Semester']
-              .filter(Boolean)
-              .join(' — ')}
-          </span>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">
-            Welcome back, {currentPersona.fullName}
-          </h1>
-          <p className="text-xs text-emerald-100/90 mt-0.5">
-            {[currentPersona.title, currentPersona.department].filter(Boolean).join(' — ')}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {activeRole === 'REG' && (
-            <>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="bg-white text-[#0F7640] hover:bg-emerald-50 border-white font-bold"
-                onClick={() => navigate('/admissions')}
-              >
-                Admissions Queue
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-white border border-white/40 hover:bg-white/10"
-                onClick={() => navigate('/students/lifecycle')}
-              >
-                Issue Certificates
-              </Button>
-            </>
-          )}
-          {activeRole === 'BURSAR' && (
-            <>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="bg-white text-[#0F7640] hover:bg-emerald-50 border-white font-bold"
-                onClick={() => navigate('/bursary')}
-              >
-                Fee &amp; Tuition Account
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-white border border-white/40 hover:bg-white/10"
-                onClick={() => navigate('/bursary/receipts')}
-              >
-                Official Receipts
-              </Button>
-            </>
-          )}
-          {activeRole === 'EXAM' && (
-            <>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="bg-white text-[#0F7640] hover:bg-emerald-50 border-white font-bold"
-                onClick={() => navigate('/academics/broadsheets')}
-              >
-                Senate Broadsheets
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-white border border-white/40 hover:bg-white/10"
-                onClick={() => navigate('/learning/cbt')}
-              >
-                CBT Exam Center
-              </Button>
-            </>
-          )}
-          {activeRole === 'HOD' && (
-            <>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="bg-white text-[#0F7640] hover:bg-emerald-50 border-white font-bold"
-                onClick={() => navigate('/departments')}
-              >
-                My Department
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-white border border-white/40 hover:bg-white/10"
-                onClick={() => navigate('/academics')}
-              >
-                Approve CA Scores
-              </Button>
-            </>
-          )}
-          {activeRole === 'CLINSUP' && (
-            <>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="bg-white text-[#0F7640] hover:bg-emerald-50 border-white font-bold"
-                onClick={() => navigate('/postings')}
-              >
-                Hospital Postings
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-white border border-white/40 hover:bg-white/10"
-                onClick={() => navigate('/postings/logbooks')}
-              >
-                Grade Logbooks
-              </Button>
-            </>
-          )}
-          {(activeRole === 'PROVOST' || activeRole === 'SADMIN') && (
-            <>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="bg-white text-[#0F7640] hover:bg-emerald-50 border-white font-bold"
-                onClick={() => navigate('/analytics')}
-              >
-                Executive Analytics
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-white border border-white/40 hover:bg-white/10"
-                onClick={() => navigate('/settings/school')}
-              >
-                College Settings
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-
       {/* Page Title & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>

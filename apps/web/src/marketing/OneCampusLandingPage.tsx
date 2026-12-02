@@ -290,6 +290,18 @@ const LandingContent: React.FC = () => {
   });
 
   useEffect(() => {
+    let hqFavicon = '';
+    try {
+      hqFavicon = localStorage.getItem('onecampus_hq_favicon_url') || '';
+    } catch {}
+    applyBrowserBranding({
+      title: 'OneCampusOS — All-in-One School Management Platform',
+      faviconUrl: hqFavicon || '/school-logo-placeholder.png',
+      themeColor: '#6D28D9',
+    });
+  }, []);
+
+  useEffect(() => {
     const onOutside = (e: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
         setOpenMenu(null);
@@ -504,7 +516,7 @@ const LandingContent: React.FC = () => {
             <img
               src="/onecampusos-logo.png"
               alt="OneCampusOS"
-              className="h-9 w-auto object-contain"
+              className="h-9 sm:h-10 w-auto object-contain"
             />
           </button>
 
@@ -672,11 +684,11 @@ const LandingContent: React.FC = () => {
       <section className="bg-white pt-14 pb-16 sm:pt-20 sm:pb-24 px-5 sm:px-8 lg:px-10 border-b border-slate-200/80">
         <div className="max-w-[1400px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           <div className="lg:col-span-7 flex flex-col items-start gap-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[4px] bg-violet-50 border border-[#6D28D9]/20 text-xs font-semibold text-[#5B21B6]">
-              <span className="px-1.5 py-0.5 rounded-[4px] bg-[#6D28D9] text-white text-[10px] font-bold uppercase">
-                14-DAY FREE TRIAL
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] bg-violet-50 border border-[#6D28D9]/20 text-xs font-semibold text-[#5B21B6]">
+              <span className="px-1.5 py-0.5 rounded-[4px] bg-[#6D28D9] text-white text-[10px] font-bold uppercase whitespace-nowrap">
+                14-Day Free Trial
               </span>
-              <span>Go live with your school’s own branded portal in minutes</span>
+              <span className="whitespace-nowrap">Launch in minutes</span>
             </div>
 
             <h1 className="text-4xl sm:text-5xl xl:text-[60px] font-extrabold tracking-[-0.035em] leading-[1.06] text-slate-950">
@@ -737,94 +749,14 @@ const LandingContent: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Column: Elevated Interactive School Portal Preview Card */}
+          {/* Right Column: Clean Editorial Campus Photography */}
           <div className="lg:col-span-5">
-            <div className="rounded-[4px] border border-slate-200 shadow-lg bg-white overflow-hidden">
-              <div className="relative overflow-hidden text-white">
-                <img
-                  src="/portal-hero.jpg"
-                  alt="Modern institutional campus portal preview"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div
-                  style={{
-                    background: 'linear-gradient(135deg, rgba(13,10,26,0.88) 0%, rgba(76,29,149,0.82) 55%, rgba(109,40,217,0.78) 100%)',
-                  }}
-                  className="relative p-5 space-y-4"
-                >
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
-                    <span className="px-2.5 py-1 rounded-[4px] bg-white/15 backdrop-blur-sm border border-white/20">
-                      Your Brand &middot; Your Web Address
-                    </span>
-                    <span className="px-2.5 py-1 rounded-[4px] bg-amber-400/20 backdrop-blur-sm border border-amber-300/30 text-amber-200">
-                      Live Portal
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 rounded-[4px] bg-white text-slate-900 flex items-center justify-between gap-3 shadow-sm">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <SampleSchoolCrest />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">Grace College of Health Tech</p>
-                        <p className="text-[11px] text-slate-500 truncate">portal.gracecollege.edu.ng</p>
-                      </div>
-                    </div>
-                    <Badge variant="success" size="sm">Active</Badge>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-5 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    What Launches For Your School
-                  </span>
-                  <button
-                    type="button"
-                    onClick={runHeroDemo}
-                    disabled={demoRunning}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border border-[#6D28D9]/25 bg-violet-50 text-[#6D28D9] text-[11px] font-bold hover:bg-violet-100 transition-colors cursor-pointer"
-                  >
-                    <Play size={11} />
-                    <span>{demoRunning ? 'Previewing...' : 'Replay'}</span>
-                  </button>
-                </div>
-
-                <div className="space-y-2.5">
-                  {[
-                    { idx: 1, title: 'Admissions Portal & Entrance CBT', meta: 'Ready' },
-                    { idx: 2, title: 'Online Fee Collection & Receipts', meta: 'Ready' },
-                    { idx: 3, title: 'Results, Attendance & Branded Emails', meta: 'Ready' },
-                  ].map((s) => {
-                    const done = demoStep >= s.idx;
-                    return (
-                      <div
-                        key={s.idx}
-                        className={`p-3 rounded-[4px] border flex items-center justify-between gap-3 transition-all duration-300 ${
-                          done ? 'bg-violet-50/70 border-violet-200' : 'bg-slate-50 border-slate-200 opacity-60'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <CheckCircle2
-                            size={15}
-                            className={done ? 'text-[#6D28D9] shrink-0' : 'text-slate-300 shrink-0'}
-                          />
-                          <span className="text-xs font-semibold text-slate-800 truncate">{s.title}</span>
-                        </div>
-                        <span className="text-[11px] font-semibold text-[#6D28D9] shrink-0">{s.meta}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
-                <span className="font-medium">Dedicated School Portal</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
-                  <Sparkles size={11} className="text-[#D97706]" />
-                  No IT Team Required
-                </span>
-              </div>
+            <div className="rounded-[4px] border border-slate-200 shadow-sm bg-slate-100 overflow-hidden aspect-[4/3] lg:aspect-[4/4.2]">
+              <img
+                src="/landing-hero.jpg"
+                alt="Students collaborating on a modern campus"
+                className="w-full h-full object-cover"
+              />
             </div>
           </div>
         </div>
@@ -1094,19 +1026,19 @@ const LandingContent: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {[
               {
-                img: '/portal-hero.jpg',
+                img: '/landing-onboarding.jpg',
                 tag: 'CAMPUS ADMISSIONS',
                 title: 'Frictionless student onboarding',
                 desc: 'Applicants apply from their phone, take CBT screening exams, and get admitted without queues.',
               },
               {
-                img: 'https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=900&q=80',
+                img: '/landing-bursary.jpg',
                 tag: 'SCHOOL BURSARY',
                 title: 'Transparent fee & bank transfer tracking',
                 desc: 'Accept Paystack payments or direct bank transfer receipts with automatic reconciliation.',
               },
               {
-                img: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80',
+                img: '/landing-portal.jpg',
                 tag: 'STUDENT EXPERIENCE',
                 title: 'A modern portal students love using',
                 desc: 'Course registration, results, attendance, and official receipts — all under your school crest.',
@@ -1585,7 +1517,7 @@ const LandingContent: React.FC = () => {
                 <img
                   src="/onecampusos-logo.png"
                   alt="OneCampusOS"
-                  className="h-8 w-auto object-contain brightness-0 invert"
+                  className="h-9 w-auto object-contain brightness-0 invert"
                 />
               </div>
               <p className="text-xs text-slate-400 leading-relaxed max-w-xs">

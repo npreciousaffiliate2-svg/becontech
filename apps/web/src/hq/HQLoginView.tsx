@@ -28,7 +28,7 @@ export const HQLoginView: React.FC<HQLoginViewProps> = ({ onLogin, loading }) =>
             <img
               src="/onecampusos-logo.png"
               alt="OneCampusOS"
-              className="h-10 w-auto object-contain brightness-0 invert"
+              className="h-11 w-auto object-contain brightness-0 invert"
             />
           </div>
 
