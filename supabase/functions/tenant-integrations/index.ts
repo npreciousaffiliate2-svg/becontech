@@ -734,5 +734,186 @@ Deno.serve(async (req: Request) => {
     return json(201, { success: true, data: lead });
   }
 
-  return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify, school-password-reset, send-school-email, submit-lead.' } });
+  // 11. INSTANT SELF-SERVE SCHOOL ONBOARDING (Creates isolated school tenant, 14-day Trial & SADMIN login)
+  if (action === 'self-onboard-school') {
+    const institutionName = String(body.institutionName || '').trim();
+    const rawSlug = String(body.slug || institutionName)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+    const reservedSlugs = new Set(['hq', 'www', 'api', 'admin', 'app', 'mail', 'auth', 'billing', 'support', 'bethsaida']);
+    const institutionType = ['HEALTH_COLLEGE', 'POLYTECHNIC', 'UNIVERSITY', 'SECONDARY_SCHOOL'].includes(
+      String(body.institutionType || '').toUpperCase()
+    )
+      ? String(body.institutionType).toUpperCase()
+      : 'HEALTH_COLLEGE';
+    const acronym =
+      String(body.institutionAcronym || '')
+        .trim()
+        .toUpperCase()
+        .slice(0, 8) ||
+      institutionName
+        .split(/\s+/)
+        .map((w) => w[0] || '')
+        .join('')
+        .toUpperCase()
+        .slice(0, 5) ||
+      rawSlug.toUpperCase().slice(0, 4);
+    const primaryColor = /^#[0-9a-f]{3,8}$/i.test(String(body.primaryColor || '').trim())
+      ? String(body.primaryColor).trim()
+      : '#0F7640';
+    const sidebarColor = /^#[0-9a-f]{3,8}$/i.test(String(body.sidebarColor || '').trim())
+      ? String(body.sidebarColor).trim()
+      : '#093322';
+    const adminName = String(body.adminName || '').trim();
+    const adminEmail = String(body.adminEmail || '').trim().toLowerCase();
+    const adminPassword = String(body.adminPassword || '');
+    const phone = String(body.contactPhone || '').trim();
+
+    if (!institutionName || !rawSlug || rawSlug.length < 3) {
+      return json(400, { success: false, error: { code: 'VALIDATION_ERROR', message: 'Institution name and a subdomain slug (at least 3 characters) are required.' } });
+    }
+    if (reservedSlugs.has(rawSlug)) {
+      return json(400, { success: false, error: { code: 'RESERVED_SLUG', message: `"${rawSlug}" is reserved. Please choose another subdomain.` } });
+    }
+    if (!adminName || !adminEmail || !adminEmail.includes('@') || adminPassword.length < 8) {
+      return json(400, { success: false, error: { code: 'VALIDATION_ERROR', message: 'Admin full name, valid email, and password (minimum 8 characters) are required.' } });
+    }
+
+    // Check duplicate slug
+    const { data: existingTenant } = await admin
+      .from('tenant_settings')
+      .select('college_id')
+      .eq('college_id', rawSlug)
+      .maybeSingle();
+    if (existingTenant) {
+      return json(409, { success: false, error: { code: 'SLUG_TAKEN', message: `The subdomain "${rawSlug}" is already taken. Please try another.` } });
+    }
+
+    const levelsMap: Record<string, string[]> = {
+      HEALTH_COLLEGE: ['100 Level', '200 Level', '300 Level', '400 Level'],
+      POLYTECHNIC: ['ND 1', 'ND 2', 'HND 1', 'HND 2'],
+      UNIVERSITY: ['100 Level', '200 Level', '300 Level', '400 Level', '500 Level'],
+      SECONDARY_SCHOOL: ['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6', 'JSS 1', 'JSS 2', 'JSS 3', 'SS 1', 'SS 2', 'SS 3'],
+    };
+    const periodsMap: Record<string, string[]> = {
+      HEALTH_COLLEGE: ['Harmattan Semester', 'Rain Semester'],
+      POLYTECHNIC: ['First Semester', 'Second Semester'],
+      UNIVERSITY: ['First Semester', 'Second Semester'],
+      SECONDARY_SCHOOL: ['First Term', 'Second Term', 'Third Term'],
+    };
+    const defaultPeriod = periodsMap[institutionType]?.[0] || 'First Semester';
+
+    // 1. Create Supabase Auth user for the School Super Admin first so email conflicts fail cleanly
+    const { data: createdAuth, error: authErr } = await admin.auth.admin.createUser({
+      email: adminEmail,
+      password: adminPassword,
+      email_confirm: true,
+      user_metadata: { full_name: adminName, role: 'SADMIN', college_id: rawSlug },
+    });
+    if (authErr || !createdAuth?.user?.id) {
+      return json(400, {
+        success: false,
+        error: { code: 'AUTH_CREATE_FAILED', message: authErr?.message || 'Could not create administrator account. Email may already be registered.' },
+      });
+    }
+    const authUserId = createdAuth.user.id;
+
+    // 2. Insert colleges & tenant_settings
+    await admin.from('colleges').upsert({
+      id: rawSlug,
+      name: institutionName,
+      short_name: acronym,
+      domain: `${rawSlug}.onecampusos.useoneid.com`,
+      active_session: '2026/2027',
+      active_semester: defaultPeriod,
+      updated_at: new Date().toISOString(),
+    });
+
+    const { error: tenantErr } = await admin.from('tenant_settings').insert({
+      id: `tenant-${rawSlug}`,
+      college_id: rawSlug,
+      institution_name: institutionName,
+      institution_acronym: acronym,
+      institution_code: acronym,
+      institution_type: institutionType,
+      subdomain: rawSlug,
+      custom_domain: null,
+      primary_color: primaryColor,
+      sidebar_color: sidebarColor,
+      official_email: adminEmail,
+      official_phone: phone || 'To be updated in School Settings',
+      campus_address: 'Campus address to be updated in School Settings',
+      active_session: '2026/2027',
+      active_semester: defaultPeriod,
+      academic_levels: levelsMap[institutionType] || levelsMap.HEALTH_COLLEGE,
+      academic_semesters: periodsMap[institutionType] || periodsMap.HEALTH_COLLEGE,
+      session_timeout_mins: 90,
+      is_active: true,
+      max_students: 500,
+      updated_at: new Date().toISOString(),
+    });
+    if (tenantErr) {
+      await admin.auth.admin.deleteUser(authUserId).catch(() => null);
+      return json(500, { success: false, error: { code: 'TENANT_CREATE_FAILED', message: tenantErr.message } });
+    }
+
+    // 3. Create School Super Admin profile isolated to this school
+    await admin.from('profiles').upsert({
+      id: authUserId,
+      college_id: rawSlug,
+      email: adminEmail,
+      full_name: adminName,
+      role: 'SADMIN',
+      status: 'ACTIVE',
+    });
+
+    // 4. Create 14-day Trial subscription & converted onboarding lead for HQ visibility
+    const { data: starterPlan } = await admin
+      .from('saas_plans')
+      .select('id, price_kobo, billing_cycle')
+      .eq('is_active', true)
+      .order('price_kobo', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    await admin.from('school_subscriptions').upsert({
+      id: `sub-${rawSlug}`,
+      college_id: rawSlug,
+      plan_id: starterPlan?.id || null,
+      status: 'TRIAL',
+      billing_cycle: starterPlan?.billing_cycle || 'TERMLY',
+      amount_kobo: starterPlan?.price_kobo || 15000000,
+      current_period_end: new Date(Date.now() + 14 * 86400000).toISOString(),
+      notes: 'Self-serve 14-day trial provisioned via OneCampusOS website',
+      updated_at: new Date().toISOString(),
+    });
+
+    await admin.from('onboarding_leads').insert({
+      id: `lead-self-${Date.now()}`,
+      school_name: institutionName,
+      institution_type: institutionType,
+      contact_name: adminName,
+      contact_email: adminEmail,
+      contact_phone: phone || null,
+      estimated_students: 500,
+      stage: 'CONVERTED',
+      converted_college_id: rawSlug,
+      notes: 'Self-onboarded directly from OneCampusOS landing page',
+    });
+
+    return json(201, {
+      success: true,
+      data: {
+        collegeId: rawSlug,
+        subdomain: rawSlug,
+        institutionName,
+        adminEmail,
+      },
+    });
+  }
+
+  return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify, school-password-reset, send-school-email, submit-lead, self-onboard-school.' } });
 });

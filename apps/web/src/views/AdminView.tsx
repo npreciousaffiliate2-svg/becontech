@@ -1766,7 +1766,7 @@ export const AdminView: React.FC = () => {
               {gatewaySettings
                 .filter((g) => g.gateway_type.startsWith('identity'))
                 .map((gw) => {
-                  const webhookUrl = `${window.location.origin}/api/webhooks/useoneid?school=${encodeURIComponent(activeCollegeId)}`;
+                  const webhookUrl = `https://fkurdkmokuvifgzrdlvm.supabase.co/functions/v1/tenant-integrations?action=useoneid-webhook&school=${encodeURIComponent(activeCollegeId)}`;
                   return (
                     <div key={gw.id} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                       <div className="space-y-1.5 flex-1 min-w-0">
