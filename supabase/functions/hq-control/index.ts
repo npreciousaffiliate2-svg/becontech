@@ -342,7 +342,7 @@ serve(async (req: Request) => {
     const allowedByRole: Record<string, string[]> = {
       BILLING: ['ASSIGN_SUBSCRIPTION', 'CREATE_INVOICE', 'MARK_INVOICE_PAID', 'SAVE_PLAN', 'SAVE_HQ_BILLING_GATEWAY'],
       ONBOARDING: ['PROVISION_SCHOOL', 'CREATE_LEAD', 'UPDATE_LEAD_STAGE', 'VERIFY_CUSTOM_DOMAIN', 'UPDATE_SCHOOL'],
-      SUPPORT: ['CREATE_ANNOUNCEMENT', 'TOGGLE_ANNOUNCEMENT'],
+      SUPPORT: ['CREATE_ANNOUNCEMENT', 'TOGGLE_ANNOUNCEMENT', 'IMPERSONATE_USER'],
       ANALYST: [],
     };
     const allowed = allowedByRole[actorRole] || [];
@@ -360,8 +360,133 @@ serve(async (req: Request) => {
     }
   }
 
-  // ─── POST: Provision School OR Add HQ Team Member ───
+  const isStrongPwd = (pwd: string) =>
+    pwd.length >= 8 &&
+    /[A-Z]/.test(pwd) &&
+    /[a-z]/.test(pwd) &&
+    /\d/.test(pwd) &&
+    /[^A-Za-z0-9]/.test(pwd);
+
+  const sendHQResendEmail = async (toEmail: string, subject: string, html: string): Promise<boolean> => {
+    try {
+      const cfgRes = await fetch(
+        `${supabaseUrl}/rest/v1/hq_billing_settings?id=eq.default&select=resend_enabled,resend_api_key,resend_sender_email&limit=1`,
+        { headers: restHeaders }
+      );
+      const rows = cfgRes.ok ? await cfgRes.json() : [];
+      const cfg = Array.isArray(rows) ? rows[0] : null;
+      if (!cfg?.resend_enabled || !cfg?.resend_api_key) return false;
+      const fromEmail = String(cfg.resend_sender_email || 'OneCampusOS <noreply@onecampusos.com>').trim();
+      const sendRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${String(cfg.resend_api_key).trim()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [toEmail],
+          subject,
+          html,
+        }),
+      });
+      return sendRes.ok;
+    } catch {
+      return false;
+    }
+  };
+
+  // ─── POST: Provision School, Add HQ Team Member, or Impersonate School User ───
   if (req.method === 'POST') {
+    if (body.action === 'IMPERSONATE_USER') {
+      const userId = String(body.userId || '').trim();
+      const targetEmail = String(body.email || '').trim().toLowerCase();
+      const redirectBase = String(body.redirectBase || '').trim().replace(/\/$/, '');
+      if (!userId && !targetEmail) {
+        return jsonResponse({ success: false, error: { code: 'VALIDATION_ERROR', message: 'User ID or email is required.' } }, 400);
+      }
+      const lookupQuery = userId
+        ? `id=eq.${encodeURIComponent(userId)}`
+        : `email=eq.${encodeURIComponent(targetEmail)}`;
+      const profRes = await fetch(
+        `${supabaseUrl}/rest/v1/profiles?${lookupQuery}&select=id,college_id,email,full_name,role,status&limit=1`,
+        { headers: restHeaders }
+      );
+      const profRows = profRes.ok ? await profRes.json() : [];
+      const targetProfile = Array.isArray(profRows) ? profRows[0] : null;
+      if (!targetProfile?.email) {
+        return jsonResponse({ success: false, error: { code: 'USER_NOT_FOUND', message: 'Target school user profile not found.' } }, 404);
+      }
+      const tRes = await fetch(
+        `${supabaseUrl}/rest/v1/tenant_settings?college_id=eq.${encodeURIComponent(targetProfile.college_id)}&select=subdomain,custom_domain,institution_name&limit=1`,
+        { headers: restHeaders }
+      );
+      const tRows = tRes.ok ? await tRes.json() : [];
+      const tenant = Array.isArray(tRows) ? tRows[0] : null;
+      const portalBase =
+        redirectBase ||
+        (tenant?.custom_domain
+          ? `https://${tenant.custom_domain}`
+          : `https://${tenant?.subdomain || targetProfile.college_id}.onecampusos.com`);
+      const redirectTo = `${portalBase}/dashboard?impersonated=1&imp_by=${encodeURIComponent(authCheck.owner.email)}`;
+
+      const linkRes = await fetch(`${supabaseUrl}/auth/v1/admin/generate_link`, {
+        method: 'POST',
+        headers: { ...restHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'magiclink',
+          email: targetProfile.email,
+          options: { redirect_to: redirectTo },
+        }),
+      });
+      const linkJson = await linkRes.json().catch(() => ({}));
+      const actionLink = linkJson?.action_link || linkJson?.properties?.action_link || null;
+      if (!linkRes.ok || !actionLink) {
+        return jsonResponse(
+          {
+            success: false,
+            error: {
+              code: 'IMPERSONATE_LINK_FAILED',
+              message: linkJson?.msg || linkJson?.message || 'Could not generate secure impersonation session link.',
+            },
+          },
+          500
+        );
+      }
+
+      // Mandatory audit trail
+      await fetch(`${supabaseUrl}/rest/v1/audit_logs`, {
+        method: 'POST',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({
+          id: `aud-imp-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          college_id: targetProfile.college_id,
+          actor_id: authCheck.owner.email,
+          actor_role: `HQ_${actorRole}`,
+          action: 'HQ_IMPERSONATE_USER',
+          entity_type: 'USER_PROFILE',
+          entity_id: targetProfile.email,
+          after_snapshot: {
+            targetName: targetProfile.full_name,
+            targetRole: targetProfile.role,
+            school: tenant?.institution_name || targetProfile.college_id,
+          },
+          timestamp: new Date().toISOString(),
+        }),
+      }).catch(() => undefined);
+
+      return jsonResponse({
+        success: true,
+        data: {
+          actionLink,
+          targetEmail: targetProfile.email,
+          targetName: targetProfile.full_name,
+          targetRole: targetProfile.role,
+          collegeId: targetProfile.college_id,
+        },
+      });
+    }
+
     if (body.action === 'ADD_TEAM_MEMBER') {
       if (authCheck.owner.role !== 'OWNER') {
         return jsonResponse({ success: false, error: { code: 'FORBIDDEN', message: 'Only primary Platform Owners can add HQ team members.' } }, 403);
@@ -372,9 +497,16 @@ serve(async (req: Request) => {
       const allowedRoles = ['OWNER', 'BILLING', 'ONBOARDING', 'SUPPORT', 'ANALYST'];
       const requestedRole = String(body.role || 'SUPPORT').toUpperCase();
       const memberRole = allowedRoles.includes(requestedRole) ? requestedRole : 'SUPPORT';
-      if (!memberEmail || !memberEmail.includes('@') || !memberName || memberPassword.length < 8) {
-        return jsonResponse({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Name, valid email, and password (min 8 chars) are required.' } }, 400);
+      if (!memberEmail || !memberEmail.includes('@') || !memberName || !isStrongPwd(memberPassword)) {
+        return jsonResponse({
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Name, valid email, and a strong password (8+ chars, upper, lower, number, symbol) are required.',
+          },
+        }, 400);
       }
+      let uid: string | null = null;
       const createAuthRes = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
         method: 'POST',
         headers: { ...restHeaders, 'Content-Type': 'application/json' },
@@ -386,7 +518,38 @@ serve(async (req: Request) => {
         }),
       });
       const authCreated = await createAuthRes.json().catch(() => ({}));
-      const uid = authCreated?.id || null;
+      if (createAuthRes.ok && authCreated?.id) {
+        uid = authCreated.id;
+      } else {
+        // Check if auth user already exists and sync their password/metadata so they can sign in immediately
+        const listRes = await fetch(
+          `${supabaseUrl}/auth/v1/admin/users?page=1&per_page=100`,
+          { headers: restHeaders }
+        );
+        const listJson = listRes.ok ? await listRes.json() : {};
+        const usersList: any[] = Array.isArray(listJson?.users) ? listJson.users : [];
+        const existingAuth = usersList.find((u) => String(u?.email || '').toLowerCase() === memberEmail);
+        if (existingAuth?.id) {
+          uid = existingAuth.id;
+          await fetch(`${supabaseUrl}/auth/v1/admin/users/${existingAuth.id}`, {
+            method: 'PUT',
+            headers: { ...restHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              password: memberPassword,
+              email_confirm: true,
+              user_metadata: { ...(existingAuth.user_metadata || {}), full_name: memberName, platform_owner: true },
+            }),
+          }).catch(() => undefined);
+        } else {
+          return jsonResponse({
+            success: false,
+            error: {
+              code: 'AUTH_CREATE_FAILED',
+              message: authCreated?.msg || authCreated?.message || 'Could not create HQ auth account.',
+            },
+          }, 500);
+        }
+      }
       const insertOwnerRes = await fetch(`${supabaseUrl}/rest/v1/platform_owners`, {
         method: 'POST',
         headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' },
@@ -409,6 +572,20 @@ serve(async (req: Request) => {
         return jsonResponse({ success: false, error: { code: 'TEAM_ADD_FAILED', message: errText || 'Could not add team member.' } }, 500);
       }
       const saved = await insertOwnerRes.json();
+      await sendHQResendEmail(
+        memberEmail,
+        `Welcome to ${authCheck.owner.company_name || 'OneCampusOS HQ'}`,
+        `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">
+          <h2 style="color:#6D28D9;margin:0 0 12px;">Welcome to ${authCheck.owner.company_name || 'OneCampusOS HQ'}</h2>
+          <p style="font-size:14px;line-height:1.6;">Hello ${memberName},</p>
+          <p style="font-size:14px;line-height:1.6;">You have been added to the OneCampusOS HQ Control Plane with the role <strong>${memberRole}</strong>.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:14px;margin:16px 0;font-size:13px;">
+            <div><strong>Login Email:</strong> ${memberEmail}</div>
+            <div><strong>Temporary Password:</strong> ${memberPassword}</div>
+          </div>
+          <p style="font-size:12px;color:#64748b;">Please sign in and update your password from your profile settings.</p>
+        </div>`
+      );
       return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved }, 201);
     }
 
@@ -568,8 +745,14 @@ serve(async (req: Request) => {
     if (!VALID_INSTITUTION_TYPES.has(institutionType)) {
       return jsonResponse({ success: false, error: { code: 'INVALID_TYPE', message: `Unsupported institution type: ${institutionType}` } }, 400);
     }
-    if (!adminEmail || !adminEmail.includes('@') || !adminName || adminPassword.length < 8) {
-      return jsonResponse({ success: false, error: { code: 'ADMIN_REQUIRED', message: 'School Super Admin name, valid email, and password (min 8 chars) are required.' } }, 400);
+    if (!adminEmail || !adminEmail.includes('@') || !adminName || !isStrongPwd(adminPassword)) {
+      return jsonResponse({
+        success: false,
+        error: {
+          code: 'ADMIN_REQUIRED',
+          message: 'School Super Admin name, valid email, and a strong password (8+ chars, upper, lower, number, symbol) are required.',
+        },
+      }, 400);
     }
 
     const dupRes = await fetch(
@@ -671,7 +854,39 @@ serve(async (req: Request) => {
       warning = authCreated?.msg || authCreated?.message || 'School created, but admin email may already exist in Auth.';
     }
 
-    // 4. Audit log
+    // 4. Send branded Welcome Email via HQ Platform Master Resend Gateway (if enabled)
+    const portalUrl = customDomain
+      ? `https://${customDomain}`
+      : `https://${slug}.onecampusos.com`;
+    const welcomeEmailSent = await sendHQResendEmail(
+      adminEmail,
+      `Your ${institutionName} Portal is Live on OneCampusOS`,
+      `<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0f172a;background:#ffffff;border:1px solid #e2e8f0;border-radius:4px;">
+        <div style="border-bottom:1px solid #e2e8f0;padding-bottom:16px;margin-bottom:16px;">
+          <span style="display:inline-block;padding:4px 8px;background:#6D28D9;color:#ffffff;font-size:11px;font-weight:700;border-radius:4px;letter-spacing:0.05em;">ONECAMPUSOS PORTAL PROVISIONED</span>
+          <h2 style="margin:12px 0 4px;font-size:20px;color:#0f172a;">Welcome to OneCampusOS, ${institutionName}</h2>
+          <p style="margin:0;font-size:13px;color:#64748b;">Your dedicated institutional management portal is live and ready for setup.</p>
+        </div>
+        <p style="font-size:14px;line-height:1.6;">Hello <strong>${adminName}</strong>,</p>
+        <p style="font-size:14px;line-height:1.6;">Your School Super Administrator account has been provisioned. You can sign in immediately using the credentials below:</p>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:16px;margin:16px 0;font-size:13px;line-height:1.8;">
+          <div><strong>Portal URL:</strong> <a href="${portalUrl}" style="color:#6D28D9;font-weight:600;">${portalUrl}</a></div>
+          <div><strong>Institution Code:</strong> ${shortAcronym}</div>
+          <div><strong>Admin Email:</strong> ${adminEmail}</div>
+          <div><strong>Temporary Password:</strong> ${adminPassword}</div>
+          <div><strong>Active Session:</strong> ${activeSession} (${activeSemester})</div>
+        </div>
+        <p style="font-size:13px;color:#334155;line-height:1.6;"><strong>Recommended First Steps:</strong></p>
+        <ol style="font-size:13px;color:#475569;line-height:1.7;padding-left:18px;margin-top:6px;">
+          <li>Sign in and upload your official school logo, favicon, and brand color palette under <strong>Settings &rarr; School Information</strong>.</li>
+          <li>Configure your departments, fee schedules, and payment gateway under <strong>Settings &rarr; Payment &amp; Email Setup</strong>.</li>
+          <li>Change your temporary password from your Profile settings.</li>
+        </ol>
+        <p style="font-size:12px;color:#94a3b8;margin-top:20px;border-top:1px solid #e2e8f0;padding-top:12px;">Sent automatically by ${authCheck.owner.company_name || 'OneCampusOS HQ'}.</p>
+      </div>`
+    );
+
+    // 5. Audit log
     await fetch(`${supabaseUrl}/rest/v1/audit_logs`, {
       method: 'POST',
       headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
@@ -683,12 +898,12 @@ serve(async (req: Request) => {
         action: 'SCHOOL_PROVISIONED',
         entity_type: 'SCHOOL_TENANT',
         entity_id: slug,
-        after_snapshot: { institutionName, institutionType, subdomain: slug, customDomain, adminEmail },
+        after_snapshot: { institutionName, institutionType, subdomain: slug, customDomain, adminEmail, welcomeEmailSent },
         timestamp: new Date().toISOString(),
       }),
     }).catch(() => undefined);
 
-    return jsonResponse({ success: true, data: createdTenant, warning }, 201);
+    return jsonResponse({ success: true, data: createdTenant, warning, welcomeEmailSent }, 201);
   }
 
   // ─── PATCH: Update HQ Profile, Toggle Team Member, or Activate/Pause School ───

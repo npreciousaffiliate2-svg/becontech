@@ -568,6 +568,35 @@ export async function updateHQProfile(payload: {
   return json.data as PlatformOwner;
 }
 
+export async function impersonateSchoolUser(payload: {
+  userId?: string;
+  email?: string;
+  redirectBase?: string;
+}): Promise<{
+  actionLink: string;
+  targetEmail: string;
+  targetName: string;
+  targetRole: string;
+  collegeId: string;
+}> {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      action: 'IMPERSONATE_USER',
+      userId: payload.userId,
+      email: payload.email,
+      redirectBase: payload.redirectBase,
+    }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new HQApiError(json?.error?.message || 'Could not start impersonation session.', res.status);
+  }
+  return json.data;
+}
+
 export async function addHQTeamMember(payload: {
   fullName: string;
   email: string;

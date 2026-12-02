@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
+import { evaluatePasswordStrength } from '../utils/passwordPolicy.ts';
+import { PasswordStrengthMeter } from '../components/common/PasswordStrengthMeter.tsx';
 import {
   Card,
   Button,
@@ -199,11 +201,12 @@ export const ProfileView: React.FC = () => {
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!newPassword || newPassword.length < 8) {
+    const pwdCheck = evaluatePasswordStrength(newPassword);
+    if (!pwdCheck.valid) {
       showToast({
         type: 'danger',
         title: 'Weak Password',
-        message: 'Password must be at least 8 characters long.',
+        message: pwdCheck.message,
       });
       return;
     }
@@ -511,9 +514,10 @@ export const ProfileView: React.FC = () => {
                         type="password"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="At least 8 characters"
+                        placeholder="Upper, lower, number & symbol (8+ chars)"
                         required
                       />
+                      <PasswordStrengthMeter password={newPassword} />
                     </div>
                     <div>
                       <label className="block text-slate-700 font-semibold mb-1">

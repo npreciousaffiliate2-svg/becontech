@@ -16,6 +16,7 @@ export const AppLayout: React.FC = () => {
   const [platformNotice, setPlatformNotice] = useState<{ id: string; title: string; body: string; severity: string } | null>(null);
   const {
     isImpersonating,
+    hqImpersonatedBy,
     stopImpersonating,
     session,
     persona,
@@ -277,12 +278,33 @@ export const AppLayout: React.FC = () => {
     );
   }
 
-  const hasTopBanner = isImpersonating || isMaintenanceActive;
+  const hasTopBanner = isImpersonating || Boolean(hqImpersonatedBy) || isMaintenanceActive;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans w-full max-w-full overflow-x-hidden">
+      {/* ─── HQ SUPPORT IMPERSONATION BANNER ─── */}
+      {Boolean(hqImpersonatedBy) && !isImpersonating && (
+        <div className="fixed top-0 left-0 right-0 h-9 z-50 bg-amber-500 text-slate-950 px-3 sm:px-6 border-b border-amber-600 shadow-sm flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldAlert className="w-4 h-4 text-slate-950 shrink-0" />
+            <span className="truncate">
+              <strong>HQ Support Impersonation ({hqImpersonatedBy}):</strong> Signed in as{' '}
+              <strong>{persona.fullName}</strong> ({session.activeRole}).
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="px-2.5 py-1 bg-slate-950 text-white hover:bg-slate-800 rounded-[4px] font-bold text-xs flex items-center gap-1.5 shrink-0 transition-colors shadow-xs ml-3 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            End Support Session
+          </button>
+        </div>
+      )}
+
       {/* ─── SYSTEM MAINTENANCE MODE BANNER (FOR ADMINISTRATORS) ─── */}
-      {isMaintenanceActive && !isImpersonating && (
+      {isMaintenanceActive && !isImpersonating && !hqImpersonatedBy && (
         <div className="fixed top-0 left-0 right-0 h-9 z-50 bg-amber-500 text-slate-950 px-3 sm:px-6 border-b border-amber-600 shadow-sm flex items-center justify-between text-xs">
           <div className="flex items-center gap-2 min-w-0">
             <Wrench className="w-4 h-4 text-slate-950 shrink-0" />

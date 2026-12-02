@@ -79,22 +79,74 @@ aside nav {
 }
 
 /* Per-school dynamic brand theme overrides when a school uses custom primary/sidebar colors */
-html[data-custom-brand="true"] .bg-\[\#0F7640\] {
+html[data-custom-brand="true"] .bg-\[\#0F7640\],
+html[data-custom-brand="true"] .bg-emerald-600,
+html[data-custom-brand="true"] .bg-emerald-700 {
   background-color: var(--brand-primary) !important;
 }
+html[data-custom-brand="true"] .hover\:bg-\[\#0c6235\]:hover,
+html[data-custom-brand="true"] .hover\:bg-emerald-700:hover,
+html[data-custom-brand="true"] .hover\:bg-emerald-800:hover {
+  background-color: var(--brand-primary-hover, var(--brand-sidebar)) !important;
+}
 html[data-custom-brand="true"] .hover\:bg-\[\#093322\]:hover,
-html[data-custom-brand="true"] .bg-\[\#093322\] {
+html[data-custom-brand="true"] .bg-\[\#093322\],
+html[data-custom-brand="true"] .bg-emerald-800,
+html[data-custom-brand="true"] .bg-emerald-900 {
   background-color: var(--brand-sidebar) !important;
 }
-html[data-custom-brand="true"] .text-\[\#0F7640\] {
+/* Hero & banner gradients */
+html[data-custom-brand="true"] .from-\[\#0F7640\],
+html[data-custom-brand="true"] .from-emerald-700,
+html[data-custom-brand="true"] .from-emerald-800 {
+  --tw-gradient-from: var(--brand-primary) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(0 0 0 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+html[data-custom-brand="true"] .from-\[\#093322\] {
+  --tw-gradient-from: var(--brand-sidebar) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(0 0 0 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+html[data-custom-brand="true"] .to-\[\#093322\],
+html[data-custom-brand="true"] .to-\[\#052015\],
+html[data-custom-brand="true"] .to-emerald-900 {
+  --tw-gradient-to: var(--brand-sidebar) var(--tw-gradient-to-position) !important;
+}
+html[data-custom-brand="true"] .to-\[\#0F7640\] {
+  --tw-gradient-to: var(--brand-primary) var(--tw-gradient-to-position) !important;
+}
+/* Text & accent tones */
+html[data-custom-brand="true"] .text-\[\#0F7640\],
+html[data-custom-brand="true"] .text-emerald-600,
+html[data-custom-brand="true"] .text-emerald-700,
+html[data-custom-brand="true"] .text-emerald-800,
+html[data-custom-brand="true"] .text-\[\#13A348\] {
   color: var(--brand-primary) !important;
 }
 html[data-custom-brand="true"] .text-\[\#093322\] {
   color: var(--brand-sidebar) !important;
 }
+html[data-custom-brand="true"] .text-emerald-100,
+html[data-custom-brand="true"] .text-emerald-100\/90,
+html[data-custom-brand="true"] .text-emerald-200 {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+/* Soft tinted surfaces & badges */
+html[data-custom-brand="true"] .bg-emerald-50,
+html[data-custom-brand="true"] .bg-emerald-50\/50,
+html[data-custom-brand="true"] .bg-emerald-100,
+html[data-custom-brand="true"] .hover\:bg-emerald-50:hover {
+  background-color: var(--brand-primary-tint, rgba(15, 118, 64, 0.08)) !important;
+}
 html[data-custom-brand="true"] .border-\[\#0F7640\],
-html[data-custom-brand="true"] .border-l-\[\#0F7640\] {
+html[data-custom-brand="true"] .border-l-\[\#0F7640\],
+html[data-custom-brand="true"] .border-emerald-600 {
   border-color: var(--brand-primary) !important;
+}
+html[data-custom-brand="true"] .border-emerald-100,
+html[data-custom-brand="true"] .border-emerald-200 {
+  border-color: var(--brand-primary-border, rgba(15, 118, 64, 0.25)) !important;
 }
 html[data-custom-brand="true"] .focus\:border-\[\#0F7640\]:focus,
 html[data-custom-brand="true"] .focus\:ring-\[\#0F7640\]:focus {

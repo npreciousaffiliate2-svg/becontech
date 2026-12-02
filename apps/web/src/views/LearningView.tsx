@@ -163,8 +163,8 @@ export const LearningView: React.FC = () => {
   /* ─── NEW CBT EXAM SUITE FORM STATE ─── */
   const [newExamForm, setNewExamForm] = useState({
     title: '',
-    courseCode: 'CHE 201',
-    targetBoard: 'CHPRBN Licensing Board',
+    courseCode: 'GENERAL',
+    targetBoard: 'Internal Assessment / CA',
     durationMinutes: '45',
     passMarkPercentage: '50',
     totalQuestions: '10',
@@ -252,12 +252,12 @@ export const LearningView: React.FC = () => {
 
   /* ─── NEW MATERIAL FORM STATE ─── */
   const [newMatTitle, setNewMatTitle] = useState('');
-  const [newMatCourse, setNewMatCourse] = useState('CHE 201');
+  const [newMatCourse, setNewMatCourse] = useState('GENERAL');
   const [newMatType, setNewMatType] = useState<MaterialType>('PDF_DOCUMENT');
   const [newMatDesc, setNewMatDesc] = useState('');
 
   /* ─── NEW QUESTION FORM STATE ─── */
-  const [newQCourse, setNewQCourse] = useState('CHE 201');
+  const [newQCourse, setNewQCourse] = useState('GENERAL');
   const [newQText, setNewQText] = useState('');
   const [newQImageUrl, setNewQImageUrl] = useState('');
   const [newQDifficulty, setNewQDifficulty] = useState<DifficultyLevel>('INTERMEDIATE');
@@ -268,137 +268,11 @@ export const LearningView: React.FC = () => {
   const [newCorrectOpt, setNewCorrectOpt] = useState('A');
   const [newQExplanation, setNewQExplanation] = useState('');
 
-  /* ─── DATA: COURSE MATERIALS ─── */
-  const [materials, setMaterials] = useSharedRecords<CourseMaterial>('learning.materials', [
-    {
-      id: 'mat-01',
-      courseCode: 'CHE 201',
-      title: 'Maternal and Child Health in Rural Primary Care Settings',
-      departmentCode: 'CHE',
-      type: 'PDF_DOCUMENT',
-      fileSize: '3.4 MB',
-      uploadedBy: 'Dr. K. Bello (HOD)',
-      uploadDate: '2026-11-02',
-      downloadCount: 148,
-      description: 'Comprehensive guidelines on rural antenatal triage, obstetric danger signs, and community referral networks.',
-    },
-    {
-      id: 'mat-02',
-      courseCode: 'CHE 201',
-      title: 'Vaccine Cold Chain Management & Preservation Manual',
-      departmentCode: 'CHE',
-      type: 'LAB_MANUAL',
-      fileSize: '5.2 MB',
-      uploadedBy: 'Dr. K. Bello (HOD)',
-      uploadDate: '2026-11-04',
-      downloadCount: 162,
-      description: 'Standard operating procedures for solar-powered refrigerators, ice packs conditioning, and vaccine potency monitoring.',
-    },
-    {
-      id: 'mat-03',
-      courseCode: 'MLT 201',
-      title: 'Clinical Hematology & Blood Film Staining Protocols',
-      departmentCode: 'MLT',
-      type: 'PDF_DOCUMENT',
-      fileSize: '4.8 MB',
-      uploadedBy: 'Mr. O. Adebisi (HOD)',
-      uploadDate: '2026-11-01',
-      downloadCount: 112,
-      description: 'Field procedures for Leishman and Giemsa stains, thin vs thick blood film examination for malaria parasites.',
-    },
-    {
-      id: 'mat-04',
-      courseCode: 'MLT 201',
-      title: 'Laboratory Diagnostic Safety & Chemical Hazards Guide',
-      departmentCode: 'MLT',
-      type: 'LAB_MANUAL',
-      fileSize: '6.1 MB',
-      uploadedBy: 'Mr. O. Adebisi (HOD)',
-      uploadDate: '2026-11-03',
-      downloadCount: 94,
-      description: 'Safety guidelines for autoclaves, sharp waste disposal, spill management, and personal protective equipment standards.',
-    },
-    {
-      id: 'mat-05',
-      courseCode: 'PHT 201',
-      title: 'Essential Pharmacology & Pediatric Dosage Calculation',
-      departmentCode: 'PHT',
-      type: 'SLIDE_DECK',
-      fileSize: '8.4 MB',
-      uploadedBy: 'Pharm. F. Oladipo',
-      uploadDate: '2026-11-05',
-      downloadCount: 130,
-      description: 'Step-by-step mathematical calculations for body-weight based drug formulations and antibiotic suspensions.',
-    },
-    {
-      id: 'mat-06',
-      courseCode: 'HIM 201',
-      title: 'ICD-11 Diagnostic Classification & Electronic Indexing',
-      departmentCode: 'HIM',
-      type: 'PDF_DOCUMENT',
-      fileSize: '4.2 MB',
-      uploadedBy: 'Mrs. T. Adeleke',
-      uploadDate: '2026-11-06',
-      downloadCount: 88,
-      description: 'International statistical classification of diseases and health related problems coding structure.',
-    },
-  ]);
+  /* ─── DATA: COURSE MATERIALS (Per-School — Zero Hardcoded Demo Data) ─── */
+  const [materials, setMaterials] = useSharedRecords<CourseMaterial>('learning.materials', []);
 
-  /* ─── DATA: PRACTICE TESTS ─── */
-  const [practiceTests, setPracticeTests] = useSharedRecords<PracticeTest>('learning.tests', [
-    {
-      id: 'cbt-01',
-      title: 'Community Health National Board Practice Mock Exam (CHPRBN)',
-      courseCode: 'CHE 201',
-      departmentCode: 'CHE',
-      totalQuestions: 10,
-      durationMinutes: 45,
-      passMarkPercentage: 50,
-      totalAttempts: 342,
-      avgScore: 76.4,
-      status: 'ACTIVE',
-      targetBoard: 'CHPRBN Licensing Board',
-    },
-    {
-      id: 'cbt-02',
-      title: 'Medical Laboratory Technician Licensing Simulation (MLSCN)',
-      courseCode: 'MLT 201',
-      departmentCode: 'MLT',
-      totalQuestions: 10,
-      durationMinutes: 45,
-      passMarkPercentage: 50,
-      totalAttempts: 228,
-      avgScore: 78.2,
-      status: 'ACTIVE',
-      targetBoard: 'MLSCN Regulatory Council',
-    },
-    {
-      id: 'cbt-03',
-      title: 'Pharmacy Technician Dispensing & Ethics Mock (PCN)',
-      courseCode: 'PHT 201',
-      departmentCode: 'PHT',
-      totalQuestions: 10,
-      durationMinutes: 45,
-      passMarkPercentage: 50,
-      totalAttempts: 184,
-      avgScore: 71.8,
-      status: 'ACTIVE',
-      targetBoard: 'Pharmacists Council of Nigeria',
-    },
-    {
-      id: 'cbt-04',
-      title: 'Health Information Management Biostatistics Test (HRORBN)',
-      courseCode: 'HIM 201',
-      departmentCode: 'HIM',
-      totalQuestions: 10,
-      durationMinutes: 45,
-      passMarkPercentage: 50,
-      totalAttempts: 92,
-      avgScore: 82.5,
-      status: 'ACTIVE',
-      targetBoard: 'HRORBN Statutory Board',
-    },
-  ]);
+  /* ─── DATA: PRACTICE TESTS (Per-School — Zero Hardcoded Demo Data) ─── */
+  const [practiceTests, setPracticeTests] = useSharedRecords<PracticeTest>('learning.tests', []);
 
   /* ─── CBT QUESTIONS DATASET (10 AUTHENTIC HEALTH TECH QUESTIONS) ─── */
   const [cbtQuestions, setCbtQuestions] = useSharedRecords<QuestionItem>('learning.questions', [
@@ -555,74 +429,8 @@ export const LearningView: React.FC = () => {
     },
   ]);
 
-  /* ─── DATA: STUDENT RESULTS ─── */
-  const [studentAttempts, setStudentAttempts] = useSharedRecords<StudentAttempt>('learning.attempts', [
-    {
-      id: 'att-01',
-      matricNumber: 'CHE/2026/0014',
-      studentName: 'Blessing Adeyemi',
-      testId: 'cbt-01',
-      testTitle: 'Community Health National Board Practice Mock',
-      score: 9,
-      totalQuestions: 10,
-      percentage: 90,
-      timeSpentMinutes: 32,
-      dateAttempted: '2026-11-12',
-      passed: true,
-    },
-    {
-      id: 'att-02',
-      matricNumber: 'CHE/2026/0015',
-      studentName: 'Oluwaseun Bakare',
-      testId: 'cbt-01',
-      testTitle: 'Community Health National Board Practice Mock',
-      score: 8,
-      totalQuestions: 10,
-      percentage: 80,
-      timeSpentMinutes: 38,
-      dateAttempted: '2026-11-12',
-      passed: true,
-    },
-    {
-      id: 'att-03',
-      matricNumber: 'MLT/2026/0029',
-      studentName: 'Emmanuel Chukwuma',
-      testId: 'cbt-02',
-      testTitle: 'Medical Laboratory Technician Licensing Simulation',
-      score: 8,
-      totalQuestions: 10,
-      percentage: 80,
-      timeSpentMinutes: 40,
-      dateAttempted: '2026-11-11',
-      passed: true,
-    },
-    {
-      id: 'att-04',
-      matricNumber: 'PHT/2026/0009',
-      studentName: 'Khadijat Sani',
-      testId: 'cbt-03',
-      testTitle: 'Pharmacy Technician Dispensing & Ethics Mock',
-      score: 7,
-      totalQuestions: 10,
-      percentage: 70,
-      timeSpentMinutes: 42,
-      dateAttempted: '2026-11-10',
-      passed: true,
-    },
-    {
-      id: 'att-05',
-      matricNumber: 'CHE/2026/0017',
-      studentName: 'Chinedu Eze',
-      testId: 'cbt-01',
-      testTitle: 'Community Health National Board Practice Mock',
-      score: 4,
-      totalQuestions: 10,
-      percentage: 40,
-      timeSpentMinutes: 45,
-      dateAttempted: '2026-11-09',
-      passed: false,
-    },
-  ]);
+  /* ─── DATA: STUDENT RESULTS (Per-School — Zero Hardcoded Demo Data) ─── */
+  const [studentAttempts, setStudentAttempts] = useSharedRecords<StudentAttempt>('learning.attempts', []);
 
   /* ─── FULLSCREEN & BODY LOCK EFFECT FOR CBT WORKSPACE ─── */
   useEffect(() => {
@@ -1740,7 +1548,7 @@ export const LearningView: React.FC = () => {
                 Chapter 1: Standard Protocols & Statutory Guidelines
               </h4>
               <p>
-                This official college manual is approved by the Academic Board of {schoolProfile?.institutionName || "Official School Portal"} for training in accordance with the regulatory curricula of the Federal Ministry of Health.
+                This official course material is approved by the Academic Board of {schoolProfile?.institutionName || "the institution"} for student study and assessment.
               </p>
               <p>
                 All students must review the diagnostic and clinical procedures contained herein prior to posting in accredited teaching hospitals and rural health centers. Trainees are responsible for understanding sterile techniques, infection control procedures, and ethical patient engagement protocols.
@@ -1878,7 +1686,7 @@ export const LearningView: React.FC = () => {
                 setNewExamForm({
                   title: '',
                   courseCode: 'CHE 201',
-                  targetBoard: 'CHPRBN Licensing Board',
+                  targetBoard: 'Internal Assessment / CA',
                   durationMinutes: '45',
                   passMarkPercentage: '50',
                   totalQuestions: '10',
@@ -1898,7 +1706,7 @@ export const LearningView: React.FC = () => {
         <div className="space-y-3.5 text-xs text-slate-800 font-sans">
           <Input
             label="Examination Title"
-            placeholder="e.g. CHE 201 Mid-Semester Continuous Assessment CBT"
+            placeholder="e.g. Mid-Semester Continuous Assessment CBT"
             value={newExamForm.title}
             onChange={(e) => setNewExamForm({ ...newExamForm, title: e.target.value })}
             required
@@ -1908,13 +1716,11 @@ export const LearningView: React.FC = () => {
               label="Target Course"
               options={
                 courses && courses.length > 0
-                  ? courses.map((c) => ({ value: c.code, label: `${c.code} — ${c.title}` }))
-                  : [
-                      { value: 'CHE 201', label: 'CHE 201 — Maternal & Child Health' },
-                      { value: 'MLT 201', label: 'MLT 201 — Haematology' },
-                      { value: 'PHT 201', label: 'PHT 201 — Pharmacology' },
-                      { value: 'HIM 201', label: 'HIM 201 — Health Records' },
+                  ? [
+                      { value: 'GENERAL', label: 'General / Institution-Wide' },
+                      ...courses.map((c) => ({ value: c.code, label: `${c.code} — ${c.title}` })),
                     ]
+                  : [{ value: 'GENERAL', label: 'General / Institution-Wide (Add courses in Academics)' }]
               }
               value={newExamForm.courseCode}
               onChange={(val) => setNewExamForm({ ...newExamForm, courseCode: val })}

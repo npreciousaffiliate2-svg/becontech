@@ -1,6 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext.tsx';
 import { PortalShell } from '../components/layout/PortalShell.tsx';
+import { FormattedLegalDocument } from '../components/common/FormattedLegalDocument.tsx';
 
 export const TermsView: React.FC = () => {
   const { schoolProfile } = useApp();
@@ -23,9 +24,7 @@ export const TermsView: React.FC = () => {
           </header>
 
           {customTerms ? (
-            <div className="py-8 space-y-4 text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-              {customTerms}
-            </div>
+            <FormattedLegalDocument text={customTerms} />
           ) : (
             <div className="py-8 space-y-8 text-sm text-slate-700 leading-relaxed">
               <p>

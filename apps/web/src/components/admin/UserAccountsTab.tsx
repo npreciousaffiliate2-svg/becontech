@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { UserPlus, ShieldOff, RefreshCw, CheckCircle2, Search } from 'lucide-react';
+import { UserPlus, ShieldOff, RefreshCw, CheckCircle2, Search, LogIn } from 'lucide-react';
 import { Card, Button, Table, Badge, Modal, Input, Select, useToast } from '@campusone/ui';
 import { supabase } from '../../lib/supabase.ts';
 import { useApp } from '../../context/AppContext.tsx';
+import { evaluatePasswordStrength } from '../../utils/passwordPolicy.ts';
+import { PasswordStrengthMeter } from '../common/PasswordStrengthMeter.tsx';
 
 interface ManagedUserRow {
   id: string;
@@ -35,7 +37,7 @@ const ROLE_OPTIONS = [
 ];
 
 export const UserAccountsTab: React.FC = () => {
-  const { departments, isDense, isSuperAdmin, activeCollegeId } = useApp();
+  const { departments, isDense, isSuperAdmin, canImpersonate, impersonateUser, activeCollegeId, persona } = useApp();
   const { showToast } = useToast();
 
   const [users, setUsers] = useState<ManagedUserRow[]>([]);
@@ -105,11 +107,14 @@ export const UserAccountsTab: React.FC = () => {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!createForm.fullName.trim() || !createForm.email.trim() || createForm.password.length < 8) {
+    const pwdCheck = evaluatePasswordStrength(createForm.password);
+    if (!createForm.fullName.trim() || !createForm.email.trim() || !pwdCheck.valid) {
       showToast({
         type: 'danger',
-        title: 'Incomplete Account Details',
-        message: 'Provide full name, valid email, and a password of at least 8 characters.',
+        title: 'Strong Password Required',
+        message: !createForm.fullName.trim() || !createForm.email.trim()
+          ? 'Provide full name and valid email address.'
+          : pwdCheck.message,
       });
       return;
     }
@@ -358,6 +363,31 @@ export const UserAccountsTab: React.FC = () => {
                   const st = String(u.status || 'ACTIVE').toUpperCase();
                   return (
                     <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      {st === 'ACTIVE' &&
+                        canImpersonate &&
+                        u.role !== 'SADMIN' &&
+                        u.email.toLowerCase() !== (persona?.email || '').toLowerCase() && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            leftIcon={<LogIn className="w-3.5 h-3.5" />}
+                            onClick={() => {
+                              impersonateUser(u.role as any, {
+                                id: u.id,
+                                name: u.full_name || u.email,
+                                email: u.email,
+                                matricNumber: u.matric_number || undefined,
+                              });
+                              showToast({
+                                type: 'info',
+                                title: 'Impersonation Active',
+                                message: `Now viewing the portal as ${u.full_name || u.email} (${u.role}). Click "Exit Impersonation" in the top bar when done.`,
+                              });
+                            }}
+                          >
+                            Impersonate
+                          </Button>
+                        )}
                       {st === 'ACTIVE' ? (
                         <Button
                           size="sm"
@@ -421,14 +451,17 @@ export const UserAccountsTab: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label="Temporary Password (min 8 chars)"
-              type="password"
-              required
-              value={createForm.password}
-              onChange={(e) => setCreateForm((p) => ({ ...p, password: e.target.value }))}
-              placeholder="At least 8 characters"
-            />
+            <div>
+              <Input
+                label="Temporary Strong Password"
+                type="password"
+                required
+                value={createForm.password}
+                onChange={(e) => setCreateForm((p) => ({ ...p, password: e.target.value }))}
+                placeholder="Upper, lower, number & symbol (8+ chars)"
+              />
+              <PasswordStrengthMeter password={createForm.password} />
+            </div>
             <Select
               label="Assigned Portal Role"
               value={createForm.role}

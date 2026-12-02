@@ -78,6 +78,9 @@ export function applyTenantBrandColors(primaryColor?: string | null, sidebarColo
   const cleanSidebar = sidebarColor && /^#[0-9a-f]{3,8}$/i.test(sidebarColor.trim()) ? sidebarColor.trim() : '#093322';
   root.style.setProperty('--brand-primary', cleanPrimary);
   root.style.setProperty('--brand-sidebar', cleanSidebar);
+  root.style.setProperty('--brand-primary-hover', `color-mix(in srgb, ${cleanPrimary} 84%, black)`);
+  root.style.setProperty('--brand-primary-tint', `color-mix(in srgb, ${cleanPrimary} 10%, white)`);
+  root.style.setProperty('--brand-primary-border', `color-mix(in srgb, ${cleanPrimary} 26%, white)`);
   if (cleanPrimary.toLowerCase() !== '#0f7640' || cleanSidebar.toLowerCase() !== '#093322') {
     root.setAttribute('data-custom-brand', 'true');
   } else {

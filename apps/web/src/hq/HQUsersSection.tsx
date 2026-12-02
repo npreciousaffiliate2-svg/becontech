@@ -10,8 +10,21 @@ import {
   Search,
   Mail,
   Trash2,
+  Phone,
+  Copy,
+  Eye,
+  LogIn,
+  Building2,
+  X,
+  ExternalLink,
 } from 'lucide-react';
-import { deleteSchoolUser, type HQSchool, type HQSnapshot, type HQUser } from './hqApi.ts';
+import {
+  deleteSchoolUser,
+  impersonateSchoolUser,
+  type HQSchool,
+  type HQSnapshot,
+  type HQUser,
+} from './hqApi.ts';
 
 function getInitials(name?: string | null): string {
   const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
@@ -42,6 +55,33 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [deleteTarget, setDeleteTarget] = useState<HQUser | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<HQUser | null>(null);
+  const [impersonatingId, setImpersonatingId] = useState<string | null>(null);
+
+  const handleImpersonate = async (u: HQUser) => {
+    setImpersonatingId(u.id);
+    try {
+      const school = schools.find((s) => s.college_id === (u.college_id || 'bethsaida'));
+      const redirectBase = school?.custom_domain
+        ? `https://${school.custom_domain}`
+        : undefined;
+      const res = await impersonateSchoolUser({ userId: u.id, email: u.email, redirectBase });
+      window.open(res.actionLink, '_blank', 'noopener,noreferrer');
+      showToast({
+        type: 'success',
+        title: 'Support Impersonation Started',
+        message: `Opened audited session as ${u.full_name} (${u.role}) in a new tab.`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Impersonation Failed',
+        message: err?.message || 'Could not start support impersonation session.',
+      });
+    } finally {
+      setImpersonatingId(null);
+    }
+  };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -66,11 +106,16 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
     }
   };
 
+  const isSchoolAdminRole = (role?: string) => {
+    const r = String(role || '').toUpperCase();
+    return r === 'SADMIN' || r === 'ICT';
+  };
+
   const kpis = useMemo(() => {
     const total = users.length;
-    const admins = users.filter((u) => u.role === 'SADMIN').length;
+    const admins = users.filter((u) => isSchoolAdminRole(u.role)).length;
     const students = users.filter((u) => u.role === 'STU').length;
-    const staff = users.filter((u) => u.role !== 'SADMIN' && u.role !== 'STU').length;
+    const staff = users.filter((u) => !isSchoolAdminRole(u.role) && u.role !== 'STU').length;
     const active = users.filter((u) => u.status !== 'EXITED' && u.status !== 'SUSPENDED').length;
     const inactive = total - active;
     return { total, admins, staff, students, active, inactive };
@@ -95,9 +140,9 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
-      if (tab === 'ADMINS' && u.role !== 'SADMIN') return false;
+      if (tab === 'ADMINS' && !isSchoolAdminRole(u.role)) return false;
       if (tab === 'STUDENTS' && u.role !== 'STU') return false;
-      if (tab === 'STAFF' && (u.role === 'SADMIN' || u.role === 'STU')) return false;
+      if (tab === 'STAFF' && (isSchoolAdminRole(u.role) || u.role === 'STU')) return false;
       if (schoolFilter !== 'ALL' && (u.college_id || 'bethsaida') !== schoolFilter) return false;
       if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
       const st = (u.status || 'ACTIVE').toUpperCase();
@@ -141,10 +186,10 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
           <div className="flex items-start justify-between">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                School Super Admins
+                School Admins (SADMIN &amp; ICT)
               </p>
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{kpis.admins}</p>
-              <p className="text-[11px] text-blue-700 font-medium mt-1">Primary tenant administrators</p>
+              <p className="text-[11px] text-blue-700 font-medium mt-1">Primary school contacts &amp; IT</p>
             </div>
             <div className="w-9 h-9 rounded-[4px] bg-blue-50 text-blue-700 flex items-center justify-center">
               <ShieldCheck size={18} />
@@ -188,7 +233,7 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
         <Tabs
           tabs={[
             { id: 'ALL', label: `All Users (${kpis.total})` },
-            { id: 'ADMINS', label: `School Admins (${kpis.admins})` },
+            { id: 'ADMINS', label: `School Admins & ICT (${kpis.admins})` },
             { id: 'STAFF', label: `Staff & Faculty (${kpis.staff})` },
             { id: 'STUDENTS', label: `Students (${kpis.students})` },
           ]}
@@ -259,7 +304,15 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
               {
                 key: 'full_name',
                 header: 'Full Name',
-                render: (u) => <span className="font-semibold text-slate-900">{u.full_name}</span>,
+                render: (u) => (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedUser(u)}
+                    className="font-semibold text-slate-900 hover:text-[#6D28D9] hover:underline text-left cursor-pointer"
+                  >
+                    {u.full_name}
+                  </button>
+                ),
               },
               {
                 key: 'email',
@@ -269,7 +322,11 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
               {
                 key: 'role',
                 header: 'Role',
-                render: (u) => <Badge variant={u.role === 'SADMIN' ? 'primary' : 'neutral'} size="sm">{u.role}</Badge>,
+                render: (u) => (
+                  <Badge variant={isSchoolAdminRole(u.role) ? 'primary' : 'neutral'} size="sm">
+                    {u.role}
+                  </Badge>
+                ),
               },
               {
                 key: 'status',
@@ -280,24 +337,42 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
                   </Badge>
                 ),
               },
-              ...(canDelete
-                ? [
-                    {
-                      key: 'actions',
-                      header: 'Actions',
-                      render: (u: HQUser) => (
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          leftIcon={<Trash2 size={12} />}
-                          onClick={() => setDeleteTarget(u)}
-                        >
-                          Delete
-                        </Button>
-                      ),
-                    },
-                  ]
-                : []),
+              {
+                key: 'actions',
+                header: 'Actions',
+                render: (u: HQUser) => (
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      leftIcon={<Eye size={12} />}
+                      onClick={() => setSelectedUser(u)}
+                    >
+                      Details
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      className="bg-[#6D28D9] hover:bg-[#5B21B6]"
+                      leftIcon={<LogIn size={12} />}
+                      isLoading={impersonatingId === u.id}
+                      onClick={() => void handleImpersonate(u)}
+                    >
+                      Impersonate
+                    </Button>
+                    {canDelete && (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        leftIcon={<Trash2 size={12} />}
+                        onClick={() => setDeleteTarget(u)}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                ),
+              },
             ]}
           />
         </Card>
@@ -369,9 +444,17 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
                         {getSchoolName(u.college_id)}
                       </span>
                       <div className="flex items-center gap-2 shrink-0">
-                        <Badge variant={u.role === 'SADMIN' ? 'primary' : 'neutral'} size="sm">
+                        <Badge variant={isSchoolAdminRole(u.role) ? 'primary' : 'neutral'} size="sm">
                           {u.role}
                         </Badge>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={<Eye size={12} />}
+                          onClick={() => setSelectedUser(u)}
+                        >
+                          Details
+                        </Button>
                         {canDelete && (
                           <Button
                             size="sm"
@@ -391,6 +474,167 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
           )}
         </div>
       )}
+
+      {/* Slide-Over Contact & Support Drawer for School Admins (SADMIN/ICT) & Users */}
+      {selectedUser && (() => {
+        const userSchool = schools.find((s) => s.college_id === (selectedUser.college_id || 'bethsaida'));
+        const portalUrl = userSchool?.custom_domain
+          ? `https://${userSchool.custom_domain}`
+          : `https://${userSchool?.subdomain || selectedUser.college_id}.onecampusos.com`;
+        return (
+          <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/60 backdrop-blur-sm">
+            <div className="w-full max-w-md bg-white h-full shadow-xl border-l border-slate-200 flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-[4px] bg-[#6D28D9] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                    {getInitials(selectedUser.full_name)}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-slate-900 truncate">{selectedUser.full_name}</h3>
+                    <p className="text-xs text-slate-500 truncate">{selectedUser.email}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedUser(null)}
+                  className="p-1.5 rounded-[4px] text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={isSchoolAdminRole(selectedUser.role) ? 'primary' : 'neutral'} size="sm">
+                    {selectedUser.role}
+                  </Badge>
+                  <Badge
+                    variant={
+                      selectedUser.status === 'EXITED' || selectedUser.status === 'SUSPENDED'
+                        ? 'danger'
+                        : 'success'
+                    }
+                    size="sm"
+                  >
+                    {selectedUser.status || 'ACTIVE'}
+                  </Badge>
+                  <Badge variant="neutral" size="sm">
+                    {(selectedUser.college_id || 'bethsaida').toUpperCase()}
+                  </Badge>
+                </div>
+
+                {/* Direct Contact Card */}
+                <div className="p-4 rounded-[4px] bg-slate-50 border border-slate-200 space-y-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Direct Contact Details
+                  </p>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">Email Address</span>
+                      <span className="font-semibold text-slate-900 truncate">{selectedUser.email}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">School Office Phone</span>
+                      <span className="font-semibold text-slate-900">
+                        {userSchool?.official_phone || 'Not provided'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">School Official Email</span>
+                      <span className="font-semibold text-slate-900 truncate">
+                        {userSchool?.official_email || selectedUser.email}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">Account Created</span>
+                      <span className="font-semibold text-slate-900">
+                        {selectedUser.created_at
+                          ? new Date(selectedUser.created_at).toLocaleDateString()
+                          : '-'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200">
+                    <a
+                      href={`mailto:${selectedUser.email}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-white border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100"
+                    >
+                      <Mail size={13} />
+                      <span>Email User</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(selectedUser.email).catch(() => {});
+                        showToast({ type: 'success', title: 'Copied', message: 'Email copied to clipboard.' });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-white border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100 cursor-pointer"
+                    >
+                      <Copy size={13} />
+                      <span>Copy Email</span>
+                    </button>
+                    {userSchool?.official_phone && userSchool.official_phone !== 'Not provided yet' && (
+                      <a
+                        href={`tel:${userSchool.official_phone}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-white border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100"
+                      >
+                        <Phone size={13} />
+                        <span>Call Office</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Institution Summary */}
+                <div className="p-4 rounded-[4px] bg-white border border-slate-200 space-y-2.5">
+                  <div className="flex items-center gap-2 text-slate-800 font-bold">
+                    <Building2 size={14} className="text-[#6D28D9]" />
+                    <span>{userSchool?.institution_name || selectedUser.college_id}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Portal URL</span>
+                    <a
+                      href={portalUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-[#6D28D9] hover:underline"
+                    >
+                      <span>{portalUrl.replace(/^https?:\/\//, '')}</span>
+                      <ExternalLink size={11} />
+                    </a>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Active Session</span>
+                    <span className="font-semibold text-slate-800">
+                      {userSchool?.active_session || '-'} ({userSchool?.active_semester || '-'})
+                    </span>
+                  </div>
+                </div>
+
+                {/* Support Impersonation Box */}
+                <div className="p-4 rounded-[4px] bg-violet-50 border border-violet-200 space-y-2.5">
+                  <p className="text-xs font-bold text-slate-900">Support Impersonation</p>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Launch an audited one-time support session as <strong>{selectedUser.full_name}</strong> to
+                    troubleshoot issues directly inside their school portal. Every impersonation is permanently recorded in the Audit Trail.
+                  </p>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="w-full bg-[#6D28D9] hover:bg-[#5B21B6]"
+                    leftIcon={<LogIn size={13} />}
+                    isLoading={impersonatingId === selectedUser.id}
+                    onClick={() => void handleImpersonate(selectedUser)}
+                  >
+                    Impersonate {selectedUser.full_name}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Permanent Delete User Modal */}
       <Modal

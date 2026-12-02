@@ -1064,14 +1064,20 @@ export const AdminView: React.FC = () => {
             >
               <div className="space-y-3.5">
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] flex items-center gap-3">
-                  <img
-                    src={schoolProfile.logoUrl || '/BeonTech-Logo.png'}
-                    alt="Platform Crest"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
-                    }}
-                    className="w-12 h-12 rounded-[4px] object-contain p-0.5 bg-white border border-slate-200 shrink-0 shadow-xs"
-                  />
+                  {schoolProfile.logoUrl ? (
+                    <img
+                      src={schoolProfile.logoUrl}
+                      alt={schoolProfile.institutionName}
+                      className="w-12 h-12 rounded-[4px] object-contain p-0.5 bg-white border border-slate-200 shrink-0 shadow-xs"
+                    />
+                  ) : (
+                    <div
+                      className="w-12 h-12 rounded-[4px] border border-dashed border-slate-300 bg-white flex items-center justify-center text-xs font-bold text-slate-400 shrink-0"
+                      title="No school logo uploaded yet"
+                    >
+                      {(schoolProfile.institutionAcronym || 'SCH').slice(0, 3).toUpperCase()}
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold text-slate-900 text-sm truncate">{schoolProfile.institutionName}</h3>
                     <p className="text-slate-500 text-[11px]">
@@ -1413,7 +1419,7 @@ export const AdminView: React.FC = () => {
               header={
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-900 uppercase tracking-wider text-xs">
-                    Admissions Engine Setup & Fees
+                    Admissions Setup &amp; Fees
                   </span>
                   <Badge variant={schoolProfile.admissionsOpen ? 'success' : 'danger'} size="sm">
                     {schoolProfile.admissionsOpen ? 'PORTAL OPEN' : 'PORTAL CLOSED'}
@@ -2141,16 +2147,19 @@ export const AdminView: React.FC = () => {
 
           {/* Platform Crest & Official Logo Field */}
           <div className="space-y-1.5 p-3 bg-slate-50 border border-slate-200 rounded-[4px]">
-            <label className="font-bold text-slate-900 block">Platform Crest & Official Logo:</label>
+            <label className="font-bold text-slate-900 block">School Crest &amp; Official Logo:</label>
             <div className="flex items-center gap-3">
-              <img
-                src={editSchoolForm.logoUrl || '/BeonTech-Logo.png'}
-                alt="Platform Crest"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
-                }}
-                className="w-12 h-12 rounded-[4px] object-contain p-1 bg-white border border-slate-200 shadow-xs shrink-0"
-              />
+              {editSchoolForm.logoUrl ? (
+                <img
+                  src={editSchoolForm.logoUrl}
+                  alt="School Logo"
+                  className="w-12 h-12 rounded-[4px] object-contain p-1 bg-white border border-slate-200 shadow-xs shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-[4px] border border-dashed border-slate-300 bg-white flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">
+                  {(editSchoolForm.institutionAcronym || 'LOGO').slice(0, 4).toUpperCase()}
+                </div>
+              )}
               <div className="flex-1 min-w-0">
                 <input
                   ref={logoInputRef}
@@ -2167,23 +2176,116 @@ export const AdminView: React.FC = () => {
                     isLoading={isUploadingLogo}
                     onClick={() => logoInputRef.current?.click()}
                   >
-                    Choose logo from computer
+                    Upload School Logo
                   </Button>
-                  {editSchoolForm.logoUrl && editSchoolForm.logoUrl !== '/BeonTech-Logo.png' && (
+                  {editSchoolForm.logoUrl && (
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
-                      onClick={() => setEditSchoolForm({ ...editSchoolForm, logoUrl: '/BeonTech-Logo.png' })}
+                      className="text-rose-600 hover:bg-rose-50"
+                      onClick={() => setEditSchoolForm({ ...editSchoolForm, logoUrl: '' })}
                     >
-                      Reset to default
+                      Remove Logo
                     </Button>
                   )}
                 </div>
                 <span className="text-[10px] text-slate-500 block mt-1.5">
-                  PNG, JPG, WebP or SVG. The logo is stored in the database when you press Save and is used on the
+                  PNG, JPG, WebP or SVG. Leave blank until your school uploads its official crest. Used on the
                   login page, sidebar, browser tab, receipts, broadsheets and clearances.
                 </span>
+              </div>
+            </div>
+          </div>
+
+          {/* School Brand Color Palette (Presets + Custom Pickers + Live Preview) */}
+          <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-[4px]">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <label className="font-bold text-slate-900 block">School Brand Color Palette:</label>
+                <span className="text-[10px] text-slate-500 block">
+                  Applies seamlessly across your sidebar, welcome hero banner, buttons, badges, and Exam Center.
+                </span>
+              </div>
+              <div
+                className="px-2.5 py-1 rounded-[4px] text-[10px] font-bold text-white shadow-xs shrink-0"
+                style={{
+                  background: `linear-gradient(90deg, ${editSchoolForm.primaryColor || '#0F7640'}, ${editSchoolForm.sidebarColor || '#093322'})`,
+                }}
+              >
+                Live Preview
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { name: 'Emerald', primary: '#0F7640', sidebar: '#093322' },
+                { name: 'Royal Navy', primary: '#1D4ED8', sidebar: '#0F172A' },
+                { name: 'Crimson', primary: '#B91C1C', sidebar: '#450A0A' },
+                { name: 'Deep Indigo', primary: '#4338CA', sidebar: '#1E1B4B' },
+                { name: 'Ocean Teal', primary: '#0F766E', sidebar: '#134E4A' },
+                { name: 'Burgundy Gold', primary: '#881337', sidebar: '#2B0A16' },
+              ].map((preset) => {
+                const isSelected =
+                  (editSchoolForm.primaryColor || '#0F7640').toLowerCase() === preset.primary.toLowerCase() &&
+                  (editSchoolForm.sidebarColor || '#093322').toLowerCase() === preset.sidebar.toLowerCase();
+                return (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    onClick={() =>
+                      setEditSchoolForm({
+                        ...editSchoolForm,
+                        primaryColor: preset.primary,
+                        sidebarColor: preset.sidebar,
+                      })
+                    }
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                    }`}
+                  >
+                    <span className="w-3 h-3 rounded-[2px] inline-block" style={{ backgroundColor: preset.primary }} />
+                    <span className="w-3 h-3 rounded-[2px] inline-block" style={{ backgroundColor: preset.sidebar }} />
+                    <span>{preset.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-[4px] p-2">
+                <input
+                  type="color"
+                  value={editSchoolForm.primaryColor || '#0F7640'}
+                  onChange={(e) => setEditSchoolForm({ ...editSchoolForm, primaryColor: e.target.value })}
+                  className="w-8 h-8 rounded-[4px] border border-slate-200 cursor-pointer shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <span className="text-[10px] font-semibold uppercase text-slate-500 block">Primary Brand Color</span>
+                  <input
+                    type="text"
+                    value={editSchoolForm.primaryColor || '#0F7640'}
+                    onChange={(e) => setEditSchoolForm({ ...editSchoolForm, primaryColor: e.target.value })}
+                    className="w-full text-xs font-semibold text-slate-800 focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-[4px] p-2">
+                <input
+                  type="color"
+                  value={editSchoolForm.sidebarColor || '#093322'}
+                  onChange={(e) => setEditSchoolForm({ ...editSchoolForm, sidebarColor: e.target.value })}
+                  className="w-8 h-8 rounded-[4px] border border-slate-200 cursor-pointer shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <span className="text-[10px] font-semibold uppercase text-slate-500 block">Sidebar / Dark Surface</span>
+                  <input
+                    type="text"
+                    value={editSchoolForm.sidebarColor || '#093322'}
+                    onChange={(e) => setEditSchoolForm({ ...editSchoolForm, sidebarColor: e.target.value })}
+                    className="w-full text-xs font-semibold text-slate-800 focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
           </div>

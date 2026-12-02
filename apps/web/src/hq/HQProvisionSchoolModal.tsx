@@ -3,6 +3,8 @@ import { Button, Input, Modal, Select, useToast } from '@campusone/ui';
 import { Building2, KeyRound } from 'lucide-react';
 import { INSTITUTION_PROFILES, type InstitutionType } from '@campusone/contracts';
 import { provisionNewSchool, updateLeadStage, type HQLead } from './hqApi.ts';
+import { evaluatePasswordStrength } from '../utils/passwordPolicy.ts';
+import { PasswordStrengthMeter } from '../components/common/PasswordStrengthMeter.tsx';
 
 const INSTITUTION_TYPE_OPTIONS = [
   { value: 'HEALTH_COLLEGE', label: 'College of Health Technology (4.00 CGPA + Clinicals)' },
@@ -80,17 +82,20 @@ export const HQProvisionSchoolModal: React.FC<HQProvisionSchoolModalProps> = ({
       showToast({ type: 'warning', title: 'Missing Details', message: 'Institution name and slug are required.' });
       return;
     }
-    if (!form.adminName.trim() || !form.adminEmail.trim() || form.adminPassword.length < 8) {
+    const pwdCheck = evaluatePasswordStrength(form.adminPassword);
+    if (!form.adminName.trim() || !form.adminEmail.trim() || !pwdCheck.valid) {
       showToast({
         type: 'warning',
-        title: 'School Super Admin Required',
-        message: 'Provide the initial School Super Admin name, email, and password (min 8 chars).',
+        title: 'Strong Password Required',
+        message: !form.adminName.trim() || !form.adminEmail.trim()
+          ? 'Provide the initial School Super Admin name and email.'
+          : pwdCheck.message,
       });
       return;
     }
     setProvisioning(true);
     try {
-      const result = await provisionNewSchool(form);
+      const result: any = await provisionNewSchool(form);
       if (leadToConvert?.id) {
         try {
           await updateLeadStage(leadToConvert.id, 'CONVERTED', result.data?.college_id || form.slug);
@@ -101,7 +106,11 @@ export const HQProvisionSchoolModal: React.FC<HQProvisionSchoolModalProps> = ({
         title: result.warning ? 'School Provisioned with Notice' : 'School Provisioned Successfully',
         message: result.warning
           ? `${form.institutionName} created. ${result.warning}`
-          : `${form.institutionName} is live with its own independent School Super Admin.`,
+          : `${form.institutionName} is live! ${
+              result.welcomeEmailSent
+                ? `Welcome email with login credentials sent to ${form.adminEmail}.`
+                : 'Enable HQ Master Resend in Billing to auto-send welcome emails.'
+            }`,
       });
       setForm(DEFAULT_FORM);
       onClose();
@@ -255,30 +264,33 @@ export const HQProvisionSchoolModal: React.FC<HQProvisionSchoolModalProps> = ({
               required
             />
           </div>
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <Input
-                label="Initial Password (min 8 chars)"
-                type="text"
-                placeholder="Enter or generate password"
-                value={form.adminPassword}
-                onChange={(e) => setForm((prev) => ({ ...prev, adminPassword: e.target.value }))}
-                required
-              />
+          <div className="space-y-1">
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <Input
+                  label="Initial Strong Password"
+                  type="text"
+                  placeholder="Enter or generate strong password"
+                  value={form.adminPassword}
+                  onChange={(e) => setForm((prev) => ({ ...prev, adminPassword: e.target.value }))}
+                  required
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    adminPassword: `Sch@${Math.random().toString(36).slice(2, 6).toUpperCase()}9a!`,
+                  }))
+                }
+              >
+                <KeyRound size={14} />
+                <span>Generate</span>
+              </Button>
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                setForm((prev) => ({
-                  ...prev,
-                  adminPassword: `Sch@${Math.random().toString(36).slice(2, 8).toUpperCase()}9`,
-                }))
-              }
-            >
-              <KeyRound size={14} />
-              <span>Generate</span>
-            </Button>
+            <PasswordStrengthMeter password={form.adminPassword} />
           </div>
         </div>
 

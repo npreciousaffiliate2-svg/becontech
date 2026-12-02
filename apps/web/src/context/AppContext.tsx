@@ -247,7 +247,9 @@ export interface AppContextType {
   authenticatedRole: RoleCode | null;
   impersonatedRole: RoleCode | null;
   isSuperAdmin: boolean;
+  canImpersonate: boolean;
   isImpersonating: boolean;
+  hqImpersonatedBy: string | null;
   impersonatedUserMeta?: { id: string; name: string; email: string; matricNumber?: string } | null;
   impersonateUser: (
     role: RoleCode,
@@ -968,7 +970,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const activeRole: RoleCode = impersonatedRole || authenticatedRole || 'STU';
   const isAuthenticated = authenticatedRole !== null;
   const isSuperAdmin = authenticatedRole === 'SADMIN';
-  const isImpersonating = isSuperAdmin && impersonatedRole !== null;
+  const canImpersonate =
+    authenticatedRole === 'SADMIN' || String(authenticatedRole || '').toUpperCase() === 'ICT';
+  const isImpersonating = canImpersonate && impersonatedRole !== null;
+  const [hqImpersonatedBy, setHqImpersonatedBy] = useState<string | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('impersonated') === '1') {
+        const by = params.get('imp_by') || 'OneCampusOS HQ Support';
+        sessionStorage.setItem('campusone_hq_impersonated_by', by);
+        return by;
+      }
+      return sessionStorage.getItem('campusone_hq_impersonated_by');
+    } catch {
+      return null;
+    }
+  });
 
   const [isDense, setIsDense] = useState(false);
   const [ledgerEntries, setLedgerEntries] = useState<StudentLedgerEntry[]>([]);
@@ -1798,6 +1815,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updates.customDomain !== undefined) payload.custom_domain = updates.customDomain || null;
       if (updates.primaryColor !== undefined) payload.primary_color = updates.primaryColor;
       if (updates.sidebarColor !== undefined) payload.sidebar_color = updates.sidebarColor;
+      if (updates.primaryColor !== undefined || updates.sidebarColor !== undefined) {
+        applyTenantBrandColors(
+          updates.primaryColor ?? schoolProfile.primaryColor,
+          updates.sidebarColor ?? schoolProfile.sidebarColor
+        );
+      }
       if (updates.institutionAcronym !== undefined) payload.institution_acronym = updates.institutionAcronym;
       if (updates.institutionCode !== undefined) payload.institution_code = updates.institutionCode;
       if (updates.campusAddress !== undefined) payload.campus_address = updates.campusAddress;
@@ -2387,8 +2410,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     role: RoleCode,
     targetUser?: { id: string; name: string; email: string; matricNumber?: string }
   ) => {
-    if (!isSuperAdmin) {
-      console.warn('[CampusOne RBAC] Impersonation forbidden: only Super Admin has privilege to impersonate.');
+    if (!canImpersonate) {
+      console.warn('[CampusOne RBAC] Impersonation forbidden: only authorized school administrators can impersonate.');
       return;
     }
     if (role === 'SADMIN') {
@@ -2423,7 +2446,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       sessionStorage.removeItem('campusone_impersonated_role');
       sessionStorage.removeItem('campusone_impersonated_user');
+      sessionStorage.removeItem('campusone_hq_impersonated_by');
     } catch (e) {}
+    setHqImpersonatedBy(null);
     recordAudit('IMPERSONATION_ENDED', 'USER_SESSION', 'SADMIN', {
       restoredRole: 'SADMIN',
     });
@@ -2650,7 +2675,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         authenticatedRole,
         impersonatedRole,
         isSuperAdmin,
+        canImpersonate,
         isImpersonating,
+        hqImpersonatedBy,
         impersonatedUserMeta,
         impersonateUser,
         stopImpersonating,

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
+import { evaluatePasswordStrength } from '../utils/passwordPolicy.ts';
 import {
   Card,
   Button,
@@ -426,13 +427,16 @@ export const StaffView: React.FC = () => {
       showToast({ type: 'warning', title: 'Validation Error', message: 'Staff name and official email are required.' });
       return;
     }
-    if (createStaffLogin && newStaffPassword.length < 8) {
-      showToast({
-        type: 'warning',
-        title: 'Password Required',
-        message: 'Enter a temporary portal password of at least 8 characters (or uncheck Create Portal Login).',
-      });
-      return;
+    if (createStaffLogin) {
+      const pwdCheck = evaluatePasswordStrength(newStaffPassword);
+      if (!pwdCheck.valid) {
+        showToast({
+          type: 'warning',
+          title: 'Strong Password Required',
+          message: pwdCheck.message,
+        });
+        return;
+      }
     }
 
     setIsProvisioningStaff(true);

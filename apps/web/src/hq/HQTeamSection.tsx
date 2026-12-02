@@ -16,6 +16,8 @@ import {
   type HQSnapshot,
   type HQTeamRole,
 } from './hqApi.ts';
+import { evaluatePasswordStrength } from '../utils/passwordPolicy.ts';
+import { PasswordStrengthMeter } from '../components/common/PasswordStrengthMeter.tsx';
 
 function getInitials(name?: string | null): string {
   const parts = String(name || 'HQ').trim().split(/\s+/).filter(Boolean);
@@ -89,8 +91,15 @@ export const HQTeamSection: React.FC<HQTeamSectionProps> = ({ owner, team, onRef
 
   const handleAddTeam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!teamForm.fullName.trim() || !teamForm.email.trim() || teamForm.password.length < 8) {
-      showToast({ type: 'warning', title: 'Missing Details', message: 'Enter name, email, and password (8+ chars).' });
+    const pwdCheck = evaluatePasswordStrength(teamForm.password);
+    if (!teamForm.fullName.trim() || !teamForm.email.trim() || !pwdCheck.valid) {
+      showToast({
+        type: 'warning',
+        title: 'Strong Password Required',
+        message: !teamForm.fullName.trim() || !teamForm.email.trim()
+          ? 'Enter full name and email address.'
+          : pwdCheck.message,
+      });
       return;
     }
     setAdding(true);
@@ -449,14 +458,17 @@ export const HQTeamSection: React.FC<HQTeamSectionProps> = ({ owner, team, onRef
               { value: 'ANALYST', label: 'Read-Only Analyst (Overview, Usage & Audit Export)' },
             ]}
           />
-          <Input
-            label="Initial Password (min 8 chars)"
-            type="text"
-            placeholder="Enter temporary password"
-            value={teamForm.password}
-            onChange={(e) => setTeamForm({ ...teamForm, password: e.target.value })}
-            required
-          />
+          <div>
+            <Input
+              label="Initial Strong Password"
+              type="text"
+              placeholder="e.g. Campus@2026!"
+              value={teamForm.password}
+              onChange={(e) => setTeamForm({ ...teamForm, password: e.target.value })}
+              required
+            />
+            <PasswordStrengthMeter password={teamForm.password} />
+          </div>
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
             <Button type="button" variant="secondary" onClick={() => setShowAddModal(false)}>
               Cancel

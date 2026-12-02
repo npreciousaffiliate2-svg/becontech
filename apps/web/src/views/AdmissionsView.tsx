@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp, AdmissionCandidateItem } from '../context/AppContext.tsx';
+import { useSharedRecords } from '../lib/sharedRecords.ts';
 import { sendSchoolTemplateEmail } from '../lib/schoolEmailClient.ts';
 import {
   Card,
@@ -50,68 +51,13 @@ import {
   normalizeOlevelExamBody,
 } from '@campusone/contracts';
 
-const ADMISSION_ENTRANCE_QUESTIONS = [
-  {
-    id: 'adm-q1',
-    subject: 'Biology & Human Anatomy',
-    question: 'Which blood vessel carries oxygenated blood directly from the lungs to the left atrium of the human heart?',
-    options: [
-      { id: 'A', text: 'Pulmonary Artery' },
-      { id: 'B', text: 'Pulmonary Vein' },
-      { id: 'C', text: 'Superior Vena Cava' },
-      { id: 'D', text: 'Coronary Sinus' },
-    ],
-    correct: 'B',
-  },
-  {
-    id: 'adm-q2',
-    subject: 'Chemistry & Clinical Lab Science',
-    question: 'A solution with a pH value of 7.4 (such as normal human arterial blood) is classified chemically as:',
-    options: [
-      { id: 'A', text: 'Strongly acidic' },
-      { id: 'B', text: 'Slightly alkaline (basic)' },
-      { id: 'C', text: 'Strongly alkaline' },
-      { id: 'D', text: 'Moderately acidic' },
-    ],
-    correct: 'B',
-  },
-  {
-    id: 'adm-q3',
-    subject: 'Use of English & Communication',
-    question: 'Choose the option nearest in meaning to the emphasized word: "The Chief Medical Director ordered immediate *prophylactic* measures across the rural clinic."',
-    options: [
-      { id: 'A', text: 'Preventive' },
-      { id: 'B', text: 'Experimental' },
-      { id: 'C', text: 'Financial' },
-      { id: 'D', text: 'Post-operative' },
-    ],
-    correct: 'A',
-  },
-  {
-    id: 'adm-q4',
-    subject: 'Physics & Diagnostic Equipment',
-    question: 'Standard hospital steam sterilization in a laboratory autoclave typically operates at what temperature and pressure?',
-    options: [
-      { id: 'A', text: '60°C at 5 psi for 5 minutes' },
-      { id: 'B', text: '121°C at 15 psi for 15–20 minutes' },
-      { id: 'C', text: '100°C at atmospheric pressure for 2 minutes' },
-      { id: 'D', text: '40°C at 30 psi for 60 minutes' },
-    ],
-    correct: 'B',
-  },
-  {
-    id: 'adm-q5',
-    subject: 'Primary Health Care & Public Health',
-    question: 'According to World Health Organization (WHO) guidelines, exclusive breastfeeding of a newborn infant is recommended for the first:',
-    options: [
-      { id: 'A', text: '6 weeks of life' },
-      { id: 'B', text: '3 months of life' },
-      { id: 'C', text: '6 months of life' },
-      { id: 'D', text: '18 months of life' },
-    ],
-    correct: 'C',
-  },
-];
+interface EntranceExamQuestion {
+  id: string;
+  subject: string;
+  question: string;
+  options: { id: 'A' | 'B' | 'C' | 'D'; text: string }[];
+  correct: 'A' | 'B' | 'C' | 'D';
+}
 
 interface OLevelSubject {
   subject: string;
@@ -211,6 +157,49 @@ export const AdmissionsView: React.FC = () => {
   const [cbtAnswers, setCbtAnswers] = useState<Record<number, string>>({});
   const [cbtSubmittedScore, setCbtSubmittedScore] = useState<number | null>(null);
 
+  /* ─── PER-SCHOOL ENTRANCE EXAM QUESTIONS (ZERO HARDCODED DEMO DATA) ─── */
+  const [entranceQuestions, setEntranceQuestions] = useSharedRecords<EntranceExamQuestion>(
+    'admissions.entrance_questions',
+    []
+  );
+  const [isEntranceSetupOpen, setIsEntranceSetupOpen] = useState(false);
+  const [newEqForm, setNewEqForm] = useState({
+    subject: '',
+    question: '',
+    optA: '',
+    optB: '',
+    optC: '',
+    optD: '',
+    correct: 'A' as 'A' | 'B' | 'C' | 'D',
+  });
+
+  const handleAddEntranceQuestion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEqForm.subject.trim() || !newEqForm.question.trim() || !newEqForm.optA.trim() || !newEqForm.optB.trim()) {
+      showToast({
+        type: 'warning',
+        title: 'Incomplete Question',
+        message: 'Enter subject, question text, and at least Options A and B.',
+      });
+      return;
+    }
+    const created: EntranceExamQuestion = {
+      id: `eq-${Date.now().toString(36)}`,
+      subject: newEqForm.subject.trim(),
+      question: newEqForm.question.trim(),
+      options: [
+        { id: 'A', text: newEqForm.optA.trim() },
+        { id: 'B', text: newEqForm.optB.trim() },
+        ...(newEqForm.optC.trim() ? [{ id: 'C' as const, text: newEqForm.optC.trim() }] : []),
+        ...(newEqForm.optD.trim() ? [{ id: 'D' as const, text: newEqForm.optD.trim() }] : []),
+      ],
+      correct: newEqForm.correct,
+    };
+    setEntranceQuestions((prev) => [...prev, created]);
+    setNewEqForm({ subject: '', question: '', optA: '', optB: '', optC: '', optD: '', correct: 'A' });
+    showToast({ type: 'success', title: 'Question Added', message: 'Saved to your school entrance exam bank.' });
+  };
+
   const startAdmissionCbtForCandidate = (cand: Candidate) => {
     setCbtCandidate(cand);
     setCbtQuestionIdx(0);
@@ -219,12 +208,12 @@ export const AdmissionsView: React.FC = () => {
   };
 
   const handleSubmitAdmissionCbt = () => {
-    if (!cbtCandidate) return;
+    if (!cbtCandidate || entranceQuestions.length === 0) return;
     let correct = 0;
-    ADMISSION_ENTRANCE_QUESTIONS.forEach((q, idx) => {
+    entranceQuestions.forEach((q, idx) => {
       if (cbtAnswers[idx] === q.correct) correct += 1;
     });
-    const pct = Math.round((correct / ADMISSION_ENTRANCE_QUESTIONS.length) * 100);
+    const pct = Math.round((correct / entranceQuestions.length) * 100);
     const cutoff = schoolProfile?.minimumCutoffScore || 50;
     updateCandidate(cbtCandidate.id, {
       cbtScore: pct,
@@ -605,6 +594,14 @@ export const AdmissionsView: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            leftIcon={<FileText className="w-3.5 h-3.5" />}
+            onClick={() => setIsEntranceSetupOpen(true)}
+          >
+            Entrance Exam ({entranceQuestions.length})
+          </Button>
           <Button
             size="sm"
             variant="secondary"
@@ -2196,12 +2193,33 @@ export const AdmissionsView: React.FC = () => {
         isOpen={Boolean(cbtCandidate)}
         onClose={() => setCbtCandidate(null)}
         title={cbtCandidate ? `Admission Entrance CBT — ${cbtCandidate.fullName} (${cbtCandidate.applicationNumber})` : 'Admission Entrance CBT'}
-        description="Official College Entrance Screening Examination (Biology, Chemistry, Physics, English & Health Aptitude)."
+        description={`${schoolProfile?.institutionName || 'Institution'} — Official Entrance Screening Examination.`}
         size="lg"
       >
         {cbtCandidate && (
           <div className="space-y-4 text-xs text-slate-800 font-sans select-none">
-            {cbtSubmittedScore === null ? (
+            {entranceQuestions.length === 0 ? (
+              <div className="p-8 text-center space-y-3 bg-slate-50 border border-slate-200 rounded-[4px]">
+                <AlertCircle className="w-8 h-8 text-amber-600 mx-auto" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  No Entrance Exam Questions Configured Yet
+                </h3>
+                <p className="text-xs text-slate-600 max-w-md mx-auto">
+                  Each school manages its own entrance exam bank. Click &ldquo;Configure Entrance Questions&rdquo; below to add questions tailored to {schoolProfile?.institutionName || 'your school'}.
+                </p>
+                <div className="flex justify-center gap-2 pt-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setCbtCandidate(null);
+                      setIsEntranceSetupOpen(true);
+                    }}
+                  >
+                    Configure Entrance Questions
+                  </Button>
+                </div>
+              </div>
+            ) : cbtSubmittedScore === null ? (
               <>
                 <div className="p-3 bg-slate-900 text-white rounded-[4px] flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -2209,16 +2227,16 @@ export const AdmissionsView: React.FC = () => {
                       {cbtCandidate.programmeCode} ENTRANCE CBT
                     </span>
                     <span className="text-slate-300">
-                      Question {cbtQuestionIdx + 1} of {ADMISSION_ENTRANCE_QUESTIONS.length}
+                      Question {cbtQuestionIdx + 1} of {entranceQuestions.length}
                     </span>
                   </div>
                   <span className="text-amber-300 font-bold">
-                    Subject: {ADMISSION_ENTRANCE_QUESTIONS[cbtQuestionIdx].subject}
+                    Subject: {entranceQuestions[cbtQuestionIdx]?.subject}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  {ADMISSION_ENTRANCE_QUESTIONS.map((q, idx) => (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {entranceQuestions.map((q, idx) => (
                     <button
                       key={q.id}
                       type="button"
@@ -2238,10 +2256,10 @@ export const AdmissionsView: React.FC = () => {
 
                 <div className="p-4 bg-white border border-slate-200 rounded-[4px] space-y-3">
                   <p className="font-bold text-slate-900 text-sm leading-relaxed">
-                    {ADMISSION_ENTRANCE_QUESTIONS[cbtQuestionIdx].question}
+                    {entranceQuestions[cbtQuestionIdx]?.question}
                   </p>
                   <div className="space-y-2">
-                    {ADMISSION_ENTRANCE_QUESTIONS[cbtQuestionIdx].options.map((opt) => {
+                    {(entranceQuestions[cbtQuestionIdx]?.options || []).map((opt) => {
                       const isSel = cbtAnswers[cbtQuestionIdx] === opt.id;
                       return (
                         <div
@@ -2276,10 +2294,10 @@ export const AdmissionsView: React.FC = () => {
                   >
                     Previous
                   </Button>
-                  {cbtQuestionIdx < ADMISSION_ENTRANCE_QUESTIONS.length - 1 ? (
+                  {cbtQuestionIdx < entranceQuestions.length - 1 ? (
                     <Button
                       size="sm"
-                      onClick={() => setCbtQuestionIdx((i) => Math.min(ADMISSION_ENTRANCE_QUESTIONS.length - 1, i + 1))}
+                      onClick={() => setCbtQuestionIdx((i) => Math.min(entranceQuestions.length - 1, i + 1))}
                     >
                       Next Question
                     </Button>
@@ -2319,6 +2337,135 @@ export const AdmissionsView: React.FC = () => {
             )}
           </div>
         )}
+      </Modal>
+
+      {/* ─── MODAL 9: Per-School Entrance Exam Question Bank Builder ─── */}
+      <Modal
+        isOpen={isEntranceSetupOpen}
+        onClose={() => setIsEntranceSetupOpen(false)}
+        title={`Entrance Exam Questions — ${schoolProfile?.institutionName || 'School'}`}
+        description="Manage the entrance screening CBT questions specific to your institution. Never shared across schools."
+        size="xl"
+      >
+        <div className="space-y-5 text-xs">
+          <form onSubmit={handleAddEntranceQuestion} className="p-4 bg-slate-50 border border-slate-200 rounded-[4px] space-y-3">
+            <h4 className="font-bold text-slate-900">Add New Entrance Exam Question</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Subject / Topic"
+                placeholder="e.g. English Language, Mathematics, General Knowledge"
+                value={newEqForm.subject}
+                onChange={(e) => setNewEqForm({ ...newEqForm, subject: e.target.value })}
+                required
+              />
+              <Select
+                label="Correct Option"
+                value={newEqForm.correct}
+                onChange={(v) => setNewEqForm({ ...newEqForm, correct: v as 'A' | 'B' | 'C' | 'D' })}
+                options={[
+                  { value: 'A', label: 'Option A' },
+                  { value: 'B', label: 'Option B' },
+                  { value: 'C', label: 'Option C' },
+                  { value: 'D', label: 'Option D' },
+                ]}
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                Question Prompt
+              </label>
+              <textarea
+                rows={2}
+                value={newEqForm.question}
+                onChange={(e) => setNewEqForm({ ...newEqForm, question: e.target.value })}
+                placeholder="Enter the entrance screening question..."
+                className="w-full p-2.5 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <Input
+                label="Option A"
+                placeholder="First choice"
+                value={newEqForm.optA}
+                onChange={(e) => setNewEqForm({ ...newEqForm, optA: e.target.value })}
+                required
+              />
+              <Input
+                label="Option B"
+                placeholder="Second choice"
+                value={newEqForm.optB}
+                onChange={(e) => setNewEqForm({ ...newEqForm, optB: e.target.value })}
+                required
+              />
+              <Input
+                label="Option C"
+                placeholder="Third choice (optional)"
+                value={newEqForm.optC}
+                onChange={(e) => setNewEqForm({ ...newEqForm, optC: e.target.value })}
+              />
+              <Input
+                label="Option D"
+                placeholder="Fourth choice (optional)"
+                value={newEqForm.optD}
+                onChange={(e) => setNewEqForm({ ...newEqForm, optD: e.target.value })}
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
+                Add Question
+              </Button>
+            </div>
+          </form>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h4 className="font-bold text-slate-900">
+                Configured Questions ({entranceQuestions.length})
+              </h4>
+            </div>
+            {entranceQuestions.length === 0 ? (
+              <div className="p-6 text-center bg-white border border-slate-200 rounded-[4px] text-slate-500">
+                No entrance exam questions added yet for this school. Add your first question above.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {entranceQuestions.map((q, idx) => (
+                  <div
+                    key={q.id}
+                    className="p-3 bg-white border border-slate-200 rounded-[4px] flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="neutral" size="sm">Q{idx + 1}</Badge>
+                        <span className="text-[11px] font-semibold text-[#0F7640]">{q.subject}</span>
+                        <Badge variant="success" size="sm">Answer: {q.correct}</Badge>
+                      </div>
+                      <p className="font-semibold text-slate-900">{q.question}</p>
+                      <div className="flex flex-wrap gap-2 text-[11px] text-slate-500">
+                        {q.options.map((o) => (
+                          <span key={o.id}>
+                            <strong>{o.id}:</strong> {o.text}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-red-600 hover:bg-red-50 shrink-0"
+                      onClick={() =>
+                        setEntranceQuestions((prev) => prev.filter((item) => item.id !== q.id))
+                      }
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       </Modal>
     </div>
   );
