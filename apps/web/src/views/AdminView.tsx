@@ -2188,6 +2188,66 @@ export const AdminView: React.FC = () => {
             </div>
           </div>
 
+          {/* Browser Tab Site Title & Custom Favicon */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-[4px]">
+            <div className="space-y-1.5">
+              <label className="font-bold text-slate-900 block">Browser Site Title (Tab Title):</label>
+              <input
+                type="text"
+                value={editSchoolForm.siteTitle || ''}
+                onChange={(e) => setEditSchoolForm({ ...editSchoolForm, siteTitle: e.target.value })}
+                placeholder={`e.g. ${editSchoolForm.institutionName || 'Your School'} — Official Portal`}
+                className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+              />
+              <span className="text-[10px] text-slate-500 block">
+                Shown in the browser tab and Google search results. Leave blank to auto-use your School Name.
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              <label className="font-bold text-slate-900 block">Browser Favicon (Tab Icon):</label>
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-[4px] bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+                  <img
+                    src={editSchoolForm.faviconUrl || editSchoolForm.logoUrl || '/onecampus-favicon.svg'}
+                    alt="Browser favicon preview"
+                    className="w-6 h-6 object-contain"
+                  />
+                </div>
+                <label className="inline-flex items-center gap-1.5 px-3 h-9 rounded-[4px] bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                  <span>Upload Favicon</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/svg+xml,image/x-icon,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!f) return;
+                      try {
+                        const opt = await optimizeImage(f, { maxWidth: 128, maxHeight: 128, quality: 0.9 });
+                        setEditSchoolForm({ ...editSchoolForm, faviconUrl: opt.dataUrl });
+                      } catch {
+                        showToast({ type: 'danger', title: 'Favicon Error', message: 'Could not read favicon image.' });
+                      }
+                    }}
+                  />
+                </label>
+                {editSchoolForm.faviconUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setEditSchoolForm({ ...editSchoolForm, faviconUrl: '' })}
+                    className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    Use Logo
+                  </button>
+                )}
+              </div>
+              <span className="text-[10px] text-slate-500 block">
+                Defaults to your School Logo if not set separately.
+              </span>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <label className="font-bold text-slate-900 block">School Acronym:</label>

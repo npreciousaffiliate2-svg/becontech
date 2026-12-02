@@ -10,6 +10,7 @@ import {
 } from '@campusone/contracts';
 import { PERSONA_PROFILES, PersonaProfile } from './personas.ts';
 import { supabase } from '../lib/supabase.ts';
+import { applyBrowserBranding } from '../utils/headBranding.ts';
 import { sha256Hex } from '../lib/sha256.ts';
 import { loadRecords, persistRecords, SAVE_ERROR_EVENT } from '../lib/sharedRecords.ts';
 import {
@@ -36,6 +37,8 @@ export type InstitutionType =
 export interface SchoolProfile {
   institutionName: string;
   logoUrl?: string;
+  faviconUrl?: string;
+  siteTitle?: string;
   institutionType?: InstitutionType;
   institutionalSector?: string;
   subdomain?: string;
@@ -985,10 +988,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const cleanName = (schoolProfile?.institutionName || '').replace(' Ltd', '').trim();
-    if (cleanName && cleanName !== 'Official School Portal') {
-      document.title = `${cleanName} — Official Portal`;
-    }
-  }, [schoolProfile?.institutionName]);
+    const resolvedTitle =
+      schoolProfile?.siteTitle?.trim() ||
+      (cleanName && cleanName !== 'Official School Portal' ? `${cleanName} — Official Portal` : 'OneCampusOS — Institutional School Portal');
+    const resolvedFavicon =
+      schoolProfile?.faviconUrl?.trim() ||
+      schoolProfile?.logoUrl?.trim() ||
+      '/onecampus-favicon.svg';
+    applyBrowserBranding({
+      title: resolvedTitle,
+      faviconUrl: resolvedFavicon,
+      themeColor: schoolProfile?.primaryColor || '#0F7640',
+    });
+  }, [schoolProfile?.institutionName, schoolProfile?.siteTitle, schoolProfile?.faviconUrl, schoolProfile?.logoUrl, schoolProfile?.primaryColor]);
   const institutionProfile = getInstitutionProfile(schoolProfile.institutionType);
   const [departments, setDepartmentsState] = useState<DepartmentItem[]>(() => {
     const cid = getActiveCollegeId();
@@ -1283,6 +1295,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           maxInstallments: Number(t.max_installments) || base.maxInstallments,
           studentIdCardFeeKobo: Number(t.student_id_card_fee_kobo) || base.studentIdCardFeeKobo,
           logoUrl: t.logo_url || (isBethsaidaTenant ? base.logoUrl : ''),
+          faviconUrl: t.favicon_url || '',
+          siteTitle: t.site_title || '',
           maintenanceMode: t.maintenance_mode ?? false,
           maintenanceTitle: t.maintenance_title || 'Scheduled System Maintenance',
           maintenanceMessage:
@@ -1814,6 +1828,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updates.maxInstallments !== undefined) payload.max_installments = updates.maxInstallments;
       if (updates.studentIdCardFeeKobo !== undefined) payload.student_id_card_fee_kobo = updates.studentIdCardFeeKobo;
       if (updates.logoUrl !== undefined) payload.logo_url = updates.logoUrl;
+      if (updates.faviconUrl !== undefined) payload.favicon_url = updates.faviconUrl;
+      if (updates.siteTitle !== undefined) payload.site_title = updates.siteTitle;
       if (updates.maintenanceMode !== undefined) payload.maintenance_mode = updates.maintenanceMode;
       if (updates.maintenanceTitle !== undefined) payload.maintenance_title = updates.maintenanceTitle;
       if (updates.maintenanceMessage !== undefined) payload.maintenance_message = updates.maintenanceMessage;

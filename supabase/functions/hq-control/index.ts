@@ -149,7 +149,7 @@ async function verifyPlatformOwner(req: Request, supabaseUrl: string, serviceRol
   if (!callerEmail) return { ok: false, status: 401, error: 'Authenticated user has no email.' };
 
   const ownerRes = await fetch(
-    `${supabaseUrl}/rest/v1/platform_owners?email=ilike.${encodeURIComponent(callerEmail)}&select=id,auth_user_id,email,full_name,phone,avatar_url,company_name,company_logo_url,role,status&limit=1`,
+    `${supabaseUrl}/rest/v1/platform_owners?email=ilike.${encodeURIComponent(callerEmail)}&select=id,auth_user_id,email,full_name,phone,avatar_url,company_name,company_logo_url,site_title,favicon_url,role,status&limit=1`,
     {
       headers: {
         apikey: serviceRoleKey,
@@ -396,6 +396,8 @@ serve(async (req: Request) => {
           status: 'ACTIVE',
           company_name: authCheck.owner.company_name || 'OneCampusOS HQ',
           company_logo_url: authCheck.owner.company_logo_url || null,
+          site_title: authCheck.owner.site_title || null,
+          favicon_url: authCheck.owner.favicon_url || null,
           updated_at: new Date().toISOString(),
         }),
       });
@@ -695,6 +697,8 @@ serve(async (req: Request) => {
       if (body.avatarUrl !== undefined) profilePatch.avatar_url = body.avatarUrl || null;
       if (typeof body.companyName === 'string' && body.companyName.trim()) profilePatch.company_name = body.companyName.trim();
       if (body.companyLogoUrl !== undefined) profilePatch.company_logo_url = body.companyLogoUrl || null;
+      if (body.siteTitle !== undefined) profilePatch.site_title = String(body.siteTitle || '').trim() || null;
+      if (body.faviconUrl !== undefined) profilePatch.favicon_url = body.faviconUrl || null;
 
       const updRes = await fetch(
         `${supabaseUrl}/rest/v1/platform_owners?id=eq.${encodeURIComponent(authCheck.owner.id)}`,

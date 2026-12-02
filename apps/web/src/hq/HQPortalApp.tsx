@@ -33,6 +33,7 @@ import {
   Rocket,
 } from 'lucide-react';
 import { hqSupabase as supabase } from './hqSupabase.ts';
+import { applyBrowserBranding } from '../utils/headBranding.ts';
 import {
   fetchHQSnapshot,
   updateSchoolStatus,
@@ -136,15 +137,19 @@ const HQShell: React.FC = () => {
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.title = 'OneCampusOS HQ — Control Plane';
       document.documentElement.setAttribute('data-hq-brand', 'true');
+      applyBrowserBranding({
+        title: snapshot?.owner?.site_title || 'OneCampusOS HQ — Control Plane',
+        faviconUrl: snapshot?.owner?.favicon_url || snapshot?.owner?.company_logo_url || '/onecampus-favicon.svg',
+        themeColor: '#6D28D9',
+      });
     }
     return () => {
       if (typeof document !== 'undefined') {
         document.documentElement.removeAttribute('data-hq-brand');
       }
     };
-  }, []);
+  }, [snapshot?.owner?.site_title, snapshot?.owner?.favicon_url, snapshot?.owner?.company_logo_url]);
 
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {

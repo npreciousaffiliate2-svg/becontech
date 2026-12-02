@@ -26,6 +26,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../hq/hqSupabase.ts';
+import { applyBrowserBranding } from '../utils/headBranding.ts';
 
 const TENANT_INTEGRATIONS_URL = `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/tenant-integrations`;
 
@@ -225,6 +226,14 @@ const LandingContent: React.FC = () => {
   // Live dynamic pricing plans fetched from Supabase saas_plans (synced with HQ Billing)
   const [plans, setPlans] = useState<PublicPlan[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
+
+  useEffect(() => {
+    applyBrowserBranding({
+      title: 'OneCampusOS — All-in-One School Portal',
+      faviconUrl: '/onecampus-favicon.svg',
+      themeColor: '#6D28D9',
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;

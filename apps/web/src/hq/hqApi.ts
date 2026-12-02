@@ -12,6 +12,8 @@ export interface PlatformOwner {
   avatar_url?: string | null;
   company_name?: string | null;
   company_logo_url?: string | null;
+  site_title?: string | null;
+  favicon_url?: string | null;
   role: HQTeamRole;
   status: string;
   created_at?: string;
@@ -544,6 +546,8 @@ export async function updateHQProfile(payload: {
   avatarUrl?: string | null;
   companyName?: string;
   companyLogoUrl?: string | null;
+  siteTitle?: string | null;
+  faviconUrl?: string | null;
 }) {
   const headers = await getAuthHeaders();
   const res = await fetch(HQ_CONTROL_URL, {

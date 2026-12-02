@@ -26,6 +26,7 @@ export const HQProfileSection: React.FC<HQProfileSectionProps> = ({ owner, onRef
   const [savingPassword, setSavingPassword] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const companyLogoInputRef = useRef<HTMLInputElement>(null);
+  const faviconInputRef = useRef<HTMLInputElement>(null);
 
   const [profileForm, setProfileForm] = useState({
     fullName: owner?.full_name || '',
@@ -33,6 +34,8 @@ export const HQProfileSection: React.FC<HQProfileSectionProps> = ({ owner, onRef
     avatarUrl: owner?.avatar_url || '',
     companyName: owner?.company_name || 'OneCampusOS HQ',
     companyLogoUrl: owner?.company_logo_url || '',
+    siteTitle: owner?.site_title || 'OneCampusOS HQ — Control Plane',
+    faviconUrl: owner?.favicon_url || '',
   });
 
   useEffect(() => {
@@ -43,14 +46,17 @@ export const HQProfileSection: React.FC<HQProfileSectionProps> = ({ owner, onRef
         avatarUrl: owner.avatar_url || '',
         companyName: owner.company_name || 'OneCampusOS HQ',
         companyLogoUrl: owner.company_logo_url || '',
+        siteTitle: owner.site_title || 'OneCampusOS HQ — Control Plane',
+        faviconUrl: owner.favicon_url || '',
       });
     }
   }, [owner]);
 
-  const handleImageUpload = async (file: File | undefined, target: 'avatarUrl' | 'companyLogoUrl') => {
+  const handleImageUpload = async (file: File | undefined, target: 'avatarUrl' | 'companyLogoUrl' | 'faviconUrl') => {
     if (!file) return;
     try {
-      const optimized = await optimizeImage(file, { maxWidth: 400, maxHeight: 400, quality: 0.85 });
+      const dims = target === 'faviconUrl' ? { maxWidth: 128, maxHeight: 128, quality: 0.9 } : { maxWidth: 400, maxHeight: 400, quality: 0.85 };
+      const optimized = await optimizeImage(file, dims);
       setProfileForm((prev) => ({ ...prev, [target]: optimized.dataUrl }));
     } catch {
       showToast({ type: 'danger', title: 'Image Error', message: 'Could not process the selected image.' });
@@ -67,6 +73,8 @@ export const HQProfileSection: React.FC<HQProfileSectionProps> = ({ owner, onRef
         avatarUrl: profileForm.avatarUrl || null,
         companyName: profileForm.companyName,
         companyLogoUrl: profileForm.companyLogoUrl || null,
+        siteTitle: profileForm.siteTitle || null,
+        faviconUrl: profileForm.faviconUrl || null,
       });
       showToast({
         type: 'success',
@@ -272,6 +280,58 @@ export const HQProfileSection: React.FC<HQProfileSectionProps> = ({ owner, onRef
                   onChange={(e) => setProfileForm({ ...profileForm, companyName: e.target.value })}
                   required
                 />
+
+                <Input
+                  label="HQ Browser Site Title (Tab Title)"
+                  placeholder="OneCampusOS HQ — Control Plane"
+                  value={profileForm.siteTitle}
+                  onChange={(e) => setProfileForm({ ...profileForm, siteTitle: e.target.value })}
+                />
+
+                <div className="p-3.5 rounded-[4px] bg-slate-50 border border-slate-200 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-[4px] bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+                      <img
+                        src={profileForm.faviconUrl || '/onecampus-favicon.svg'}
+                        alt="HQ Favicon Preview"
+                        className="w-6 h-6 object-contain"
+                      />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">HQ Browser Favicon</p>
+                      <p className="text-[11px] text-slate-500">Shown in the browser tab for your HQ control plane.</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <input
+                      ref={faviconInputRef}
+                      type="file"
+                      accept="image/png,image/svg+xml,image/x-icon,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => void handleImageUpload(e.target.files?.[0], 'faviconUrl')}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      leftIcon={<Upload size={13} />}
+                      onClick={() => faviconInputRef.current?.click()}
+                    >
+                      Upload Favicon
+                    </Button>
+                    {profileForm.faviconUrl && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setProfileForm((p) => ({ ...p, faviconUrl: '' }))}
+                        className="text-rose-600"
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+                </div>
 
                 <div className="pt-3 border-t border-slate-100 flex justify-end">
                   <Button

@@ -222,9 +222,10 @@ export const StudentsView: React.FC = () => {
     // Permanently wipe all associated database records for this student (ideal for dummy/test accounts)
     try {
       await Promise.allSettled([
-        supabase.from('ledger_entries').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
-        supabase.from('receipts').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
-        supabase.from('exam_scores').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
+        supabase.from('students').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
+        supabase.from('student_ledgers').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
+        supabase.from('official_receipts').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
+        supabase.from('course_scores').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
         supabase.from('bank_transfer_submissions').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
       ]);
     } catch {
