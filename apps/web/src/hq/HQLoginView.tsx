@@ -20,19 +20,19 @@ export const HQLoginView: React.FC<HQLoginViewProps> = ({ onLogin, loading }) =>
   return (
     <div className="min-h-screen w-full flex bg-white font-sans">
       <div
-        style={{ background: 'linear-gradient(180deg, #093322 0%, #052015 100%)' }}
+        style={{ background: 'linear-gradient(180deg, #0D0A1A 0%, #1E1145 100%)' }}
         className="hidden lg:flex w-1/2 relative items-center justify-center p-12 overflow-hidden select-none"
       >
         <div className="max-w-md flex flex-col justify-between h-full py-8 text-white">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[4px] bg-white flex items-center justify-center text-[#0F7640] shadow-md shrink-0">
+            <div className="w-10 h-10 rounded-[4px] bg-white flex items-center justify-center text-[#6D28D9] shadow-md shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <span className="text-xl font-extrabold tracking-wider uppercase block leading-none">
                 OneCampusOS
               </span>
-              <span className="text-[11px] text-emerald-200 block mt-1">
+              <span className="text-[11px] text-violet-200 block mt-1">
                 School Management Platform
               </span>
             </div>
@@ -42,10 +42,10 @@ export const HQLoginView: React.FC<HQLoginViewProps> = ({ onLogin, loading }) =>
             <h2 className="text-3xl font-extrabold tracking-tight leading-tight">
               Manage all your institutions in one place.
             </h2>
-            <p className="text-sm text-emerald-100/85 leading-relaxed">
+            <p className="text-sm text-violet-100/85 leading-relaxed">
               Launch and manage dedicated portals for colleges, polytechnics, universities, and private schools from a unified dashboard.
             </p>
-            <div className="space-y-3 pt-2 text-xs text-emerald-100/80">
+            <div className="space-y-3 pt-2 text-xs text-violet-100/80">
               <div className="flex items-center gap-2.5">
                 <Building2 className="w-4 h-4 text-[#13A348] shrink-0" />
                 <span>Fast school onboarding with custom branding and domains.</span>
@@ -57,7 +57,7 @@ export const HQLoginView: React.FC<HQLoginViewProps> = ({ onLogin, loading }) =>
             </div>
           </div>
 
-          <div className="border-t border-white/10 pt-4 text-xs text-emerald-100/60">
+          <div className="border-t border-white/10 pt-4 text-xs text-violet-100/60">
             &copy; {new Date().getFullYear()} OneCampusOS
           </div>
         </div>
@@ -93,7 +93,7 @@ export const HQLoginView: React.FC<HQLoginViewProps> = ({ onLogin, loading }) =>
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full h-9 px-3 pr-9 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640] focus:border-[#0F7640]"
+                  className="w-full h-9 px-3 pr-9 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9] focus:border-[#6D28D9]"
                 />
                 <button
                   type="button"
@@ -108,7 +108,7 @@ export const HQLoginView: React.FC<HQLoginViewProps> = ({ onLogin, loading }) =>
             <Button
               type="submit"
               isLoading={loading}
-              className="w-full h-10 text-sm bg-[#0F7640] hover:bg-[#093322]"
+              className="w-full h-10 text-sm bg-[#6D28D9] hover:bg-[#5B21B6]"
             >
               Sign In
             </Button>

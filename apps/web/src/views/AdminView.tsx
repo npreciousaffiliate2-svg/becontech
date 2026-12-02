@@ -251,6 +251,15 @@ export const AdminView: React.FC = () => {
       webhook_secret: '',
     },
     {
+      id: 'gw_bank_transfer_bethsaida',
+      college_id: 'bethsaida',
+      gateway_type: 'payment_bank_transfer',
+      provider: 'Direct Bank Transfer (Receipt Upload)',
+      is_enabled: false,
+      environment: 'LIVE',
+      extra_config: { accounts: [] },
+    },
+    {
       id: 'gw_remita_bethsaida',
       college_id: 'bethsaida',
       gateway_type: 'payment_remita',
@@ -391,6 +400,33 @@ export const AdminView: React.FC = () => {
   };
 
   const handleTestGateway = (gw: IntegrationGatewaySetting) => {
+    if (gw.gateway_type === 'payment_bank_transfer') {
+      const accounts = Array.isArray(gw.extra_config?.accounts) ? gw.extra_config.accounts : [];
+      if (accounts.length === 0) {
+        showToast({
+          type: 'warning',
+          title: 'No Bank Account Added',
+          message: 'Add at least one school bank account so students can transfer fees and upload receipts.',
+        });
+        return;
+      }
+      if (!gw.is_enabled) {
+        showToast({
+          type: 'warning',
+          title: 'Bank Transfer Disabled',
+          message: 'Bank account details are saved, but Direct Bank Transfer is toggled off.',
+        });
+        return;
+      }
+      recordAudit('INTEGRATION_GATEWAY_TESTED', 'SYSTEM_GATEWAY', gw.provider);
+      showToast({
+        type: 'success',
+        title: 'Direct Bank Transfer Active',
+        message: `${accounts.length} school bank account${accounts.length > 1 ? 's' : ''} ready for student fee transfers and receipt uploads.`,
+      });
+      return;
+    }
+
     if (gw.gateway_type === 'payment_paystack') {
       if (!gw.public_key) {
         showToast({
@@ -2484,6 +2520,158 @@ export const AdminView: React.FC = () => {
               </div>
             </div>
 
+            {/* Direct Bank Transfer Account Manager (No API keys needed) */}
+            {editingGateway.gateway_type === 'payment_bank_transfer' ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="font-bold text-slate-900 block">School Bank Accounts</label>
+                    <p className="text-[11px] text-slate-500">
+                      Students will see these accounts at checkout and upload their bank transfer receipt for Bursary approval.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      const prevAccounts = Array.isArray(editingGateway.extra_config?.accounts)
+                        ? editingGateway.extra_config.accounts
+                        : [];
+                      setEditingGateway({
+                        ...editingGateway,
+                        extra_config: {
+                          ...(editingGateway.extra_config || {}),
+                          accounts: [
+                            ...prevAccounts,
+                            {
+                              id: `acct-${Date.now()}`,
+                              bankName: '',
+                              accountName: '',
+                              accountNumber: '',
+                              instructions: 'Include your Matric Number or Full Name as transfer narration.',
+                            },
+                          ],
+                        },
+                      });
+                    }}
+                  >
+                    + Add Bank Account
+                  </Button>
+                </div>
+
+                {(() => {
+                  const accounts: Array<{
+                    id: string;
+                    bankName: string;
+                    accountName: string;
+                    accountNumber: string;
+                    instructions?: string;
+                  }> = Array.isArray(editingGateway.extra_config?.accounts)
+                    ? editingGateway.extra_config.accounts
+                    : [];
+
+                  if (accounts.length === 0) {
+                    return (
+                      <div className="p-4 border border-dashed border-slate-300 rounded-[4px] bg-slate-50 text-center space-y-2">
+                        <p className="text-xs font-semibold text-slate-700">No bank accounts added yet</p>
+                        <p className="text-[11px] text-slate-500">
+                          Click &ldquo;+ Add Bank Account&rdquo; above to add your school&apos;s official bank account(s).
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  const updateAcct = (idx: number, field: string, val: string) => {
+                    const next = accounts.map((a, i) => (i === idx ? { ...a, [field]: val } : a));
+                    setEditingGateway({
+                      ...editingGateway,
+                      extra_config: { ...(editingGateway.extra_config || {}), accounts: next },
+                    });
+                  };
+
+                  const removeAcct = (idx: number) => {
+                    const next = accounts.filter((_, i) => i !== idx);
+                    setEditingGateway({
+                      ...editingGateway,
+                      extra_config: { ...(editingGateway.extra_config || {}), accounts: next },
+                    });
+                  };
+
+                  return (
+                    <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                      {accounts.map((acct, idx) => (
+                        <div
+                          key={acct.id || idx}
+                          className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                              Bank Account #{idx + 1}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeAcct(idx)}
+                              className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-semibold text-slate-700 block">Bank Name</label>
+                              <input
+                                type="text"
+                                value={acct.bankName}
+                                onChange={(e) => updateAcct(idx, 'bankName', e.target.value)}
+                                placeholder="e.g. Zenith Bank, GTBank, Access Bank"
+                                className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                                required
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-[11px] font-semibold text-slate-700 block">Account Number</label>
+                              <input
+                                type="text"
+                                value={acct.accountNumber}
+                                onChange={(e) => updateAcct(idx, 'accountNumber', e.target.value)}
+                                placeholder="e.g. 1012345678"
+                                className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                                required
+                              />
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-slate-700 block">Account Name</label>
+                            <input
+                              type="text"
+                              value={acct.accountName}
+                              onChange={(e) => updateAcct(idx, 'accountName', e.target.value)}
+                              placeholder="e.g. Bethsaida College of Health Technology"
+                              className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                              required
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-slate-700 block">
+                              Purpose / Payment Instructions (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              value={acct.instructions || ''}
+                              onChange={(e) => updateAcct(idx, 'instructions', e.target.value)}
+                              placeholder="e.g. For Tuition & Acceptance Fees — include Matric No. in narration"
+                              className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : (
+              <>
             {/* Public Key / Client ID (For payment & UseOneID gateways) */}
             {(editingGateway.gateway_type.startsWith('payment') ||
               editingGateway.gateway_type.startsWith('identity')) && (
@@ -2584,6 +2772,8 @@ export const AdminView: React.FC = () => {
                   />
                 </div>
               </div>
+            )}
+              </>
             )}
 
             <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">

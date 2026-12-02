@@ -137,7 +137,13 @@ const HQShell: React.FC = () => {
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.title = 'OneCampusOS HQ — Control Plane';
+      document.documentElement.setAttribute('data-hq-brand', 'true');
     }
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.documentElement.removeAttribute('data-hq-brand');
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -402,7 +408,7 @@ const HQShell: React.FC = () => {
       <aside
         style={{
           width: isCollapsed ? '68px' : '260px',
-          background: 'linear-gradient(180deg, #093322 0%, #052015 100%)',
+          background: 'linear-gradient(180deg, #0D0A1A 0%, #1E1145 100%)',
         }}
         className={`fixed inset-y-0 left-0 z-40 flex flex-col justify-between text-white transition-all duration-200 select-none border-r border-white/10 ${
           isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
@@ -419,7 +425,7 @@ const HQShell: React.FC = () => {
                     className="w-8 h-8 rounded-[4px] bg-white object-contain p-0.5 shrink-0 shadow-sm"
                   />
                 ) : (
-                  <div className="w-8 h-8 rounded-[4px] bg-white text-[#0F7640] flex items-center justify-center shrink-0 shadow-sm">
+                  <div className="w-8 h-8 rounded-[4px] bg-white text-[#6D28D9] flex items-center justify-center shrink-0 shadow-sm">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                 )}
@@ -427,7 +433,7 @@ const HQShell: React.FC = () => {
                   <span className="text-sm font-extrabold tracking-wider uppercase text-white block leading-tight truncate">
                     {companyName}
                   </span>
-                  <span className="text-[11px] text-emerald-200/80 block truncate">
+                  <span className="text-[11px] text-violet-200/80 block truncate">
                     Control Plane
                   </span>
                 </div>
@@ -439,14 +445,14 @@ const HQShell: React.FC = () => {
                 className="w-8 h-8 mx-auto rounded-[4px] bg-white object-contain p-0.5"
               />
             ) : (
-              <div className="w-8 h-8 mx-auto rounded-[4px] bg-white text-[#0F7640] flex items-center justify-center">
+              <div className="w-8 h-8 mx-auto rounded-[4px] bg-white text-[#6D28D9] flex items-center justify-center">
                 <ShieldCheck className="w-4 h-4" />
               </div>
             )}
             <button
               type="button"
               onClick={() => setIsMobileOpen(false)}
-              className="lg:hidden text-emerald-200 hover:text-white"
+              className="lg:hidden text-violet-200 hover:text-white"
             >
               <X size={18} />
             </button>
@@ -456,7 +462,7 @@ const HQShell: React.FC = () => {
             {navGroups.map((grp) => (
               <div key={grp.group} className="space-y-1">
                 {!isCollapsed && (
-                  <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-emerald-200/60">
+                  <p className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-violet-200/60">
                     {grp.group}
                   </p>
                 )}
@@ -476,11 +482,11 @@ const HQShell: React.FC = () => {
                       } py-2.5 rounded-[4px] text-[14.5px] font-medium transition-colors cursor-pointer ${
                         active
                           ? 'bg-white/[0.12] text-white font-semibold'
-                          : 'text-emerald-100/85 hover:bg-white/[0.06] hover:text-white'
+                          : 'text-violet-100/85 hover:bg-white/[0.06] hover:text-white'
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
-                        <span className={active ? 'text-white' : 'text-emerald-200/80'}>{item.icon}</span>
+                        <span className={active ? 'text-white' : 'text-violet-200/80'}>{item.icon}</span>
                         {!isCollapsed && <span className="truncate">{item.label}</span>}
                       </span>
                       {!isCollapsed && item.badge !== undefined && item.badge > 0 && (
@@ -500,7 +506,7 @@ const HQShell: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsCollapsed((v) => !v)}
-            className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-[4px] bg-white/[0.06] hover:bg-white/[0.12] text-sm font-medium text-emerald-100 cursor-pointer"
+            className="hidden lg:flex w-full items-center justify-center gap-2 px-3 py-2 rounded-[4px] bg-white/[0.06] hover:bg-white/[0.12] text-sm font-medium text-violet-100 cursor-pointer"
           >
             {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
             {!isCollapsed && <span>Collapse</span>}
@@ -534,7 +540,7 @@ const HQShell: React.FC = () => {
             <div className="flex items-center gap-2 text-[13px] text-slate-500 truncate">
               <span className="font-semibold text-slate-900">{companyName}</span>
               <span>/</span>
-              <span className="font-semibold text-[#0F7640]">{currentNav.label}</span>
+              <span className="font-semibold text-[#6D28D9]">{currentNav.label}</span>
             </div>
           </div>
 
@@ -552,7 +558,7 @@ const HQShell: React.FC = () => {
             <Button
               variant="primary"
               size="sm"
-              className="bg-[#0F7640] hover:bg-[#093322]"
+              className="bg-[#6D28D9] hover:bg-[#5B21B6]"
               onClick={() => {
                 setLeadToConvert(null);
                 setShowProvisionModal(true);
@@ -575,7 +581,7 @@ const HQShell: React.FC = () => {
                     className="w-8 h-8 rounded-[4px] object-cover border border-slate-200 shrink-0"
                   />
                 ) : (
-                  <div className="w-8 h-8 rounded-[4px] bg-[#0F7640] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                  <div className="w-8 h-8 rounded-[4px] bg-[#6D28D9] text-white flex items-center justify-center text-xs font-bold shrink-0">
                     {getInitials(owner?.full_name)}
                   </div>
                 )}

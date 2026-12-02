@@ -1070,7 +1070,7 @@ export const TimetableView: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight">Timetables & Class Schedules</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Harmattan Semester 2026/2027 • Lecture Master Grid • Laboratory Practicals • Facility Collision Detector
+            First Semester 2026/2027 • Lecture Master Grid • Laboratory Practicals • Facility Collision Detector
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -1688,7 +1688,7 @@ export const TimetableView: React.FC = () => {
                 {schoolProfile?.campusAddress || ''}
               </p>
               <div className="mt-2 inline-block px-3 py-1 bg-emerald-50 rounded-[4px] text-xs font-bold text-[#0F7640] border border-emerald-200 uppercase">
-                OFFICIAL MASTER LECTURE TIMETABLE • HARMATTAN SEMESTER 2026/2027
+                OFFICIAL MASTER LECTURE TIMETABLE • FIRST SEMESTER 2026/2027
               </div>
             </div>
 
@@ -1743,14 +1743,14 @@ export const TimetableView: React.FC = () => {
               onClick={() => {
                 printInstitutionalDocument({
                   title: 'Official Master Lecture Timetable',
-                  badgeText: `OFFICIAL MASTER LECTURE TIMETABLE • ${schoolProfile?.activeSemester?.toUpperCase() || 'HARMATTAN'} SEMESTER ${schoolProfile?.activeSession || '2026/2027'}`,
+                  badgeText: `OFFICIAL MASTER LECTURE TIMETABLE • ${schoolProfile?.activeSemester?.toUpperCase() || 'FIRST'} SEMESTER ${schoolProfile?.activeSession || '2026/2027'}`,
                   referenceNo: `${schoolProfile?.institutionAcronym || 'SCH'}/TT/${schoolProfile?.activeSession?.split('/')[0] || '2026'}/MASTER`,
                   orientation: 'landscape',
                   schoolProfile,
                   officeSubtitle: 'College Timetable & Academic Scheduling Committee',
                   metaItems: [
                     { label: 'Academic Session', value: schoolProfile?.activeSession || '2026/2027', highlight: true },
-                    { label: 'Semester', value: schoolProfile?.activeSemester || 'Harmattan' },
+                    { label: 'Semester', value: schoolProfile?.activeSemester || 'First Semester' },
                     { label: 'Scheduled Slots', value: `${schedules.length} Active Lecture & Lab Sessions`, highlight: true },
                     { label: 'Clash Detection', value: '0 Venue / Faculty Clashes' },
                   ],

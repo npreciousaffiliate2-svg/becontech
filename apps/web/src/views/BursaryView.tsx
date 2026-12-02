@@ -36,13 +36,51 @@ import {
   Eye,
   Edit2,
   Trash2,
+  Upload,
+  Copy,
+  ExternalLink,
+  XCircle,
 } from 'lucide-react';
 import { formatNaira, nairaToKobo, FeeCategory, PaymentMethod } from '@campusone/contracts';
 import { exportToCsv, printInstitutionalDocument } from '../utils/documentExport.ts';
 import { PersonAvatar, pluralize } from '../components/common/PersonAvatar.tsx';
+import { sendSchoolTemplateEmail } from '../lib/schoolEmailClient.ts';
 
 /* ─── TYPES ─── */
-type BursaryTab = 'ledger' | 'receipts' | 'structure' | 'debtors' | 'reconciliation';
+type BursaryTab = 'ledger' | 'receipts' | 'transfers' | 'structure' | 'debtors' | 'reconciliation';
+
+interface BankAccountOption {
+  id: string;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  instructions?: string;
+}
+
+interface BankTransferSubmission {
+  id: string;
+  college_id: string;
+  student_id?: string | null;
+  matric_number: string;
+  student_name: string;
+  student_email?: string | null;
+  fee_category: string;
+  fee_title: string;
+  amount_kobo: number;
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+  depositor_name: string;
+  transfer_reference?: string | null;
+  receipt_url: string;
+  receipt_file_name?: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  rejection_reason?: string | null;
+  official_receipt_no?: string | null;
+  created_at: string;
+}
 
 interface DebtorRecord {
   id: string;
@@ -117,9 +155,10 @@ export const BursaryView: React.FC = () => {
   const resolveTab = (tabStr?: string | null): BursaryTab => {
     if (isStudent) {
       if (tabStr === 'receipts') return 'receipts';
+      if (tabStr === 'transfers') return 'transfers';
       return 'ledger';
     }
-    if (tabStr && ['ledger', 'receipts', 'structure', 'debtors', 'reconciliation'].includes(tabStr)) {
+    if (tabStr && ['ledger', 'receipts', 'transfers', 'structure', 'debtors', 'reconciliation'].includes(tabStr)) {
       return tabStr as BursaryTab;
     }
     return 'ledger';
@@ -154,41 +193,88 @@ export const BursaryView: React.FC = () => {
   const [onlinePaymentAmount, setOnlinePaymentAmount] = useState('25000');
   const [onlinePaymentCategory, setOnlinePaymentCategory] = useState<FeeCategory>('tuition');
   const [selectedFeeItemId, setSelectedFeeItemId] = useState<string>('');
-  const [onlinePaymentGateway, setOnlinePaymentGateway] = useState<'paystack' | 'flutterwave' | 'remita'>('paystack');
+  const [onlinePaymentGateway, setOnlinePaymentGateway] = useState<'paystack' | 'flutterwave' | 'remita' | 'bank_transfer'>('paystack');
   const [enabledGateways, setEnabledGateways] = useState<{
     paystack: string;
     flutterwave: string;
     remita: string;
   }>({ paystack: '', flutterwave: '', remita: '' });
+  const [schoolBankAccounts, setSchoolBankAccounts] = useState<BankAccountOption[]>([]);
+  const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>('');
+  const [depositorName, setDepositorName] = useState<string>('');
+  const [transferReference, setTransferReference] = useState<string>('');
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [bankTransfers, setBankTransfers] = useState<BankTransferSubmission[]>([]);
+  const [loadingBankTransfers, setLoadingBankTransfers] = useState(false);
+  const [reviewingTransferId, setReviewingTransferId] = useState<string | null>(null);
+  const [previewTransfer, setPreviewTransfer] = useState<BankTransferSubmission | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
-  // Load ONLY payment gateways actually enabled by this school in Admin -> Integrations
+  const loadBankTransfers = async () => {
+    const cid = session?.collegeId || 'bethsaida';
+    setLoadingBankTransfers(true);
+    try {
+      let query = supabase
+        .from('bank_transfer_submissions')
+        .select('*')
+        .eq('college_id', cid)
+        .order('created_at', { ascending: false });
+      if (isStudent) {
+        query = query.eq('matric_number', userMatric);
+      }
+      const { data } = await query;
+      setBankTransfers(Array.isArray(data) ? (data as BankTransferSubmission[]) : []);
+    } catch {
+      // keep existing state
+    } finally {
+      setLoadingBankTransfers(false);
+    }
+  };
+
+  // Load ONLY payment gateways & bank accounts actually enabled by this school in Admin -> Integrations
   useEffect(() => {
     const cid = session?.collegeId || 'bethsaida';
     let cancelled = false;
-    supabase
-      .from('public_payment_gateways')
-      .select('gateway_type, public_key, is_enabled')
-      .eq('college_id', cid)
-      .then(({ data }) => {
-        if (cancelled) return;
-        const rows = Array.isArray(data) ? data : [];
-        const next = { paystack: '', flutterwave: '', remita: '' };
-        for (const r of rows) {
-          if (!r?.is_enabled) continue;
-          const pk = String(r.public_key || '').trim();
-          if (r.gateway_type === 'payment_paystack' && pk && !pk.startsWith('sk_')) next.paystack = pk;
-          if (r.gateway_type === 'payment_flutterwave' && pk && !pk.startsWith('FLWSECK')) next.flutterwave = pk;
-          if (r.gateway_type === 'payment_remita' && pk) next.remita = pk;
-        }
-        setEnabledGateways(next);
-        if (next.paystack) setOnlinePaymentGateway('paystack');
-        else if (next.flutterwave) setOnlinePaymentGateway('flutterwave');
-        else if (next.remita) setOnlinePaymentGateway('remita');
-      });
+    Promise.all([
+      supabase
+        .from('public_payment_gateways')
+        .select('gateway_type, public_key, is_enabled')
+        .eq('college_id', cid),
+      supabase.rpc('get_public_bank_accounts', { p_college_id: cid }),
+    ]).then(([gwRes, bankRes]) => {
+      if (cancelled) return;
+      const rows = Array.isArray(gwRes.data) ? gwRes.data : [];
+      const next = { paystack: '', flutterwave: '', remita: '' };
+      for (const r of rows) {
+        if (!r?.is_enabled) continue;
+        const pk = String(r.public_key || '').trim();
+        if (r.gateway_type === 'payment_paystack' && pk && !pk.startsWith('sk_')) next.paystack = pk;
+        if (r.gateway_type === 'payment_flutterwave' && pk && !pk.startsWith('FLWSECK')) next.flutterwave = pk;
+        if (r.gateway_type === 'payment_remita' && pk) next.remita = pk;
+      }
+      setEnabledGateways(next);
+
+      const bankData = bankRes.data as { enabled?: boolean; accounts?: BankAccountOption[] } | null;
+      const activeAccounts =
+        bankData?.enabled && Array.isArray(bankData.accounts)
+          ? bankData.accounts.filter((a) => a?.bankName && a?.accountNumber)
+          : [];
+      setSchoolBankAccounts(activeAccounts);
+      if (activeAccounts.length > 0) {
+        setSelectedBankAccountId(activeAccounts[0].id || '0');
+      }
+
+      if (next.paystack) setOnlinePaymentGateway('paystack');
+      else if (activeAccounts.length > 0) setOnlinePaymentGateway('bank_transfer');
+      else if (next.flutterwave) setOnlinePaymentGateway('flutterwave');
+      else if (next.remita) setOnlinePaymentGateway('remita');
+    });
+
+    void loadBankTransfers();
     return () => {
       cancelled = true;
     };
-  }, [session?.collegeId]);
+  }, [session?.collegeId, isStudent, userMatric]);
 
   // Dynamic Individual Fee Catalog (stored per-school in Supabase app_records)
   const [feeItems, setFeeItems] = useSharedRecords<SchoolFeeItem>('bursary.fee_items', []);
@@ -828,6 +914,99 @@ export const BursaryView: React.FC = () => {
       return;
     }
 
+    // ─── DIRECT BANK TRANSFER WITH RECEIPT UPLOAD ───
+    if (onlinePaymentGateway === 'bank_transfer') {
+      const pickedBank =
+        schoolBankAccounts.find((a, i) => (a.id || String(i)) === selectedBankAccountId) ||
+        schoolBankAccounts[0];
+      if (!pickedBank) {
+        showToast({
+          type: 'danger',
+          title: 'Bank Account Unavailable',
+          message: 'No school bank account is currently configured for direct transfer.',
+        });
+        return;
+      }
+      if (!depositorName.trim()) {
+        showToast({
+          type: 'warning',
+          title: 'Depositor Name Required',
+          message: 'Enter the full name on the bank account used to make the transfer.',
+        });
+        return;
+      }
+      if (!receiptFile) {
+        showToast({
+          type: 'warning',
+          title: 'Receipt Upload Required',
+          message: 'Upload a screenshot or PDF of your bank transfer receipt.',
+        });
+        return;
+      }
+
+      setIsProcessingPayment(true);
+      try {
+        const activeCid = session?.collegeId || 'bethsaida';
+        const safeExt = (receiptFile.name.split('.').pop() || 'png').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6);
+        const filePath = `${activeCid}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
+        const { error: uploadErr } = await supabase.storage
+          .from('payment-receipts')
+          .upload(filePath, receiptFile, { cacheControl: '3600', upsert: false });
+        if (uploadErr) throw new Error(uploadErr.message || 'Could not upload receipt file.');
+
+        const { data: pubUrlData } = supabase.storage.from('payment-receipts').getPublicUrl(filePath);
+        const receiptUrl = pubUrlData?.publicUrl || '';
+
+        const submissionId = `bt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const { error: insertErr } = await supabase.from('bank_transfer_submissions').insert({
+          id: submissionId,
+          college_id: activeCid,
+          student_id: payerId,
+          matric_number: userMatric,
+          student_name: payerName,
+          student_email: persona?.email || null,
+          fee_category: selectedFeeItem?.category || onlinePaymentCategory,
+          fee_title: selectedFeeItem?.title || onlinePaymentCategory.toUpperCase(),
+          amount_kobo: amountKobo,
+          bank_name: pickedBank.bankName,
+          account_number: pickedBank.accountNumber,
+          account_name: pickedBank.accountName,
+          depositor_name: depositorName.trim(),
+          transfer_reference: transferReference.trim() || null,
+          receipt_url: receiptUrl,
+          receipt_file_name: receiptFile.name,
+          status: 'PENDING',
+        });
+        if (insertErr) throw new Error(insertErr.message || 'Could not submit bank transfer receipt.');
+
+        recordAudit('BANK_TRANSFER_RECEIPT_SUBMITTED', 'BURSARY_TRANSFER', submissionId, {
+          amountKobo,
+          bankName: pickedBank.bankName,
+        });
+
+        setIsOnlinePayModalOpen(false);
+        setDepositorName('');
+        setTransferReference('');
+        setReceiptFile(null);
+        await loadBankTransfers();
+        handleTabChange('transfers');
+        showToast({
+          type: 'success',
+          title: 'Receipt Uploaded for Verification',
+          message: 'Your bank transfer receipt has been sent to the Bursary office. Your official receipt will be issued once verified.',
+        });
+      } catch (err: any) {
+        showToast({
+          type: 'danger',
+          title: 'Upload Failed',
+          message: err?.message || 'Could not submit your bank transfer receipt. Please try again.',
+        });
+      } finally {
+        setIsProcessingPayment(false);
+      }
+      return;
+    }
+
     if (onlinePaymentGateway !== 'paystack') {
       showToast({
         type: 'danger',
@@ -1396,6 +1575,117 @@ export const BursaryView: React.FC = () => {
     },
   ];
 
+  const pendingTransfersCount = useMemo(
+    () => bankTransfers.filter((t) => t.status === 'PENDING').length,
+    [bankTransfers]
+  );
+
+  const handleApproveBankTransfer = async (item: BankTransferSubmission) => {
+    setReviewingTransferId(item.id);
+    try {
+      const receipt = addLedgerPayment({
+        studentId: item.student_id || item.matric_number,
+        matricNumber: item.matric_number,
+        studentName: item.student_name,
+        amountKobo: item.amount_kobo,
+        category: (item.fee_category as FeeCategory) || 'tuition',
+        description: `${item.fee_title} — Direct Bank Transfer (${item.bank_name}${item.transfer_reference ? ` · Ref: ${item.transfer_reference}` : ''})`,
+        paymentMethod: 'bank_transfer_direct',
+        gatewayReference: item.transfer_reference || item.id,
+      });
+
+      const { error } = await supabase
+        .from('bank_transfer_submissions')
+        .update({
+          status: 'APPROVED',
+          reviewed_by: persona?.fullName || 'Bursary Officer',
+          reviewed_at: new Date().toISOString(),
+          official_receipt_no: receipt.receiptNumber,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', item.id)
+        .eq('college_id', session?.collegeId || 'bethsaida');
+
+      if (error) throw new Error(error.message);
+
+      if (item.student_email) {
+        void sendSchoolTemplateEmail(
+          'FEE_RECEIPT',
+          item.student_email,
+          {
+            studentName: item.student_name,
+            matricNumber: item.matric_number,
+            amountFormatted: formatNaira(item.amount_kobo),
+            feeTitle: item.fee_title,
+            receiptNumber: receipt.receiptNumber,
+            paymentMethod: `Bank Transfer (${item.bank_name})`,
+            paymentDate: new Date().toLocaleDateString('en-NG', { dateStyle: 'medium' }),
+          },
+          session?.collegeId || 'bethsaida'
+        );
+      }
+
+      recordAudit('BANK_TRANSFER_APPROVED', 'BURSARY_TRANSFER', item.id, {
+        receiptNo: receipt.receiptNumber,
+        amountKobo: item.amount_kobo,
+      });
+      setPreviewTransfer(null);
+      await loadBankTransfers();
+      setSelectedReceipt(receipt);
+      showToast({
+        type: 'success',
+        title: 'Transfer Approved & Receipt Issued',
+        message: `Official Receipt #${receipt.receiptNumber} issued and credited to ${item.student_name}.`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Approval Failed',
+        message: err?.message || 'Could not approve this bank transfer.',
+      });
+    } finally {
+      setReviewingTransferId(null);
+    }
+  };
+
+  const handleRejectBankTransfer = async (item: BankTransferSubmission) => {
+    setReviewingTransferId(item.id);
+    try {
+      const reason = rejectReason.trim() || 'Transfer could not be confirmed in the school bank statement.';
+      const { error } = await supabase
+        .from('bank_transfer_submissions')
+        .update({
+          status: 'REJECTED',
+          reviewed_by: persona?.fullName || 'Bursary Officer',
+          reviewed_at: new Date().toISOString(),
+          rejection_reason: reason,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', item.id)
+        .eq('college_id', session?.collegeId || 'bethsaida');
+
+      if (error) throw new Error(error.message);
+
+      recordAudit('BANK_TRANSFER_REJECTED', 'BURSARY_TRANSFER', item.id, { reason });
+      setPreviewTransfer(null);
+      setRejectReason('');
+      await loadBankTransfers();
+      showToast({
+        type: 'warning',
+        title: 'Bank Transfer Rejected',
+        message: 'The student has been notified with the rejection reason.',
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Action Failed',
+        message: err?.message || 'Could not reject this submission.',
+      });
+    } finally {
+      setReviewingTransferId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* ─── Page Header (Role-Scoped) ─── */}
@@ -1530,10 +1820,12 @@ export const BursaryView: React.FC = () => {
             ? [
                 { id: 'ledger', label: 'My Tuition Account' },
                 { id: 'receipts', label: 'My Payment Receipts' },
+                { id: 'transfers', label: 'Bank Transfers', badge: pendingTransfersCount > 0 ? pendingTransfersCount : undefined },
               ]
             : [
                 { id: 'ledger', label: 'Student Master Ledger' },
                 { id: 'receipts', label: 'Payment Receipts' },
+                { id: 'transfers', label: 'Bank Transfers', badge: pendingTransfersCount > 0 ? pendingTransfersCount : undefined },
                 { id: 'structure', label: 'Fee Schedules & Levies' },
                 { id: 'debtors', label: 'Debtors & Installments' },
                 { id: 'reconciliation', label: 'Bank Reconciliation' },
@@ -1617,6 +1909,234 @@ export const BursaryView: React.FC = () => {
             }
           />
         </Card>
+      )}
+
+      {/* ─── TAB 2B: DIRECT BANK TRANSFER RECEIPTS (Student & Bursary Verification) ─── */}
+      {activeTab === 'transfers' && (
+        <Card
+          header={
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
+              <div>
+                <span className="font-bold text-slate-900 block">
+                  {isStudent ? 'My Bank Transfer Receipts' : 'Bank Transfer Receipt Submissions'}
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {isStudent
+                    ? 'Track the verification status of bank transfers you uploaded.'
+                    : 'Verify uploaded bank transfer receipts and approve to automatically credit the student ledger and issue an official receipt.'}
+                </span>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loadingBankTransfers ? 'animate-spin' : ''}`} />}
+                onClick={() => void loadBankTransfers()}
+              >
+                Refresh
+              </Button>
+            </div>
+          }
+        >
+          {bankTransfers.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500 space-y-2">
+              <p className="font-semibold text-slate-700">No bank transfer receipts submitted yet.</p>
+              <p>
+                {isStudent
+                  ? 'Use "Pay Fees" and select Direct Bank Transfer to upload a payment receipt.'
+                  : 'Once students upload bank transfer receipts, they will appear here for Bursary verification.'}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    {!isStudent && <th className="py-2.5 px-3">Student</th>}
+                    <th className="py-2.5 px-3">Fee Item</th>
+                    <th className="py-2.5 px-3">Amount</th>
+                    <th className="py-2.5 px-3">School Bank</th>
+                    <th className="py-2.5 px-3">Depositor / Ref</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {bankTransfers.map((tr) => (
+                    <tr key={tr.id} className="hover:bg-slate-50/70">
+                      {!isStudent && (
+                        <td className="py-2.5 px-3">
+                          <div className="font-semibold text-slate-900">{tr.student_name}</div>
+                          <div className="text-[11px] text-slate-500">{tr.matric_number}</div>
+                        </td>
+                      )}
+                      <td className="py-2.5 px-3">
+                        <div className="font-semibold text-slate-900">{tr.fee_title}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {new Date(tr.created_at).toLocaleDateString('en-NG', { dateStyle: 'medium' })}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">
+                        {formatNaira(tr.amount_kobo)}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-medium text-slate-800">{tr.bank_name}</div>
+                        <div className="text-[11px] text-slate-500">{tr.account_number}</div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-medium text-slate-800">{tr.depositor_name}</div>
+                        {tr.transfer_reference && (
+                          <div className="text-[11px] text-slate-500">Ref: {tr.transfer_reference}</div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <Badge
+                          size="sm"
+                          variant={
+                            tr.status === 'APPROVED'
+                              ? 'success'
+                              : tr.status === 'REJECTED'
+                              ? 'danger'
+                              : 'warning'
+                          }
+                        >
+                          {tr.status === 'PENDING' ? 'Pending Review' : tr.status}
+                        </Badge>
+                        {tr.official_receipt_no && (
+                          <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">
+                            Receipt #{tr.official_receipt_no}
+                          </div>
+                        )}
+                        {tr.status === 'REJECTED' && tr.rejection_reason && (
+                          <div className="text-[10px] text-rose-600 mt-0.5 max-w-[200px]">
+                            {tr.rejection_reason}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={<Eye className="w-3.5 h-3.5" />}
+                          onClick={() => {
+                            setPreviewTransfer(tr);
+                            setRejectReason('');
+                          }}
+                        >
+                          {!isStudent && tr.status === 'PENDING' ? 'Verify' : 'View Receipt'}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* ─── MODAL: BANK TRANSFER RECEIPT VIEWER & BURSARY APPROVAL ─── */}
+      {previewTransfer && (
+        <Modal
+          isOpen={!!previewTransfer}
+          onClose={() => setPreviewTransfer(null)}
+          title="Bank Transfer Receipt Verification"
+          description={`${previewTransfer.student_name} (${previewTransfer.matric_number}) — ${formatNaira(previewTransfer.amount_kobo)}`}
+          size="lg"
+        >
+          <div className="space-y-4 text-xs text-slate-800">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-[4px]">
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Fee &amp; Amount</span>
+                <span className="font-bold text-slate-900">{previewTransfer.fee_title}</span>
+                <span className="block font-extrabold text-[#0F7640] text-sm mt-0.5">
+                  {formatNaira(previewTransfer.amount_kobo)}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Destination School Bank</span>
+                <span className="font-bold text-slate-900">{previewTransfer.bank_name}</span>
+                <span className="block text-slate-600">
+                  {previewTransfer.account_number} &middot; {previewTransfer.account_name}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Depositor Name</span>
+                <span className="font-semibold text-slate-900">{previewTransfer.depositor_name}</span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">Transfer Reference</span>
+                <span className="font-semibold text-slate-900">{previewTransfer.transfer_reference || 'Not provided'}</span>
+              </div>
+            </div>
+
+            <div className="border border-slate-200 rounded-[4px] bg-slate-50 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-900">Uploaded Payment Receipt</span>
+                <a
+                  href={previewTransfer.receipt_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F7640] hover:underline"
+                >
+                  Open Full File <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+              {previewTransfer.receipt_url.toLowerCase().endsWith('.pdf') ? (
+                <div className="p-6 text-center bg-white border border-slate-200 rounded-[4px] space-y-2">
+                  <FileText className="w-8 h-8 text-slate-400 mx-auto" />
+                  <p className="font-semibold text-slate-700">{previewTransfer.receipt_file_name || 'Receipt.pdf'}</p>
+                  <a
+                    href={previewTransfer.receipt_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#0F7640] text-white font-bold"
+                  >
+                    View PDF Receipt <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              ) : (
+                <img
+                  src={previewTransfer.receipt_url}
+                  alt="Uploaded bank transfer receipt"
+                  className="max-h-[380px] w-auto mx-auto rounded-[4px] border border-slate-200 object-contain bg-white"
+                />
+              )}
+            </div>
+
+            {!isStudent && previewTransfer.status === 'PENDING' && (
+              <div className="space-y-3 pt-2 border-t border-slate-200">
+                <Input
+                  label="Rejection Reason (Required only if rejecting)"
+                  placeholder="e.g. Amount does not match bank alert or receipt unclear"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                />
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    leftIcon={<XCircle className="w-3.5 h-3.5" />}
+                    isLoading={reviewingTransferId === previewTransfer.id}
+                    onClick={() => void handleRejectBankTransfer(previewTransfer)}
+                  >
+                    Reject Receipt
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="bg-[#0F7640] hover:bg-[#093322]"
+                    leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                    isLoading={reviewingTransferId === previewTransfer.id}
+                    onClick={() => void handleApproveBankTransfer(previewTransfer)}
+                  >
+                    Approve &amp; Issue Receipt
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </Modal>
       )}
 
       {/* ─── TAB 3: FEE SCHEDULES & LEVIES ─── */}
@@ -2192,7 +2712,7 @@ export const BursaryView: React.FC = () => {
                   <tbody className="divide-y divide-slate-100">
                     <tr>
                       <td className="py-2.5 px-2 font-medium text-slate-800">
-                        {selectedReceipt.description || `${schoolProfile?.activeSemester || 'Harmattan'} ${schoolProfile?.activeSession || '2026/2027'} Fee Settlement`}
+                        {selectedReceipt.description || `${schoolProfile?.activeSemester || 'First Semester'} ${schoolProfile?.activeSession || '2026/2027'} Fee Settlement`}
                       </td>
                       <td className="py-2.5 px-2 capitalize text-slate-600">
                         {selectedReceipt.category ? selectedReceipt.category.replace('_', ' ') : 'Tuition'}
@@ -2270,7 +2790,7 @@ export const BursaryView: React.FC = () => {
                         sn: 1,
                         description:
                           selectedReceipt.description ||
-                          `${schoolProfile?.activeSemester || 'Harmattan'} ${schoolProfile?.activeSession || '2026/2027'} Statutory Fee Settlement`,
+                          `${schoolProfile?.activeSemester || 'First Semester'} ${schoolProfile?.activeSession || '2026/2027'} Statutory Fee Settlement`,
                         category: categoryLabel,
                         amount: amountFormatted,
                       },
@@ -2409,12 +2929,14 @@ export const BursaryView: React.FC = () => {
               />
             </div>
 
-            {/* Dynamic Payment Channels (Only shows gateways enabled by this school) */}
+            {/* Dynamic Payment Channels (Only shows gateways & bank transfer enabled by this school) */}
             <div className="space-y-1.5">
               <label className="font-bold text-slate-900 block">Select Payment Channel:</label>
               {(() => {
+                const hasBankTransfer = schoolBankAccounts.length > 0;
                 const availableCount = [
                   Boolean(enabledGateways.paystack),
+                  hasBankTransfer,
                   Boolean(enabledGateways.flutterwave),
                   Boolean(enabledGateways.remita),
                 ].filter(Boolean).length;
@@ -2422,7 +2944,7 @@ export const BursaryView: React.FC = () => {
                 if (availableCount === 0) {
                   return (
                     <div className="p-3 bg-amber-50 border border-amber-200 rounded-[4px] text-xs text-amber-900">
-                      No online payment channel is currently enabled by your school. Please contact the Bursary office.
+                      No payment channel is currently enabled by your school. Please contact the Bursary office.
                     </div>
                   );
                 }
@@ -2447,6 +2969,28 @@ export const BursaryView: React.FC = () => {
                         </div>
                         <p className="text-[11px] text-slate-500">
                           Debit Card (Mastercard / Visa / Verve), USSD, or Bank Transfer
+                        </p>
+                      </button>
+                    )}
+
+                    {hasBankTransfer && (
+                      <button
+                        type="button"
+                        onClick={() => setOnlinePaymentGateway('bank_transfer')}
+                        className={`p-3 rounded-[4px] border text-left transition-colors ${
+                          onlinePaymentGateway === 'bank_transfer'
+                            ? 'bg-emerald-50/70 border-[#0F7640] text-slate-900 shadow-sm'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-bold text-xs">Direct Bank Transfer</span>
+                          <Badge variant={onlinePaymentGateway === 'bank_transfer' ? 'success' : 'neutral'} size="sm">
+                            UPLOAD RECEIPT
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          Transfer directly to the school&apos;s bank account and upload your receipt
                         </p>
                       </button>
                     )}
@@ -2499,15 +3043,121 @@ export const BursaryView: React.FC = () => {
               })()}
             </div>
 
+            {/* Direct Bank Transfer Account Details & Receipt Upload */}
+            {onlinePaymentGateway === 'bank_transfer' && schoolBankAccounts.length > 0 && (
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-[4px] space-y-3">
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+                    1. Transfer to School Bank Account
+                  </span>
+                  <div className="space-y-2">
+                    {schoolBankAccounts.map((acct, idx) => {
+                      const acctKey = acct.id || String(idx);
+                      const isPicked = selectedBankAccountId === acctKey || (!selectedBankAccountId && idx === 0);
+                      return (
+                        <div
+                          key={acctKey}
+                          onClick={() => setSelectedBankAccountId(acctKey)}
+                          className={`p-3 rounded-[4px] border cursor-pointer transition-colors ${
+                            isPicked
+                              ? 'bg-white border-[#0F7640] ring-1 ring-[#0F7640]'
+                              : 'bg-white/70 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900">{acct.bankName}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigator.clipboard?.writeText(acct.accountNumber);
+                                showToast({
+                                  type: 'success',
+                                  title: 'Account Number Copied',
+                                  message: `${acct.accountNumber} (${acct.bankName}) copied.`,
+                                });
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-[#0F7640] bg-emerald-50 border border-emerald-200 rounded-[4px] hover:bg-emerald-100 cursor-pointer"
+                            >
+                              <Copy className="w-3 h-3" />
+                              {acct.accountNumber}
+                            </button>
+                          </div>
+                          <p className="text-xs font-semibold text-slate-700 mt-1">{acct.accountName}</p>
+                          {acct.instructions && (
+                            <p className="text-[11px] text-slate-500 mt-1">{acct.instructions}</p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 pt-2 border-t border-slate-200">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+                    2. Upload Your Payment Receipt
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700 block">Depositor / Sender Name *</label>
+                      <input
+                        type="text"
+                        value={depositorName}
+                        onChange={(e) => setDepositorName(e.target.value)}
+                        placeholder="Name on sender bank account"
+                        className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700 block">Transfer Reference (Optional)</label>
+                      <input
+                        type="text"
+                        value={transferReference}
+                        onChange={(e) => setTransferReference(e.target.value)}
+                        placeholder="e.g. Session ID / Teller Ref"
+                        className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-700 block">
+                      Transfer Receipt (Image or PDF, max 10MB) *
+                    </label>
+                    <label className="flex items-center justify-between gap-3 p-3 bg-white border border-dashed border-slate-300 hover:border-[#0F7640] rounded-[4px] cursor-pointer transition-colors">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Upload className="w-4 h-4 text-[#0F7640] shrink-0" />
+                        <span className="text-xs text-slate-700 truncate font-medium">
+                          {receiptFile ? receiptFile.name : 'Click to choose transfer receipt (JPG, PNG, WebP, or PDF)'}
+                        </span>
+                      </div>
+                      <span className="px-2.5 py-1 text-[11px] font-bold bg-slate-100 text-slate-700 rounded-[4px] shrink-0">
+                        {receiptFile ? 'Change' : 'Browse'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,application/pdf"
+                        className="hidden"
+                        onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Confirmation Banner */}
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-[4px] text-xs space-y-1">
               <div className="font-bold text-[#0F7640] flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Instant Automated Clearance
+                {onlinePaymentGateway === 'bank_transfer'
+                  ? 'Bursary Receipt Verification'
+                  : 'Instant Automated Clearance'}
               </div>
               <p className="text-slate-600">
-                Payment is credited to your student fee record immediately. An official numbered receipt is
-                generated with an encrypted QR code for examination docket clearance.
+                {onlinePaymentGateway === 'bank_transfer'
+                  ? 'Once you upload your transfer receipt, the school Bursary verifies your bank alert and issues your official numbered receipt automatically.'
+                  : 'Payment is credited to your student fee record immediately. An official numbered receipt is generated with an encrypted QR code for examination docket clearance.'}
               </p>
               <div className="mt-2 pt-2 border-t border-emerald-200/60 flex items-center justify-between text-[11px] font-semibold text-slate-700">
                 <span>Total Payment:</span>
@@ -2530,7 +3180,9 @@ export const BursaryView: React.FC = () => {
                 isLoading={isProcessingPayment}
                 className="bg-[#0F7640] hover:bg-[#093322]"
               >
-                Pay {formatNaira(nairaToKobo(Number(String(onlinePaymentAmount || '0').replace(/,/g, '')) || 0))} Now
+                {onlinePaymentGateway === 'bank_transfer'
+                  ? `Submit ${formatNaira(nairaToKobo(Number(String(onlinePaymentAmount || '0').replace(/,/g, '')) || 0))} Receipt`
+                  : `Pay ${formatNaira(nairaToKobo(Number(String(onlinePaymentAmount || '0').replace(/,/g, '')) || 0))} Now`}
               </Button>
             </div>
           </form>

@@ -86,7 +86,7 @@ function wrapShell(
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
   <title>${esc(opts.heading)} — ${esc(brand.institutionName)}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
+<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
   <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color:#F1F5F9;padding:32px 16px;">
     <tr>
       <td align="center">

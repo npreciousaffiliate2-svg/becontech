@@ -187,7 +187,7 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
               <Button
                 size="sm"
                 variant={viewMode === 'table' ? 'primary' : 'secondary'}
-                className={viewMode === 'table' ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
+                className={viewMode === 'table' ? 'bg-[#6D28D9] hover:bg-[#5B21B6]' : ''}
                 leftIcon={<List size={13} />}
                 onClick={() => setViewMode('table')}
               >
@@ -196,7 +196,7 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
               <Button
                 size="sm"
                 variant={viewMode === 'cards' ? 'primary' : 'secondary'}
-                className={viewMode === 'cards' ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
+                className={viewMode === 'cards' ? 'bg-[#6D28D9] hover:bg-[#5B21B6]' : ''}
                 leftIcon={<LayoutGrid size={13} />}
                 onClick={() => setViewMode('cards')}
               >
@@ -204,7 +204,7 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
               </Button>
               <Button
                 size="sm"
-                className="bg-[#0F7640] hover:bg-[#093322]"
+                className="bg-[#6D28D9] hover:bg-[#5B21B6]"
                 leftIcon={<Plus size={13} />}
                 onClick={() => setShowModal(true)}
               >
@@ -410,7 +410,7 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
                   return (
                     <div className="flex items-center gap-2.5">
                       <div className="w-24 h-2 bg-slate-100 rounded-[4px] overflow-hidden">
-                        <div className="h-full bg-[#0F7640] rounded-[4px]" style={{ width: `${pct}%` }} />
+                        <div className="h-full bg-[#6D28D9] rounded-[4px]" style={{ width: `${pct}%` }} />
                       </div>
                       <Badge variant={pct === 100 ? 'success' : pct >= 50 ? 'warning' : 'neutral'} size="sm">
                         {pct}%
@@ -485,7 +485,7 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
             <Button type="button" variant="secondary" size="sm" onClick={() => setShowModal(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={saving}>
+            <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={saving}>
               Save Lead
             </Button>
           </div>

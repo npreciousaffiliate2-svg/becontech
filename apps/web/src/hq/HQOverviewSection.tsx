@@ -27,7 +27,7 @@ interface HQOverviewSectionProps {
   onNavigate: (route: 'schools' | 'pipeline' | 'billing' | 'domains' | 'health' | 'broadcasts' | 'audit') => void;
 }
 
-const DONUT_COLORS = ['#0F7640', '#1D4ED8', '#D97706', '#7C3AED', '#0E7490'];
+const DONUT_COLORS = ['#6D28D9', '#1D4ED8', '#D97706', '#7C3AED', '#0E7490'];
 
 export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
   snapshot,
@@ -116,7 +116,7 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Institutions</span>
-              <Building2 size={16} className="text-[#0F7640]" />
+              <Building2 size={16} className="text-[#6D28D9]" />
             </div>
             <p className="text-2xl font-extrabold text-slate-900">{summary.totalSchools}</p>
             <span className="text-[11px] text-emerald-700 font-medium block">{summary.activeSchools} active</span>
@@ -127,7 +127,7 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Total Students</span>
-              <Users size={16} className="text-[#0F7640]" />
+              <Users size={16} className="text-[#6D28D9]" />
             </div>
             <p className="text-2xl font-extrabold text-slate-900">{summary.totalStudents.toLocaleString()}</p>
             <span className="text-[11px] text-slate-500 block">Across all schools</span>
@@ -138,7 +138,7 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Portal Accounts</span>
-              <ShieldCheck size={16} className="text-[#0F7640]" />
+              <ShieldCheck size={16} className="text-[#6D28D9]" />
             </div>
             <p className="text-2xl font-extrabold text-slate-900">{summary.totalUsers.toLocaleString()}</p>
             <span className="text-[11px] text-slate-500 block">Admins, staff &amp; students</span>
@@ -149,7 +149,7 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">School Fee Volume</span>
-              <CreditCard size={16} className="text-[#0F7640]" />
+              <CreditCard size={16} className="text-[#6D28D9]" />
             </div>
             <p className="text-xl font-extrabold text-slate-900 truncate">{formatNaira(summary.totalRevenueKobo)}</p>
             <span className="text-[11px] text-slate-500 block">Verified receipts</span>
@@ -198,7 +198,7 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
               </div>
               <div className="flex items-center gap-4 text-[11px] font-medium text-slate-600">
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0F7640] inline-block" />
+                  <span className="w-2.5 h-2.5 rounded-[2px] bg-[#6D28D9] inline-block" />
                   Students
                 </span>
                 <span className="flex items-center gap-1.5">
@@ -233,7 +233,7 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
                           <span
                             className="w-2 h-2 rounded-[2px] shrink-0 transition-transform duration-200"
                             style={{
-                              backgroundColor: s.primary_color || '#0F7640',
+                              backgroundColor: s.primary_color || '#6D28D9',
                               transform: isHovered ? 'scale(1.3)' : 'scale(1)',
                             }}
                           />
@@ -246,7 +246,7 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
                       <div className="space-y-1.5">
                         <div className="w-full h-2.5 bg-slate-100 rounded-[4px] overflow-hidden">
                           <div
-                            className="h-full bg-[#0F7640] rounded-[4px]"
+                            className="h-full bg-[#6D28D9] rounded-[4px]"
                             style={{
                               width: chartsAnimated ? `${stuPct}%` : '0%',
                               transition: `width 780ms cubic-bezier(0.22, 1, 0.36, 1) ${idx * 70}ms`,
@@ -271,7 +271,7 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
                           <span>
                             Quota: <strong className="text-slate-900">{s.student_count} / {quotaMax.toLocaleString()}</strong>
                           </span>
-                          <span className="text-[#0F7640] font-semibold">Click to inspect &rarr;</span>
+                          <span className="text-[#6D28D9] font-semibold">Click to inspect &rarr;</span>
                         </div>
                       )}
                     </div>
@@ -455,7 +455,7 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
                       ) : (
                         <div
                           className="w-11 h-11 rounded-[4px] text-white font-extrabold text-xs flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: s.primary_color || '#0F7640' }}
+                          style={{ backgroundColor: s.primary_color || '#6D28D9' }}
                         >
                           {(s.institution_acronym || s.college_id).slice(0, 4).toUpperCase()}
                         </div>

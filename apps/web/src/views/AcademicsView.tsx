@@ -109,7 +109,7 @@ export const AcademicsView: React.FC = () => {
   // Broadsheet State
   const [broadsheetDept, setBroadsheetDept] = useState('CHE');
   const [broadsheetLevel, setBroadsheetLevel] = useState('100 Level');
-  const [broadsheetSemester, setBroadsheetSemester] = useState('Harmattan');
+  const [broadsheetSemester, setBroadsheetSemester] = useState('First Semester');
   const [isBroadsheetRatified, setIsBroadsheetRatified] = useState(true);
 
   // Broadsheet Data
@@ -178,17 +178,17 @@ export const AcademicsView: React.FC = () => {
 
   // Curriculum State
   const [curriculumCourses, setCurriculumCourses] = useSharedRecords<CurriculumCourse>('academics.courses', [
-    { code: 'CHE 101', title: 'Introduction to Primary Healthcare', departmentCode: 'CHE', departmentName: 'Community Health', level: '100 Level', semester: 'Harmattan', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Dr. K. Bello' },
-    { code: 'CHE 102', title: 'Community Diagnosis & Field Survey', departmentCode: 'CHE', departmentName: 'Community Health', level: '100 Level', semester: 'Harmattan', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Mrs. R. Ajayi' },
-    { code: 'CHE 201', title: 'Maternal & Child Health Clinicals', departmentCode: 'CHE', departmentName: 'Community Health', level: '200 Level', semester: 'Harmattan', creditUnits: 4, theoryHours: 2, practicalHours: 6, lecturer: 'Mr. D. Alabi' },
-    { code: 'CHE 301', title: 'Rural Healthcare Administration', departmentCode: 'CHE', departmentName: 'Community Health', level: '300 Level', semester: 'Harmattan', creditUnits: 3, theoryHours: 3, practicalHours: 0, lecturer: 'Nurse E. Okon' },
-    { code: 'MLT 101', title: 'Basic Clinical Chemistry & Laboratory Safety', departmentCode: 'MLT', departmentName: 'Medical Laboratory', level: '100 Level', semester: 'Harmattan', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Mr. O. Adebisi' },
-    { code: 'MLT 102', title: 'Medical Microbiology & Parasitology', departmentCode: 'MLT', departmentName: 'Medical Laboratory', level: '100 Level', semester: 'Harmattan', creditUnits: 4, theoryHours: 2, practicalHours: 6, lecturer: 'Dr. S. Nnamdi' },
-    { code: 'MLT 201', title: 'Haematology & Blood Transfusion Science', departmentCode: 'MLT', departmentName: 'Medical Laboratory', level: '200 Level', semester: 'Harmattan', creditUnits: 4, theoryHours: 2, practicalHours: 6, lecturer: 'Miss B. Eze' },
-    { code: 'PHT 101', title: 'Dispensing Principles & Pharmaceutical Calculations', departmentCode: 'PHT', departmentName: 'Pharmacy Technician', level: '100 Level', semester: 'Harmattan', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Pharm. F. Oladipo' },
-    { code: 'PHT 102', title: 'Pharmacology for Pharmacy Technicians', departmentCode: 'PHT', departmentName: 'Pharmacy Technician', level: '100 Level', semester: 'Harmattan', creditUnits: 4, theoryHours: 3, practicalHours: 3, lecturer: 'Pharm. T. Adele' },
-    { code: 'HIM 101', title: 'Medical Terminology & Anatomy for Health Records', departmentCode: 'HIM', departmentName: 'Health Information', level: '100 Level', semester: 'Harmattan', creditUnits: 3, theoryHours: 3, practicalHours: 0, lecturer: 'Mrs. T. Adeleke' },
-    { code: 'EHT 101', title: 'Principles of Environmental Sanitation & Hygiene', departmentCode: 'EHT', departmentName: 'Environmental Health', level: '100 Level', semester: 'Harmattan', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Sanitarian B. Ibrahim' },
+    { code: 'CHE 101', title: 'Introduction to Primary Healthcare', departmentCode: 'CHE', departmentName: 'Community Health', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Dr. K. Bello' },
+    { code: 'CHE 102', title: 'Community Diagnosis & Field Survey', departmentCode: 'CHE', departmentName: 'Community Health', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Mrs. R. Ajayi' },
+    { code: 'CHE 201', title: 'Maternal & Child Health Clinicals', departmentCode: 'CHE', departmentName: 'Community Health', level: '200 Level', semester: 'First Semester', creditUnits: 4, theoryHours: 2, practicalHours: 6, lecturer: 'Mr. D. Alabi' },
+    { code: 'CHE 301', title: 'Rural Healthcare Administration', departmentCode: 'CHE', departmentName: 'Community Health', level: '300 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 3, practicalHours: 0, lecturer: 'Nurse E. Okon' },
+    { code: 'MLT 101', title: 'Basic Clinical Chemistry & Laboratory Safety', departmentCode: 'MLT', departmentName: 'Medical Laboratory', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Mr. O. Adebisi' },
+    { code: 'MLT 102', title: 'Medical Microbiology & Parasitology', departmentCode: 'MLT', departmentName: 'Medical Laboratory', level: '100 Level', semester: 'First Semester', creditUnits: 4, theoryHours: 2, practicalHours: 6, lecturer: 'Dr. S. Nnamdi' },
+    { code: 'MLT 201', title: 'Haematology & Blood Transfusion Science', departmentCode: 'MLT', departmentName: 'Medical Laboratory', level: '200 Level', semester: 'First Semester', creditUnits: 4, theoryHours: 2, practicalHours: 6, lecturer: 'Miss B. Eze' },
+    { code: 'PHT 101', title: 'Dispensing Principles & Pharmaceutical Calculations', departmentCode: 'PHT', departmentName: 'Pharmacy Technician', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Pharm. F. Oladipo' },
+    { code: 'PHT 102', title: 'Pharmacology for Pharmacy Technicians', departmentCode: 'PHT', departmentName: 'Pharmacy Technician', level: '100 Level', semester: 'First Semester', creditUnits: 4, theoryHours: 3, practicalHours: 3, lecturer: 'Pharm. T. Adele' },
+    { code: 'HIM 101', title: 'Medical Terminology & Anatomy for Health Records', departmentCode: 'HIM', departmentName: 'Health Information', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 3, practicalHours: 0, lecturer: 'Mrs. T. Adeleke' },
+    { code: 'EHT 101', title: 'Principles of Environmental Sanitation & Hygiene', departmentCode: 'EHT', departmentName: 'Environmental Health', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Sanitarian B. Ibrahim' },
   ]);
 
   // Modal State for New Course
@@ -198,7 +198,7 @@ export const AcademicsView: React.FC = () => {
     title: '',
     departmentCode: 'CHE',
     level: '100 Level',
-    semester: 'Harmattan',
+    semester: 'First Semester',
     creditUnits: '3',
     theoryHours: '2',
     practicalHours: '3',
@@ -482,7 +482,7 @@ export const AcademicsView: React.FC = () => {
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-slate-600 font-semibold">Curriculum modules</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Harmattan & Rain</span>
+              <span className="text-[11px] text-slate-400">First & Second Semester</span>
             </div>
           </div>
         </Card>
@@ -539,7 +539,7 @@ export const AcademicsView: React.FC = () => {
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#13A348] font-semibold">Senate Ratified</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Harmattan semester diet</span>
+              <span className="text-[11px] text-slate-400">First Semester diet</span>
             </div>
           </div>
         </Card>
@@ -689,8 +689,8 @@ export const AcademicsView: React.FC = () => {
               <div className="w-36">
                 <Select
                   options={[
-                    { value: 'Harmattan', label: 'Harmattan Semester' },
-                    { value: 'Rain', label: 'Rain Semester' },
+                    { value: 'First Semester', label: 'First Semester' },
+                    { value: 'Second Semester', label: 'Second Semester' },
                   ]}
                   value={broadsheetSemester}
                   onChange={(val) => setBroadsheetSemester(val)}
@@ -1367,8 +1367,8 @@ export const AcademicsView: React.FC = () => {
             <Select
               label="Semester"
               options={[
-                { value: 'Harmattan', label: 'Harmattan' },
-                { value: 'Rain', label: 'Rain' },
+                { value: 'First Semester', label: 'First Semester' },
+                { value: 'Second Semester', label: 'Second Semester' },
               ]}
               value={newCourseForm.semester}
               onChange={(val) => setNewCourseForm({ ...newCourseForm, semester: val })}
@@ -1439,7 +1439,7 @@ export const AcademicsView: React.FC = () => {
 
               <Select
                 label="Semester"
-                options={(schoolProfile?.academicSemesters || ['Harmattan', 'Rain']).map((sem) => ({
+                options={(schoolProfile?.academicSemesters || ['First Semester', 'Second Semester']).map((sem) => ({
                   value: sem,
                   label: sem,
                 }))}

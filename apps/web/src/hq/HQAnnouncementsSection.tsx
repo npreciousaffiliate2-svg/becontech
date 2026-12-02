@@ -167,7 +167,7 @@ export const HQAnnouncementsSection: React.FC<HQAnnouncementsSectionProps> = ({
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{kpis.live}</p>
               <p className="text-[11px] text-emerald-700 font-medium mt-1">Visible in school dashboards</p>
             </div>
-            <div className="w-9 h-9 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center">
               <Radio size={18} />
             </div>
           </div>
@@ -243,7 +243,7 @@ export const HQAnnouncementsSection: React.FC<HQAnnouncementsSectionProps> = ({
           <Button
             size="sm"
             variant="primary"
-            className="bg-[#0F7640] hover:bg-[#093322]"
+            className="bg-[#6D28D9] hover:bg-[#5B21B6]"
             leftIcon={<Plus size={13} />}
             onClick={() => setShowModal(true)}
           >
@@ -379,7 +379,7 @@ export const HQAnnouncementsSection: React.FC<HQAnnouncementsSectionProps> = ({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search broadcast title or message..."
-                  className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
                 />
               </div>
             </div>
@@ -464,7 +464,7 @@ export const HQAnnouncementsSection: React.FC<HQAnnouncementsSectionProps> = ({
               value={form.body}
               onChange={(e) => setForm({ ...form, body: e.target.value })}
               placeholder="Write the message to display inside targeted School Admin dashboards..."
-              className="w-full p-2.5 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+              className="w-full p-2.5 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -507,7 +507,7 @@ export const HQAnnouncementsSection: React.FC<HQAnnouncementsSectionProps> = ({
                   form.severity === 'MAINTENANCE' || form.severity === 'BILLING'
                     ? 'bg-amber-50 border-amber-200 text-amber-900'
                     : form.severity === 'RELEASE'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    ? 'bg-violet-50 border-violet-200 text-violet-900'
                     : 'bg-blue-50 border-blue-200 text-blue-900'
                 }`}
               >
@@ -527,7 +527,7 @@ export const HQAnnouncementsSection: React.FC<HQAnnouncementsSectionProps> = ({
             <Button
               type="submit"
               size="sm"
-              className="bg-[#0F7640] hover:bg-[#093322]"
+              className="bg-[#6D28D9] hover:bg-[#5B21B6]"
               leftIcon={<Megaphone size={13} />}
               isLoading={saving}
             >

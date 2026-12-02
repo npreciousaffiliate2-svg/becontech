@@ -326,7 +326,7 @@ export const ReportsView: React.FC = () => {
       domainCategory: 'Financial',
       formats: ['Excel / XLSX', 'PDF Audit Report'],
       recordCount: 1840,
-      description: 'Bank settlement audit vs Paystack and Remita automated webhooks for {schoolProfile?.activeSemester || "Harmattan"} {schoolProfile?.activeSession || "2026/2027"}.',
+      description: 'Bank settlement audit vs Paystack and Remita automated webhooks for {schoolProfile?.activeSemester || "First Semester"} {schoolProfile?.activeSession || "2026/2027"}.',
       lastGenerated: '2026-11-13 09:00',
     },
     {
@@ -407,7 +407,7 @@ export const ReportsView: React.FC = () => {
         metaItems: [
           { label: 'Report Title', value: title, highlight: true },
           { label: 'Academic Session', value: schoolProfile?.activeSession || '2026/2027' },
-          { label: 'Active Semester', value: schoolProfile?.activeSemester || 'Harmattan' },
+          { label: 'Active Semester', value: schoolProfile?.activeSemester || 'First Semester' },
           { label: 'Compliance Standing', value: '100% Verified Current', highlight: true },
         ],
         tableColumns: [
@@ -775,7 +775,7 @@ export const ReportsView: React.FC = () => {
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#0F7640] font-semibold">Timestamped</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{schoolProfile?.activeSemester || "Harmattan"} {schoolProfile?.activeSession || "2026/2027"}</span>
+              <span className="text-[11px] text-slate-400">{schoolProfile?.activeSemester || "First Semester"} {schoolProfile?.activeSession || "2026/2027"}</span>
             </div>
           </div>
         </Card>

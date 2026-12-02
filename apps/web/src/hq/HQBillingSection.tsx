@@ -336,7 +336,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
               <Button
                 size="sm"
                 variant={subViewMode === 'table' ? 'primary' : 'secondary'}
-                className={subViewMode === 'table' ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
+                className={subViewMode === 'table' ? 'bg-[#6D28D9] hover:bg-[#5B21B6]' : ''}
                 leftIcon={<List size={13} />}
                 onClick={() => setSubViewMode('table')}
               >
@@ -345,7 +345,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
               <Button
                 size="sm"
                 variant={subViewMode === 'cards' ? 'primary' : 'secondary'}
-                className={subViewMode === 'cards' ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
+                className={subViewMode === 'cards' ? 'bg-[#6D28D9] hover:bg-[#5B21B6]' : ''}
                 leftIcon={<LayoutGrid size={13} />}
                 onClick={() => setSubViewMode('cards')}
               >
@@ -356,7 +356,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
           {tab === 'invoices' && (
             <Button
               size="sm"
-              className="bg-[#0F7640] hover:bg-[#093322]"
+              className="bg-[#6D28D9] hover:bg-[#5B21B6]"
               leftIcon={<Plus size={13} />}
               onClick={() => {
                 setInvForm({
@@ -374,7 +374,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
           {tab === 'plans' && (
             <Button
               size="sm"
-              className="bg-[#0F7640] hover:bg-[#093322]"
+              className="bg-[#6D28D9] hover:bg-[#5B21B6]"
               leftIcon={<Plus size={13} />}
               onClick={() => {
                 setPlanForm({
@@ -543,7 +543,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                     </div>
                     <div>
                       <span className="text-[11px] text-slate-500 block">Rate</span>
-                      <span className="font-bold text-[#0F7640] mt-0.5 block">{formatNaira(sub?.amount_kobo || 0)}</span>
+                      <span className="font-bold text-[#6D28D9] mt-0.5 block">{formatNaira(sub?.amount_kobo || 0)}</span>
                     </div>
                     <div>
                       <span className="text-[11px] text-slate-500 block">Cycle</span>
@@ -684,7 +684,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                     </div>
 
                     <div className="py-1">
-                      <p className="text-2xl font-extrabold text-[#0F7640] tracking-tight">
+                      <p className="text-2xl font-extrabold text-[#6D28D9] tracking-tight">
                         {formatNaira(p.price_kobo)}
                       </p>
                       <span className="text-[11px] text-slate-400">per {p.billing_cycle.toLowerCase()} cycle</span>
@@ -696,15 +696,15 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
 
                     <div className="pt-4 border-t border-slate-100 space-y-2.5 text-xs text-slate-700">
                       <div className="flex items-center gap-2">
-                        <Check size={14} className="text-[#0F7640] shrink-0" />
+                        <Check size={14} className="text-[#6D28D9] shrink-0" />
                         <span>Up to <strong>{p.max_students.toLocaleString()}</strong> enrolled students</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Check size={14} className="text-[#0F7640] shrink-0" />
+                        <Check size={14} className="text-[#6D28D9] shrink-0" />
                         <span>Up to <strong>{p.max_staff.toLocaleString()}</strong> staff &amp; admin accounts</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Check size={14} className={p.custom_domain_allowed ? 'text-[#0F7640] shrink-0' : 'text-slate-300 shrink-0'} />
+                        <Check size={14} className={p.custom_domain_allowed ? 'text-[#6D28D9] shrink-0' : 'text-slate-300 shrink-0'} />
                         <span>Custom domain: <strong>{p.custom_domain_allowed ? 'Included' : 'Not included'}</strong></span>
                       </div>
                     </div>
@@ -851,7 +851,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
             />
 
             <div className="pt-3 border-t border-slate-100 flex justify-end">
-              <Button type="submit" size="sm" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={savingGw}>
+              <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingGw}>
                 Save Keys
               </Button>
             </div>
@@ -923,7 +923,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
             <Button type="button" variant="secondary" size="sm" onClick={() => setSubModalSchool(null)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={savingSub}>
+            <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingSub}>
               Save Changes
             </Button>
           </div>
@@ -977,7 +977,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
             <Button type="button" variant="secondary" size="sm" onClick={() => setShowInvoiceModal(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={savingInv}>
+            <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingInv}>
               Issue Invoice
             </Button>
           </div>
@@ -1043,7 +1043,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
             <Button type="button" variant="secondary" size="sm" onClick={() => setShowPlanModal(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={savingPlan}>
+            <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingPlan}>
               Save Plan
             </Button>
           </div>

@@ -200,7 +200,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{kpis.verified}</p>
               <p className="text-[11px] text-emerald-700 font-medium mt-1">DNS &amp; SSL verified</p>
             </div>
-            <div className="w-9 h-9 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center">
               <CheckCircle2 size={18} />
             </div>
           </div>
@@ -444,7 +444,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                       value={domainSearch}
                       onChange={(e) => setDomainSearch(e.target.value)}
                       placeholder="Search institution or domain..."
-                      className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                      className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
                     />
                   </div>
                 </div>
@@ -504,7 +504,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                             <Button
                               size="sm"
                               variant="primary"
-                              className="bg-[#0F7640] hover:bg-[#093322]"
+                              className="bg-[#6D28D9] hover:bg-[#5B21B6]"
                               isLoading={verifyingId === s.college_id}
                               leftIcon={<RefreshCw size={12} />}
                               onClick={() => void handleVerifyDns(s)}
@@ -568,7 +568,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                   value={featureSearch}
                   onChange={(e) => setFeatureSearch(e.target.value)}
                   placeholder="Search institution or subdomain..."
-                  className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
                 />
               </div>
             </div>
@@ -624,7 +624,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                           <Button
                             size="sm"
                             variant="primary"
-                            className="bg-[#0F7640] hover:bg-[#093322]"
+                            className="bg-[#6D28D9] hover:bg-[#5B21B6]"
                             isLoading={isBulkBusy}
                             disabled={enabled.length === ALL_PLATFORM_MODULES.length}
                             leftIcon={<ShieldCheck size={13} />}
@@ -644,7 +644,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                       {/* Progress Bar */}
                       <div className="w-full h-1.5 bg-slate-100 rounded-[4px] overflow-hidden">
                         <div
-                          className="h-full bg-[#0F7640] transition-all duration-300"
+                          className="h-full bg-[#6D28D9] transition-all duration-300"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -678,7 +678,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                               </div>
                               <div
                                 className={`w-9 h-5 rounded-[4px] p-0.5 transition-colors flex items-center shrink-0 ${
-                                  active ? 'bg-[#0F7640] justify-end' : 'bg-slate-300 justify-start'
+                                  active ? 'bg-[#6D28D9] justify-end' : 'bg-slate-300 justify-start'
                                 }`}
                               >
                                 <span className="w-4 h-4 rounded-[4px] bg-white shadow-sm block" />
@@ -727,7 +727,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
             <Button
               type="submit"
               size="sm"
-              className="bg-[#0F7640] hover:bg-[#093322]"
+              className="bg-[#6D28D9] hover:bg-[#5B21B6]"
               isLoading={savingDomain}
             >
               Save Domain

@@ -401,7 +401,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
   <title>${escapeHtml(title)} — ${escapeHtml(institutionName)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     @page {
       size: A4 ${orientation};
@@ -415,7 +415,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
     html, body {
       margin: 0;
       padding: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       color: #0f172a;
       background: #ffffff;
       font-size: 11px;
@@ -696,7 +696,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
 
     <div class="audit-footer">
       <span>Official Institutional Record &bull; ${escapeHtml(institutionName)}</span>
-      <span>Session: ${escapeHtml(schoolProfile?.activeSession || '2026/2027')} (${escapeHtml(schoolProfile?.activeSemester || 'Harmattan')})</span>
+      <span>Session: ${escapeHtml(schoolProfile?.activeSession || '2026/2027')} (${escapeHtml(schoolProfile?.activeSemester || 'First Semester')})</span>
     </div>
   </div>
 </body>
@@ -730,7 +730,7 @@ export function printGraduationCertificate(options: PrintableGraduationCertifica
 <head>
   <meta charset="UTF-8" />
   <title> </title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     @page {
       size: A4 landscape;
@@ -746,7 +746,7 @@ export function printGraduationCertificate(options: PrintableGraduationCertifica
       padding: 0;
       width: 100%;
       height: 100%;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: #ffffff;
       color: #1e293b;
     }
@@ -1051,7 +1051,7 @@ export function printStudentIdCards(
 <head>
   <meta charset="UTF-8" />
   <title> </title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     @page {
       size: A4 portrait;
@@ -1065,7 +1065,7 @@ export function printStudentIdCards(
     body {
       margin: 0;
       padding: 12mm;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
       background: #ffffff;
       color: #0f172a;
     }

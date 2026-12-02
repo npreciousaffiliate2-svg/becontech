@@ -14,7 +14,7 @@ const VALID_INSTITUTION_TYPES = new Set([
 ]);
 
 const DEFAULT_PERIOD_BY_TYPE: Record<string, string> = {
-  HEALTH_COLLEGE: 'Harmattan Semester',
+  HEALTH_COLLEGE: 'First Semester',
   POLYTECHNIC: 'First Semester',
   UNIVERSITY: 'First Semester',
   SECONDARY_SCHOOL: 'First Term',
@@ -31,7 +31,7 @@ const LEVELS_BY_TYPE: Record<string, string[]> = {
 };
 
 const PERIODS_BY_TYPE: Record<string, string[]> = {
-  HEALTH_COLLEGE: ['Harmattan Semester', 'Rain Semester'],
+  HEALTH_COLLEGE: ['First Semester', 'Second Semester'],
   POLYTECHNIC: ['First Semester', 'Second Semester'],
   UNIVERSITY: ['First Semester', 'Second Semester'],
   SECONDARY_SCHOOL: ['First Term', 'Second Term', 'Third Term'],

@@ -401,7 +401,7 @@ export const DepartmentsView: React.FC = () => {
     departmentCode: 'CHE',
     creditUnits: '3',
     level: '100 Level',
-    semester: 'Harmattan Semester',
+    semester: 'First Semester',
     lecturer: 'Dr. K. Bello',
   });
 
@@ -458,7 +458,7 @@ export const DepartmentsView: React.FC = () => {
           code: `${newDeptForm.code.toUpperCase()} 101`,
           title: `Introduction to ${newDeptForm.name}`,
           units: 3,
-          semester: schoolProfile?.activeSemester || 'Harmattan Semester',
+          semester: schoolProfile?.activeSemester || 'First Semester',
           level: '100 Level',
           lecturer: `${newDeptForm.hodTitle} ${newDeptForm.hodName}`,
         },
@@ -1008,7 +1008,7 @@ export const DepartmentsView: React.FC = () => {
                   departmentCode: departments[0]?.code || 'CHE',
                   creditUnits: '3',
                   level: schoolProfile?.academicLevels[0] || '100 Level',
-                  semester: schoolProfile?.academicSemesters[0] || 'Harmattan Semester',
+                  semester: schoolProfile?.academicSemesters[0] || 'First Semester',
                   lecturer: facultyList[0]?.name || 'Dr. K. Bello',
                 });
                 setIsAddCourseOpen(true);
@@ -1598,7 +1598,7 @@ export const DepartmentsView: React.FC = () => {
                     departmentCode: departments[0]?.code || 'CHE',
                     creditUnits: '3',
                     level: schoolProfile?.academicLevels[0] || '100 Level',
-                    semester: schoolProfile?.academicSemesters[0] || 'Harmattan Semester',
+                    semester: schoolProfile?.academicSemesters[0] || 'First Semester',
                     lecturer: facultyList[0]?.name || 'Dr. K. Bello',
                   });
                   setIsAddCourseOpen(true);

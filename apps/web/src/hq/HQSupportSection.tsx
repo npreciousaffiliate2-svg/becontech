@@ -132,7 +132,7 @@ export const HQSupportSection: React.FC<HQSupportSectionProps> = ({ schools, tic
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{kpis.resolved}</p>
               <p className="text-[11px] text-emerald-700 font-medium mt-1">Completed support cases</p>
             </div>
-            <div className="w-9 h-9 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center">
               <CheckCircle2 size={18} />
             </div>
           </div>
@@ -282,7 +282,7 @@ export const HQSupportSection: React.FC<HQSupportSectionProps> = ({ schools, tic
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search ticket #, subject..."
-                  className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
                 />
               </div>
             </div>

@@ -513,7 +513,7 @@ export const DashboardView: React.FC = () => {
       matricNumber: currentPersona.matricNumber || 'CHE/2026/0014',
       department: currentPersona.department || 'Community Health Extension (CHEW)',
       level: '200 Level',
-      session: `${schoolProfile?.activeSession || '2026/2027'} ${schoolProfile?.activeSemester || 'Harmattan Semester'}`,
+      session: `${schoolProfile?.activeSession || '2026/2027'} ${schoolProfile?.activeSemester || 'First Semester'}`,
       status: 'Active Trainee (In Good Standing)',
       cgpa: 3.82,
       maxGpa: 4.00,
@@ -827,7 +827,7 @@ export const DashboardView: React.FC = () => {
                   <h2 className="text-base font-bold text-slate-900">
                     My Registered Courses & Assessment Scores
                   </h2>
-                  <p className="text-xs text-slate-500">{schoolProfile?.activeSemester || "Harmattan"} continuous assessment score tracking</p>
+                  <p className="text-xs text-slate-500">{schoolProfile?.activeSemester || "First Semester"} continuous assessment score tracking</p>
                 </div>
                 <Button
                   variant="secondary"
@@ -1020,7 +1020,7 @@ export const DashboardView: React.FC = () => {
         <div className="bg-gradient-to-r from-[#0F7640] to-[#093322] rounded-[4px] p-5 sm:p-6 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-0.5">
             <span className="text-xs text-emerald-200 font-medium block">
-              {[schoolProfile?.activeSession || '2026/2027', schoolProfile?.activeSemester || 'Harmattan Semester']
+              {[schoolProfile?.activeSession || '2026/2027', schoolProfile?.activeSemester || 'First Semester']
                 .filter(Boolean)
                 .join(' — ')}
             </span>
@@ -1364,7 +1364,7 @@ export const DashboardView: React.FC = () => {
       <div className="bg-gradient-to-r from-[#093322] to-[#0F7640] rounded-[4px] p-5 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <span className="text-xs text-emerald-200 font-medium block">
-            {[schoolProfile?.activeSession || '2026/2027', schoolProfile?.activeSemester || 'Harmattan Semester']
+            {[schoolProfile?.activeSession || '2026/2027', schoolProfile?.activeSemester || 'First Semester']
               .filter(Boolean)
               .join(' — ')}
           </span>

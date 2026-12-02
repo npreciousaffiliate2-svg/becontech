@@ -799,7 +799,7 @@ Deno.serve(async (req: Request) => {
       SECONDARY_SCHOOL: ['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6', 'JSS 1', 'JSS 2', 'JSS 3', 'SS 1', 'SS 2', 'SS 3'],
     };
     const periodsMap: Record<string, string[]> = {
-      HEALTH_COLLEGE: ['Harmattan Semester', 'Rain Semester'],
+      HEALTH_COLLEGE: ['First Semester', 'Second Semester'],
       POLYTECHNIC: ['First Semester', 'Second Semester'],
       UNIVERSITY: ['First Semester', 'Second Semester'],
       SECONDARY_SCHOOL: ['First Term', 'Second Term', 'Third Term'],

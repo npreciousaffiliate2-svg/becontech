@@ -152,7 +152,7 @@ export const HQTeamSection: React.FC<HQTeamSectionProps> = ({ owner, team, onRef
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{kpis.active}</p>
               <p className="text-[11px] text-emerald-700 font-medium mt-1">Verified HQ logins</p>
             </div>
-            <div className="w-9 h-9 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center">
               <UserCheck size={18} />
             </div>
           </div>
@@ -231,7 +231,7 @@ export const HQTeamSection: React.FC<HQTeamSectionProps> = ({ owner, team, onRef
             <Button
               variant="primary"
               size="sm"
-              className="bg-[#0F7640] hover:bg-[#093322]"
+              className="bg-[#6D28D9] hover:bg-[#5B21B6]"
               leftIcon={<UserPlus size={14} />}
               onClick={() => setShowAddModal(true)}
             >
@@ -349,7 +349,7 @@ export const HQTeamSection: React.FC<HQTeamSectionProps> = ({ owner, team, onRef
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search member name, email..."
-                  className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
                 />
               </div>
             </div>
@@ -461,7 +461,7 @@ export const HQTeamSection: React.FC<HQTeamSectionProps> = ({ owner, team, onRef
             <Button type="button" variant="secondary" onClick={() => setShowAddModal(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={adding}>
+            <Button type="submit" variant="primary" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={adding}>
               Add Member
             </Button>
           </div>

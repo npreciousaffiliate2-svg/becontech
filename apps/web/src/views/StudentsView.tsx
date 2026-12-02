@@ -407,7 +407,7 @@ export const StudentsView: React.FC = () => {
       academicStanding: 'Academic Warning',
       feesStatus: 'OVERDUE',
       status: 'PROBATION',
-      statusReason: 'CGPA below 2.00 benchmark after Harmattan results.',
+      statusReason: 'CGPA below 2.00 benchmark after First Semester results.',
       dateEnrolled: '2026-10-08',
     },
     {
@@ -866,7 +866,7 @@ export const StudentsView: React.FC = () => {
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-slate-600 font-semibold">{isStudent ? 'Community Health' : '5 Health depts'}</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{isStudent ? 'Matric CHE/2026/0014' : 'Harmattan session active'}</span>
+              <span className="text-[11px] text-slate-400">{isStudent ? 'Matric CHE/2026/0014' : 'First Semester session active'}</span>
             </div>
           </div>
         </Card>

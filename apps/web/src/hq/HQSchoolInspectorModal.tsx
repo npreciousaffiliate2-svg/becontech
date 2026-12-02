@@ -30,8 +30,8 @@ export const HQSchoolInspectorModal: React.FC<HQSchoolInspectorModalProps> = ({
     institutionName: '',
     institutionAcronym: '',
     institutionType: 'UNIVERSITY',
-    primaryColor: '#0F7640',
-    sidebarColor: '#093322',
+    primaryColor: '#6D28D9',
+    sidebarColor: '#0D0A1A',
     customDomain: '',
     maxStudents: '500',
     enabledModules: ALL_PLATFORM_MODULES.map((m) => m.id),
@@ -44,8 +44,8 @@ export const HQSchoolInspectorModal: React.FC<HQSchoolInspectorModalProps> = ({
       institutionName: school.institution_name || '',
       institutionAcronym: school.institution_acronym || '',
       institutionType: school.institution_type || 'UNIVERSITY',
-      primaryColor: school.primary_color || '#0F7640',
-      sidebarColor: school.sidebar_color || '#093322',
+      primaryColor: school.primary_color || '#6D28D9',
+      sidebarColor: school.sidebar_color || '#0D0A1A',
       customDomain: school.custom_domain || '',
       maxStudents: String(school.max_students || 500),
       enabledModules:
@@ -213,12 +213,12 @@ export const HQSchoolInspectorModal: React.FC<HQSchoolInspectorModalProps> = ({
                       onClick={() => toggleMod(mod.id)}
                       className={`px-3 py-2 rounded-[4px] border text-left text-xs font-medium transition-colors flex items-center justify-between ${
                         active
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          ? 'bg-violet-50 border-violet-200 text-violet-900'
                           : 'bg-slate-50 border-slate-200 text-slate-400'
                       }`}
                     >
                       <span className="truncate">{mod.label}</span>
-                      <span className={`w-2 h-2 rounded-[4px] ${active ? 'bg-[#0F7640]' : 'bg-slate-300'}`} />
+                      <span className={`w-2 h-2 rounded-[4px] ${active ? 'bg-[#6D28D9]' : 'bg-slate-300'}`} />
                     </button>
                   );
                 })}
@@ -265,7 +265,7 @@ export const HQSchoolInspectorModal: React.FC<HQSchoolInspectorModalProps> = ({
           <Button type="button" variant="secondary" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={saving}>
+          <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={saving}>
             Save Changes
           </Button>
         </div>

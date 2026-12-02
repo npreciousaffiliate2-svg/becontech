@@ -28,7 +28,7 @@ export const INSTITUTION_PROFILES: Record<InstitutionType, InstitutionProfileCon
     headTitle: 'Provost',
     studentIdLabel: 'Matriculation Number',
     periodLabel: 'Semester',
-    defaultPeriods: ['Harmattan Semester', 'Rain Semester'],
+    defaultPeriods: ['First Semester', 'Second Semester'],
     defaultLevels: ['100 Level', '200 Level', '300 Level', '400 Level'],
     showClinicalPostings: true,
     clinicalModuleLabel: 'Clinical Postings',

@@ -161,7 +161,7 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{kpis.active}</p>
               <p className="text-[11px] text-emerald-700 font-medium mt-1">Enabled portal logins</p>
             </div>
-            <div className="w-9 h-9 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center">
               <UserCheck size={18} />
             </div>
           </div>
@@ -331,7 +331,7 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search name, email, role..."
-                  className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
                 />
               </div>
             </div>
@@ -348,7 +348,7 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-[4px] bg-[#0F7640]/10 text-[#0F7640] flex items-center justify-center text-xs font-bold shrink-0">
+                        <div className="w-10 h-10 rounded-[4px] bg-[#6D28D9]/10 text-[#6D28D9] flex items-center justify-center text-xs font-bold shrink-0">
                           {getInitials(u.full_name)}
                         </div>
                         <div className="min-w-0">

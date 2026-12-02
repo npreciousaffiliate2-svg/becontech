@@ -95,7 +95,7 @@ export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
             ) : (
               <div
                 className="w-11 h-11 rounded-[4px] text-white font-extrabold text-xs flex items-center justify-center shrink-0"
-                style={{ backgroundColor: school.primary_color || '#0F7640' }}
+                style={{ backgroundColor: school.primary_color || '#6D28D9' }}
               >
                 {(school.institution_acronym || school.college_id).slice(0, 4).toUpperCase()}
               </div>
@@ -180,16 +180,16 @@ export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
                 <div className="flex items-center gap-2">
                   <span
                     className="w-4 h-4 rounded-[4px] border border-slate-200"
-                    style={{ backgroundColor: school.primary_color || '#0F7640' }}
+                    style={{ backgroundColor: school.primary_color || '#6D28D9' }}
                   />
-                  <span className="text-slate-600">Primary: <strong>{school.primary_color || '#0F7640'}</strong></span>
+                  <span className="text-slate-600">Primary: <strong>{school.primary_color || '#6D28D9'}</strong></span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span
                     className="w-4 h-4 rounded-[4px] border border-slate-200"
-                    style={{ backgroundColor: school.sidebar_color || '#093322' }}
+                    style={{ backgroundColor: school.sidebar_color || '#0D0A1A' }}
                   />
-                  <span className="text-slate-600">Sidebar: <strong>{school.sidebar_color || '#093322'}</strong></span>
+                  <span className="text-slate-600">Sidebar: <strong>{school.sidebar_color || '#0D0A1A'}</strong></span>
                 </div>
               </div>
             </div>
@@ -224,7 +224,7 @@ export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
                   </span>
                 </div>
                 <div className="w-full h-2 bg-slate-100 rounded-[4px] overflow-hidden">
-                  <div className="h-full bg-[#0F7640] rounded-[4px]" style={{ width: `${quotaPct}%` }} />
+                  <div className="h-full bg-[#6D28D9] rounded-[4px]" style={{ width: `${quotaPct}%` }} />
                 </div>
               </div>
             </div>
@@ -334,7 +334,7 @@ export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
             <Button
               size="sm"
               variant="primary"
-              className="bg-[#0F7640] hover:bg-[#093322]"
+              className="bg-[#6D28D9] hover:bg-[#5B21B6]"
               leftIcon={<ExternalLink size={13} />}
               onClick={() => window.open(schoolUrl, '_blank', 'noopener,noreferrer')}
             >

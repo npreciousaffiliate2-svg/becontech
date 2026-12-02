@@ -518,24 +518,57 @@ const LandingContent: React.FC = () => {
                 />
               </button>
               {openMenu === 'features' && (
-                <div className="absolute left-0 mt-2 w-72 rounded-[4px] bg-white border border-slate-200 shadow-lg p-2 space-y-1 z-50">
+                <div className="absolute left-0 mt-2 w-[560px] rounded-[4px] bg-white border border-slate-200 shadow-lg p-3 grid grid-cols-2 gap-1.5 z-50">
                   {[
-                    { title: 'Admissions & Entrance CBT', desc: 'Online applications & merit offers', tab: 'admissions' as const },
-                    { title: 'School Fees & Bursary', desc: 'Direct fee collection & instant receipts', tab: 'bursary' as const },
-                    { title: 'Results, CGPA & SIS', desc: 'Broadsheets, transcripts & attendance', tab: 'academics' as const },
-                    { title: 'Custom School Branding', desc: 'Your logo, domain & branded emails', tab: 'branding' as const },
+                    {
+                      title: 'Online Admissions & CBT',
+                      desc: 'Fill your intake faster without paper forms or manual exam marking.',
+                      action: () => { setWorkflowTab('admissions'); scrollTo('how-it-works'); },
+                    },
+                    {
+                      title: 'School Fees & Bank Transfers',
+                      desc: 'Collect fees via Paystack or bank transfer receipts with zero leakage.',
+                      action: () => { setWorkflowTab('bursary'); scrollTo('how-it-works'); },
+                    },
+                    {
+                      title: 'Results, CGPA & Report Cards',
+                      desc: 'Publish error-free broadsheets and transcripts in minutes, not weeks.',
+                      action: () => { setWorkflowTab('academics'); scrollTo('how-it-works'); },
+                    },
+                    {
+                      title: 'Student Records & Profiles',
+                      desc: 'Access any student’s academic history, documents, and clearance in seconds.',
+                      action: () => scrollTo('products'),
+                    },
+                    {
+                      title: 'E-Learning & Online Exams',
+                      desc: 'Share lecture notes and run auto-graded CBT tests from any device.',
+                      action: () => scrollTo('products'),
+                    },
+                    {
+                      title: 'Attendance & Timetables',
+                      desc: 'Track class attendance and prevent lecture hall or schedule clashes.',
+                      action: () => scrollTo('products'),
+                    },
+                    {
+                      title: 'Hostels, Staff & Payroll',
+                      desc: 'Assign rooms fairly and keep staff permissions and payroll organized.',
+                      action: () => scrollTo('products'),
+                    },
+                    {
+                      title: 'Custom Domain & Branded Emails',
+                      desc: 'Build parent trust with your school’s own logo, web address, and emails.',
+                      action: () => { setWorkflowTab('branding'); scrollTo('how-it-works'); },
+                    },
                   ].map((item) => (
                     <button
                       key={item.title}
                       type="button"
-                      onClick={() => {
-                        setWorkflowTab(item.tab);
-                        scrollTo('how-it-works');
-                      }}
+                      onClick={item.action}
                       className="w-full text-left px-3 py-2.5 rounded-[4px] hover:bg-violet-50/80 transition-colors cursor-pointer"
                     >
                       <p className="text-xs font-bold text-slate-900">{item.title}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{item.desc}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{item.desc}</p>
                     </button>
                   ))}
                 </div>
@@ -555,12 +588,24 @@ const LandingContent: React.FC = () => {
                 />
               </button>
               {openMenu === 'schools' && (
-                <div className="absolute left-0 mt-2 w-72 rounded-[4px] bg-white border border-slate-200 shadow-lg p-2 space-y-1 z-50">
+                <div className="absolute left-0 mt-2 w-80 rounded-[4px] bg-white border border-slate-200 shadow-lg p-2 space-y-1 z-50">
                   {[
-                    { title: 'Colleges of Health Tech', desc: '4.00 CGPA, semesters & clinical postings' },
-                    { title: 'Polytechnics & Monotechnics', desc: 'ND/HND progression & SIWES tracking' },
-                    { title: 'Universities', desc: '5.00 CGPA, faculties & Senate broadsheets' },
-                    { title: 'Primary & Secondary Schools', desc: '3-term report cards & parent fee tracking' },
+                    {
+                      title: 'Colleges of Health Tech',
+                      desc: 'Streamline admissions, clinical postings, and council-ready 4.00 CGPA records.',
+                    },
+                    {
+                      title: 'Polytechnics & Monotechnics',
+                      desc: 'Simplify ND/HND progression, SIWES tracking, and installment fee collection.',
+                    },
+                    {
+                      title: 'Universities',
+                      desc: 'Coordinate faculties, Senate broadsheets, and multi-department tuition effortlessly.',
+                    },
+                    {
+                      title: 'Primary & Secondary Schools',
+                      desc: 'Delight parents with instant termly report cards, fee receipts, and school notices.',
+                    },
                   ].map((item) => (
                     <button
                       key={item.title}
@@ -569,7 +614,7 @@ const LandingContent: React.FC = () => {
                       className="w-full text-left px-3 py-2.5 rounded-[4px] hover:bg-violet-50/80 transition-colors cursor-pointer"
                     >
                       <p className="text-xs font-bold text-slate-900">{item.title}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{item.desc}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{item.desc}</p>
                     </button>
                   ))}
                 </div>
@@ -760,7 +805,7 @@ const LandingContent: React.FC = () => {
               </div>
 
               <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
-                <span className="font-medium">Dedicated School Workspace</span>
+                <span className="font-medium">Dedicated School Portal</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
                   <Sparkles size={11} className="text-[#D97706]" />
                   No IT Team Required
@@ -901,7 +946,7 @@ const LandingContent: React.FC = () => {
               {
                 eyebrow: '4.00 CGPA & CLINICALS',
                 title: 'Colleges of Health Technology',
-                desc: 'Harmattan & Rain semesters, Clinical Postings, Provost workflows, and accreditation-ready student records.',
+                desc: 'First & Second Semester semesters, Clinical Postings, Provost workflows, and accreditation-ready student records.',
                 icon: <Activity size={20} />,
               },
               {
@@ -1487,10 +1532,14 @@ const LandingContent: React.FC = () => {
             <div className="lg:col-span-2 space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-white">Features</h4>
               <ul className="space-y-2 text-xs text-slate-400">
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Online Admissions</button></li>
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">School Fees &amp; Bursary</button></li>
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Results &amp; Transcripts</button></li>
-                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">E-Learning &amp; CBT</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Online Admissions &amp; CBT</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">School Fees &amp; Bank Transfers</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Results, CGPA &amp; Transcripts</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Student Records &amp; Profiles</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">E-Learning &amp; Online Exams</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Attendance &amp; Timetables</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Hostels, Staff &amp; Payroll</button></li>
+                <li><button type="button" onClick={() => scrollTo('products')} className="hover:text-white cursor-pointer">Branded School Emails &amp; SMS</button></li>
               </ul>
             </div>
 

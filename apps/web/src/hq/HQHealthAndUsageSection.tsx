@@ -153,7 +153,7 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
               </p>
               <p className="text-[11px] text-emerald-700 font-medium mt-1">Live fee payment gateways</p>
             </div>
-            <div className="w-9 h-9 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center">
               <Plug size={18} />
             </div>
           </div>
@@ -370,7 +370,7 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
                       value={readinessSearch}
                       onChange={(e) => setReadinessSearch(e.target.value)}
                       placeholder="Search institution..."
-                      className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                      className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
                     />
                   </div>
                 </div>
@@ -566,7 +566,7 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
                           </div>
                           <div className="w-full h-1.5 bg-slate-100 rounded-[4px] overflow-hidden">
                             <div
-                              className={`h-full ${pct >= 90 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-[#0F7640]'}`}
+                              className={`h-full ${pct >= 90 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-[#6D28D9]'}`}
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -637,7 +637,7 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
                       value={usageSearch}
                       onChange={(e) => setUsageSearch(e.target.value)}
                       placeholder="Search institution..."
-                      className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                      className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
                     />
                   </div>
                 </div>
@@ -669,7 +669,7 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
                           </div>
                           <div className="w-full h-2 bg-slate-100 rounded-[4px] overflow-hidden">
                             <div
-                              className={`h-full ${pct >= 90 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-[#0F7640]'}`}
+                              className={`h-full ${pct >= 90 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-500' : 'bg-[#6D28D9]'}`}
                               style={{ width: `${pct}%` }}
                             />
                           </div>

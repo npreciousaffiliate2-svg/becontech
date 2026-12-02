@@ -125,7 +125,7 @@ export const HQProfileSection: React.FC<HQProfileSectionProps> = ({ owner, onRef
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full bg-[#0F7640] text-white flex items-center justify-center font-bold text-2xl">
+                <div className="w-full h-full bg-[#6D28D9] text-white flex items-center justify-center font-bold text-2xl">
                   {getInitials(profileForm.fullName)}
                 </div>
               )}
@@ -219,7 +219,7 @@ export const HQProfileSection: React.FC<HQProfileSectionProps> = ({ owner, onRef
                   <Button
                     type="submit"
                     variant="primary"
-                    className="bg-[#0F7640] hover:bg-[#093322]"
+                    className="bg-[#6D28D9] hover:bg-[#5B21B6]"
                     isLoading={savingProfile}
                   >
                     Save Changes
@@ -277,7 +277,7 @@ export const HQProfileSection: React.FC<HQProfileSectionProps> = ({ owner, onRef
                   <Button
                     type="submit"
                     variant="primary"
-                    className="bg-[#0F7640] hover:bg-[#093322]"
+                    className="bg-[#6D28D9] hover:bg-[#5B21B6]"
                     isLoading={savingProfile}
                   >
                     Save Changes
@@ -310,7 +310,7 @@ export const HQProfileSection: React.FC<HQProfileSectionProps> = ({ owner, onRef
                   <Button
                     type="submit"
                     variant="primary"
-                    className="bg-[#0F7640] hover:bg-[#093322]"
+                    className="bg-[#6D28D9] hover:bg-[#5B21B6]"
                     isLoading={savingPassword}
                   >
                     Update Password

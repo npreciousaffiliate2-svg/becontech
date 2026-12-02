@@ -209,7 +209,7 @@ export const HQProvisionSchoolModal: React.FC<HQProvisionSchoolModalProps> = ({
                   value={form.primaryColor}
                   onChange={(e) => setForm((prev) => ({ ...prev, primaryColor: e.target.value }))}
                   placeholder="#1D4ED8"
-                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
                 />
               </div>
             </div>
@@ -227,7 +227,7 @@ export const HQProvisionSchoolModal: React.FC<HQProvisionSchoolModalProps> = ({
                   value={form.sidebarColor}
                   onChange={(e) => setForm((prev) => ({ ...prev, sidebarColor: e.target.value }))}
                   placeholder="#0F2557"
-                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
                 />
               </div>
             </div>
@@ -286,7 +286,7 @@ export const HQProvisionSchoolModal: React.FC<HQProvisionSchoolModalProps> = ({
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={provisioning}>
+          <Button type="submit" variant="primary" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={provisioning}>
             <Building2 size={14} />
             <span>{provisioning ? 'Provisioning...' : 'Provision'}</span>
           </Button>

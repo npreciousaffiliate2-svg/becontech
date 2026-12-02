@@ -2,9 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Strictly use Inter everywhere - NO MONO FONT */
-html, body, input, select, textarea, button {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+/* Strictly use Geist everywhere - NO MONO FONT whatsoever */
+html, body, input, select, textarea, button, code, pre, kbd, samp {
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
 }
 
 /* Prevent zoom, gesture scale, and bouncing on mobile & tablet */
@@ -100,4 +100,31 @@ html[data-custom-brand="true"] .focus\:border-\[\#0F7640\]:focus,
 html[data-custom-brand="true"] .focus\:ring-\[\#0F7640\]:focus {
   border-color: var(--brand-primary) !important;
   --tw-ring-color: var(--brand-primary) !important;
+}
+
+/* OneCampusOS HQ Inventive Purple Brand Theme */
+html[data-hq-brand="true"] .bg-\[\#0F7640\] {
+  background-color: #6D28D9 !important;
+}
+html[data-hq-brand="true"] .hover\:bg-\[\#0c6235\]:hover,
+html[data-hq-brand="true"] .hover\:bg-\[\#093322\]:hover {
+  background-color: #5B21B6 !important;
+}
+html[data-hq-brand="true"] .bg-\[\#093322\] {
+  background-color: #0D0A1A !important;
+}
+html[data-hq-brand="true"] .text-\[\#0F7640\] {
+  color: #6D28D9 !important;
+}
+html[data-hq-brand="true"] .text-\[\#093322\] {
+  color: #2E1065 !important;
+}
+html[data-hq-brand="true"] .border-\[\#0F7640\],
+html[data-hq-brand="true"] .border-l-\[\#0F7640\] {
+  border-color: #6D28D9 !important;
+}
+html[data-hq-brand="true"] .focus\:border-\[\#0F7640\]:focus,
+html[data-hq-brand="true"] .focus\:ring-\[\#0F7640\]:focus {
+  border-color: #6D28D9 !important;
+  --tw-ring-color: #6D28D9 !important;
 }

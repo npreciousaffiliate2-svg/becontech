@@ -124,7 +124,7 @@ export const HQInstitutionsSection: React.FC<HQInstitutionsSectionProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search school, slug, domain..."
-                className="w-full h-9 pl-8 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                className="w-full h-9 pl-8 pr-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9]"
               />
             </div>
             <Select
@@ -189,7 +189,7 @@ export const HQInstitutionsSection: React.FC<HQInstitutionsSectionProps> = ({
               <Button
                 size="sm"
                 variant={viewMode === 'table' ? 'primary' : 'secondary'}
-                className={viewMode === 'table' ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
+                className={viewMode === 'table' ? 'bg-[#6D28D9] hover:bg-[#5B21B6]' : ''}
                 leftIcon={<List size={13} />}
                 onClick={() => setViewMode('table')}
               >
@@ -198,7 +198,7 @@ export const HQInstitutionsSection: React.FC<HQInstitutionsSectionProps> = ({
               <Button
                 size="sm"
                 variant={viewMode === 'cards' ? 'primary' : 'secondary'}
-                className={viewMode === 'cards' ? 'bg-[#0F7640] hover:bg-[#093322]' : ''}
+                className={viewMode === 'cards' ? 'bg-[#6D28D9] hover:bg-[#5B21B6]' : ''}
                 leftIcon={<LayoutGrid size={13} />}
                 onClick={() => setViewMode('cards')}
               >
@@ -232,7 +232,7 @@ export const HQInstitutionsSection: React.FC<HQInstitutionsSectionProps> = ({
                       ) : (
                         <div
                           className="w-9 h-9 rounded-[4px] text-white text-[10px] font-bold flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: s.primary_color || '#0F7640' }}
+                          style={{ backgroundColor: s.primary_color || '#6D28D9' }}
                         >
                           {(s.institution_acronym || s.college_id).slice(0, 4).toUpperCase()}
                         </div>
@@ -358,7 +358,7 @@ export const HQInstitutionsSection: React.FC<HQInstitutionsSectionProps> = ({
                       ) : (
                         <div
                           className="w-11 h-11 rounded-[4px] text-white font-extrabold text-xs flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: s.primary_color || '#0F7640' }}
+                          style={{ backgroundColor: s.primary_color || '#6D28D9' }}
                         >
                           {(s.institution_acronym || s.college_id).slice(0, 4).toUpperCase()}
                         </div>
