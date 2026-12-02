@@ -137,10 +137,14 @@ export async function loadRecords<T>(kind: string): Promise<T[] | null> {
       .eq('college_id', collegeId)
       .eq('record_kind', kind)
       .order('updated_at', { ascending: true });
-    if (!error && data && data.length > 0) {
+    if (!error && Array.isArray(data)) {
       const loaded = data.map((row) => row.payload as T);
       try {
-        localStorage.setItem(storageKey(kind, collegeId), JSON.stringify(loaded));
+        if (loaded.length > 0) {
+          localStorage.setItem(storageKey(kind, collegeId), JSON.stringify(loaded));
+        } else {
+          localStorage.removeItem(storageKey(kind, collegeId));
+        }
       } catch (e) {}
       return loaded;
     }

@@ -44,6 +44,7 @@ export const SchoolSubscriptionCard: React.FC = () => {
   const [sub, setSub] = useState<SchoolSub | null>(null);
   const [planName, setPlanName] = useState<string>('');
   const [availablePlans, setAvailablePlans] = useState<SaasPlanOption[]>([]);
+  const [liveUsage, setLiveUsage] = useState<{ students: number; staff: number }>({ students: 0, staff: 0 });
   const [invoices, setInvoices] = useState<SchoolInvoice[]>([]);
   const [saasGateway, setSaasGateway] = useState<{ isEnabled: boolean; publicKey: string }>({
     isEnabled: false,
@@ -57,7 +58,7 @@ export const SchoolSubscriptionCard: React.FC = () => {
     try {
       const supabaseUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || '').replace(/\/$/, '');
       const supabaseAnonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
-      const [subRes, invRes, gwRes, plansRes] = await Promise.all([
+      const [subRes, invRes, gwRes, plansRes, stuCountRes, stuOpRes, staffProfRes, staffOpRes] = await Promise.all([
         supabase
           .from('school_subscriptions')
           .select('id, plan_id, status, billing_cycle, amount_kobo, current_period_end')
@@ -77,7 +78,16 @@ export const SchoolSubscriptionCard: React.FC = () => {
         })
           .then((r) => r.json())
           .catch(() => null),
+        supabase.from('students').select('id', { count: 'exact', head: true }).eq('college_id', activeCollegeId),
+        supabase.from('operational_records').select('id', { count: 'exact', head: true }).eq('college_id', activeCollegeId).eq('record_kind', 'sis.students'),
+        supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('college_id', activeCollegeId).neq('role', 'STU').neq('role', 'SPON'),
+        supabase.from('operational_records').select('id', { count: 'exact', head: true }).eq('college_id', activeCollegeId).eq('record_kind', 'staff.members'),
       ]);
+
+      setLiveUsage({
+        students: Math.max(Number(stuCountRes.count || 0), Number(stuOpRes.count || 0)),
+        staff: Math.max(Number(staffProfRes.count || 0), Number(staffOpRes.count || 0)),
+      });
 
       if (plansRes?.success && Array.isArray(plansRes.data)) {
         setAvailablePlans(plansRes.data as SaasPlanOption[]);
@@ -130,50 +140,57 @@ export const SchoolSubscriptionCard: React.FC = () => {
     }
     setPayingId(inv.id);
     const ref = `SAAS_${activeCollegeId.toUpperCase()}_${Date.now()}`;
+    const verifyPaystackPayment = async (payRef: string) => {
+      try {
+        const { data: authData } = await supabase.auth.getSession();
+        const token = authData?.session?.access_token || '';
+        const supabaseUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+        const supabaseAnonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
+        const res = await fetch(`${supabaseUrl}/functions/v1/tenant-integrations`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+            ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}),
+          },
+          body: JSON.stringify({
+            action: 'saas-invoice-verify',
+            invoiceId: inv.id,
+            reference: payRef,
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.success) {
+          throw new Error(json?.error?.message || 'Could not verify subscription payment.');
+        }
+        showToast({
+          type: 'success',
+          title: 'Subscription Paid',
+          message: `${inv.invoice_number} settled and subscription renewed.`,
+        });
+        await loadBilling();
+      } catch (err: any) {
+        showToast({ type: 'danger', title: 'Verification Failed', message: err?.message || 'Payment verification failed.' });
+      } finally {
+        setPayingId(null);
+      }
+    };
+
     const handler = PaystackPop.setup({
       key: saasGateway.publicKey,
-      email: session.email || schoolProfile?.officialEmail || '',
+      email: session.email || schoolProfile?.officialEmail || 'billing@school.edu.ng',
       amount: Number(inv.amount_kobo || 0),
       currency: 'NGN',
       ref,
       metadata: { college_id: activeCollegeId, invoice_id: inv.id, invoice_number: inv.invoice_number },
-      callback: async (response: any) => {
+      // Paystack inline.js v1 strictly requires a synchronous function (not async) for callback
+      callback: function (response: any) {
         const payRef = response?.reference || ref;
-        try {
-          const { data: authData } = await supabase.auth.getSession();
-          const token = authData?.session?.access_token || '';
-          const supabaseUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || '').replace(/\/$/, '');
-          const supabaseAnonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
-          const res = await fetch(`${supabaseUrl}/functions/v1/tenant-integrations`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-              ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}),
-            },
-            body: JSON.stringify({
-              action: 'saas-invoice-verify',
-              invoiceId: inv.id,
-              reference: payRef,
-            }),
-          });
-          const json = await res.json().catch(() => null);
-          if (!res.ok || !json?.success) {
-            throw new Error(json?.error?.message || 'Could not verify subscription payment.');
-          }
-          showToast({
-            type: 'success',
-            title: 'Subscription Paid',
-            message: `${inv.invoice_number} settled and subscription renewed.`,
-          });
-          await loadBilling();
-        } catch (err: any) {
-          showToast({ type: 'danger', title: 'Verification Failed', message: err?.message || 'Payment verification failed.' });
-        } finally {
-          setPayingId(null);
-        }
+        void verifyPaystackPayment(payRef);
       },
-      onClose: () => setPayingId(null),
+      onClose: function () {
+        setPayingId(null);
+      },
     });
     handler.openIframe();
   };
@@ -304,23 +321,51 @@ export const SchoolSubscriptionCard: React.FC = () => {
         )}
       </Card>
 
-      {/* Available Upgrade Plans (Live from HQ saas_plans) */}
-      {availablePlans.length > 0 && (
-        <div className="space-y-3">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Available Plans &amp; Upgrades</h3>
-            <p className="text-xs text-slate-500">
-              Upgrade your school&apos;s capacity, unlock custom domain support, or renew your plan online.
-            </p>
+      {/* Available Plans (Live from HQ saas_plans, Capacity-Checked against Live Student & Staff Counts) */}
+      {availablePlans.length > 0 && (() => {
+        const currentPlanObj = availablePlans.find((x) => x.id === sub?.plan_id) || null;
+        const currentPlanPrice = currentPlanObj ? currentPlanObj.price_kobo : (sub?.amount_kobo || 0);
+        return (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Available Plans</h3>
+              <p className="text-xs text-slate-500">
+                Plans automatically check your live student and staff count. Downgrading preserves all existing data; custom domains pause if not included in the lower tier.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-[4px] shrink-0">
+              <span>Live Usage:</span>
+              <span className="text-[#0F7640]">{liveUsage.students.toLocaleString()} Students</span>
+              <span className="text-slate-300">&bull;</span>
+              <span className="text-[#0F7640]">{liveUsage.staff.toLocaleString()} Staff</span>
+            </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {availablePlans.map((p) => {
               const isCurrent = sub?.plan_id === p.id;
+              const exceedsStudents = liveUsage.students > p.max_students;
+              const exceedsStaff = liveUsage.staff > p.max_staff;
+              const exceedsCapacity = !isCurrent && (exceedsStudents || exceedsStaff);
+              const isDowngrade = Boolean(sub) && !isCurrent && p.price_kobo < currentPlanPrice;
+              const actionLabel = isCurrent
+                ? 'Active Plan'
+                : exceedsCapacity
+                ? 'Exceeds Plan Limit'
+                : isDowngrade
+                ? 'Downgrade Plan'
+                : sub
+                ? 'Upgrade Plan'
+                : 'Subscribe Now';
               return (
                 <Card
                   key={p.id}
                   className={`p-6 rounded-[4px] flex flex-col justify-between h-full ${
-                    isCurrent ? 'border-2 border-[#0F7640] bg-emerald-50/20' : 'border border-slate-200 bg-white'
+                    isCurrent
+                      ? 'border-2 border-[#0F7640] bg-emerald-50/20'
+                      : exceedsCapacity
+                      ? 'border border-slate-200 bg-slate-50/70 opacity-85'
+                      : 'border border-slate-200 bg-white'
                   }`}
                 >
                   <div className="space-y-4 flex-1">
@@ -331,6 +376,11 @@ export const SchoolSubscriptionCard: React.FC = () => {
                           Current Plan
                         </Badge>
                       )}
+                      {exceedsCapacity && (
+                        <Badge variant="danger" size="sm">
+                          Over Limit
+                        </Badge>
+                      )}
                     </div>
                     <div className="pt-0.5">
                       <span className="text-2xl font-extrabold text-slate-950 tracking-tight">{formatNaira(p.price_kobo)}</span>
@@ -339,12 +389,16 @@ export const SchoolSubscriptionCard: React.FC = () => {
                     {p.description && <p className="text-xs text-slate-600 leading-relaxed">{p.description}</p>}
                     <ul className="space-y-2.5 pt-4 border-t border-slate-100 text-xs text-slate-700">
                       <li className="flex items-center gap-2.5">
-                        <Check size={14} className="text-[#0F7640] shrink-0" />
-                        <span>Up to {p.max_students.toLocaleString()} students</span>
+                        <Check size={14} className={exceedsStudents ? 'text-rose-500 shrink-0' : 'text-[#0F7640] shrink-0'} />
+                        <span className={exceedsStudents ? 'text-rose-700 font-semibold' : ''}>
+                          Up to {p.max_students.toLocaleString()} students {exceedsStudents ? `(You have ${liveUsage.students})` : ''}
+                        </span>
                       </li>
                       <li className="flex items-center gap-2.5">
-                        <Check size={14} className="text-[#0F7640] shrink-0" />
-                        <span>Up to {p.max_staff.toLocaleString()} staff accounts</span>
+                        <Check size={14} className={exceedsStaff ? 'text-rose-500 shrink-0' : 'text-[#0F7640] shrink-0'} />
+                        <span className={exceedsStaff ? 'text-rose-700 font-semibold' : ''}>
+                          Up to {p.max_staff.toLocaleString()} staff accounts {exceedsStaff ? `(You have ${liveUsage.staff})` : ''}
+                        </span>
                       </li>
                       <li className="flex items-center gap-2.5">
                         <Check size={14} className={p.custom_domain_allowed ? 'text-[#0F7640] shrink-0' : 'text-slate-300 shrink-0'} />
@@ -356,14 +410,14 @@ export const SchoolSubscriptionCard: React.FC = () => {
                   <div className="mt-6 pt-4 border-t border-slate-100">
                     <Button
                       size="md"
-                      variant={isCurrent ? 'secondary' : 'primary'}
-                      className={isCurrent ? 'w-full' : 'w-full bg-[#0F7640] hover:bg-[#093322]'}
-                      rightIcon={!isCurrent ? <ArrowUpRight size={14} /> : undefined}
+                      variant={isCurrent || isDowngrade || exceedsCapacity ? 'secondary' : 'primary'}
+                      className={isCurrent || isDowngrade || exceedsCapacity ? 'w-full' : 'w-full bg-[#0F7640] hover:bg-[#093322]'}
+                      rightIcon={!isCurrent && !exceedsCapacity ? <ArrowUpRight size={14} /> : undefined}
                       isLoading={requestingPlanId === p.id}
-                      disabled={isCurrent}
+                      disabled={isCurrent || exceedsCapacity}
                       onClick={() => void handleUpgradePlan(p)}
                     >
-                      {isCurrent ? 'Active Plan' : 'Upgrade / Subscribe'}
+                      {actionLabel}
                     </Button>
                   </div>
                 </Card>
@@ -371,7 +425,8 @@ export const SchoolSubscriptionCard: React.FC = () => {
             })}
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

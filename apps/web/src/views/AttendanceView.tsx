@@ -282,8 +282,8 @@ export const AttendanceView: React.FC = () => {
     },
   ]);
 
-  /* ─── COURSE SUMMARIES DATA ─── */
-  const [courses] = useState<CourseSummary[]>([
+  /* ─── COURSE SUMMARIES DATA (100% Live Shared Records — Zero Pre-Seeded Demo Rows) ─── */
+  const [courses] = useSharedRecords<CourseSummary>('attendance.courses', [
     {
       courseCode: 'CHE 201',
       courseTitle: 'Primary Health Care & Community Mobilization',

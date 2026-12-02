@@ -269,7 +269,7 @@ export const LearningView: React.FC = () => {
   const [newQExplanation, setNewQExplanation] = useState('');
 
   /* ─── DATA: COURSE MATERIALS ─── */
-  const [materials, setMaterials] = useState<CourseMaterial[]>([
+  const [materials, setMaterials] = useSharedRecords<CourseMaterial>('learning.materials', [
     {
       id: 'mat-01',
       courseCode: 'CHE 201',
@@ -401,7 +401,7 @@ export const LearningView: React.FC = () => {
   ]);
 
   /* ─── CBT QUESTIONS DATASET (10 AUTHENTIC HEALTH TECH QUESTIONS) ─── */
-  const [cbtQuestions, setCbtQuestions] = useState<QuestionItem[]>([
+  const [cbtQuestions, setCbtQuestions] = useSharedRecords<QuestionItem>('learning.questions', [
 
     {
       id: 'q-01',
