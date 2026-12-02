@@ -25,17 +25,11 @@ export const HQLoginView: React.FC<HQLoginViewProps> = ({ onLogin, loading }) =>
       >
         <div className="max-w-md flex flex-col justify-between h-full py-8 text-white">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[4px] bg-white flex items-center justify-center text-[#6D28D9] shadow-md shrink-0">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-xl font-extrabold tracking-wider uppercase block leading-none">
-                OneCampusOS
-              </span>
-              <span className="text-[11px] text-violet-200 block mt-1">
-                School Management Platform
-              </span>
-            </div>
+            <img
+              src="/onecampusos-logo.png"
+              alt="OneCampusOS"
+              className="h-10 w-auto object-contain brightness-0 invert"
+            />
           </div>
 
           <div className="space-y-4 my-auto">
@@ -65,6 +59,13 @@ export const HQLoginView: React.FC<HQLoginViewProps> = ({ onLogin, loading }) =>
 
       <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-md space-y-6">
+          <div className="lg:hidden">
+            <img
+              src="/onecampusos-logo.png"
+              alt="OneCampusOS"
+              className="h-9 w-auto object-contain"
+            />
+          </div>
           <div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
               Sign in to OneCampusOS

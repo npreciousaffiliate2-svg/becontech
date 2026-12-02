@@ -1085,20 +1085,14 @@ export const AdminView: React.FC = () => {
             >
               <div className="space-y-3.5">
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] flex items-center gap-3">
-                  {schoolProfile.logoUrl ? (
-                    <img
-                      src={schoolProfile.logoUrl}
-                      alt={schoolProfile.institutionName}
-                      className="w-12 h-12 rounded-[4px] object-contain p-0.5 bg-white border border-slate-200 shrink-0 shadow-xs"
-                    />
-                  ) : (
-                    <div
-                      className="w-12 h-12 rounded-[4px] border border-dashed border-slate-300 bg-white flex items-center justify-center text-xs font-bold text-slate-400 shrink-0"
-                      title="No school logo uploaded yet"
-                    >
-                      {(schoolProfile.institutionAcronym || 'SCH').slice(0, 3).toUpperCase()}
-                    </div>
-                  )}
+                  <img
+                    src={schoolProfile.logoUrl || '/school-logo-placeholder.png'}
+                    alt={schoolProfile.institutionName}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                    }}
+                    className="w-12 h-12 rounded-[4px] object-contain p-0.5 bg-white border border-slate-200 shrink-0 shadow-xs"
+                  />
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold text-slate-900 text-sm truncate">{schoolProfile.institutionName}</h3>
                     <p className="text-slate-500 text-[11px]">
@@ -2170,17 +2164,14 @@ export const AdminView: React.FC = () => {
           <div className="space-y-1.5 p-3 bg-slate-50 border border-slate-200 rounded-[4px]">
             <label className="font-bold text-slate-900 block">School Crest &amp; Official Logo:</label>
             <div className="flex items-center gap-3">
-              {editSchoolForm.logoUrl ? (
-                <img
-                  src={editSchoolForm.logoUrl}
-                  alt="School Logo"
-                  className="w-12 h-12 rounded-[4px] object-contain p-1 bg-white border border-slate-200 shadow-xs shrink-0"
-                />
-              ) : (
-                <div className="w-12 h-12 rounded-[4px] border border-dashed border-slate-300 bg-white flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">
-                  {(editSchoolForm.institutionAcronym || 'LOGO').slice(0, 4).toUpperCase()}
-                </div>
-              )}
+              <img
+                src={editSchoolForm.logoUrl || '/school-logo-placeholder.png'}
+                alt="School Logo"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                }}
+                className="w-12 h-12 rounded-[4px] object-contain p-1 bg-white border border-slate-200 shadow-xs shrink-0"
+              />
               <div className="flex-1 min-w-0">
                 <input
                   ref={logoInputRef}

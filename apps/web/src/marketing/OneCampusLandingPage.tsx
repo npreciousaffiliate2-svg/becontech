@@ -501,15 +501,11 @@ const LandingContent: React.FC = () => {
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="flex items-center gap-2.5 text-left cursor-pointer"
           >
-            <OneCampusLogoMark size={36} />
-            <div>
-              <span className="text-sm font-extrabold tracking-tight text-slate-950 block leading-none">
-                OneCampusOS
-              </span>
-              <span className="text-[11px] text-slate-500 block mt-0.5">
-                All-in-One School Portal
-              </span>
-            </div>
+            <img
+              src="/onecampusos-logo.png"
+              alt="OneCampusOS"
+              className="h-9 w-auto object-contain"
+            />
           </button>
 
           {/* Center Nav with Dropdowns */}
@@ -1098,7 +1094,7 @@ const LandingContent: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {[
               {
-                img: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=900&q=80',
+                img: '/portal-hero.jpg',
                 tag: 'CAMPUS ADMISSIONS',
                 title: 'Frictionless student onboarding',
                 desc: 'Applicants apply from their phone, take CBT screening exams, and get admitted without queues.',
@@ -1125,6 +1121,9 @@ const LandingContent: React.FC = () => {
                     src={card.img}
                     alt={card.title}
                     loading="lazy"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '/portal-hero.jpg';
+                    }}
                     className="w-full h-full object-cover"
                   />
                   <span className="absolute top-3 left-3 px-2 py-0.5 rounded-[4px] bg-[#0D0A1A]/85 text-[#DDD6FE] text-[10px] font-bold tracking-wider uppercase">
@@ -1583,8 +1582,11 @@ const LandingContent: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10">
             <div className="lg:col-span-4 space-y-4">
               <div className="flex items-center gap-2.5 text-white">
-                <OneCampusLogoMark size={32} inverted />
-                <span className="text-base font-extrabold tracking-tight">OneCampusOS</span>
+                <img
+                  src="/onecampusos-logo.png"
+                  alt="OneCampusOS"
+                  className="h-8 w-auto object-contain brightness-0 invert"
+                />
               </div>
               <p className="text-xs text-slate-400 leading-relaxed max-w-xs">
                 The all-in-one school management platform helping colleges, polytechnics, universities, and private schools collect fees smoothly, grow enrollment, and run calm academic operations.

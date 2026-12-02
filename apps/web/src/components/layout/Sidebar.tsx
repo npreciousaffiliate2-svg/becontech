@@ -437,17 +437,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="h-14 px-4 border-b border-white/10 flex items-center justify-between shrink-0 w-full overflow-hidden">
             {!isCollapsed ? (
               <div className="flex items-center gap-2.5 min-w-0">
-                {schoolProfile?.logoUrl ? (
-                  <img
-                    src={schoolProfile.logoUrl}
-                    alt={`${schoolProfile?.institutionName || 'School'} Logo`}
-                    className="w-8 h-8 rounded-[4px] bg-white object-contain p-0.5 shrink-0 shadow-sm"
-                  />
-                ) : (
-                  <div className="w-8 h-8 rounded-[4px] bg-white/15 border border-white/25 flex items-center justify-center text-white text-[10px] font-extrabold shrink-0">
-                    {(schoolProfile?.institutionAcronym || 'SCH').slice(0, 4).toUpperCase()}
-                  </div>
-                )}
+                <img
+                  src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
+                  alt={`${schoolProfile?.institutionName || 'School'} Logo`}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                  }}
+                  className="w-8 h-8 rounded-[4px] bg-white object-contain p-0.5 shrink-0 shadow-sm"
+                />
                 <div className="flex flex-col min-w-0">
                   <span className="text-sm font-extrabold tracking-wider text-white uppercase font-sans leading-tight truncate">
                     {schoolProfile?.institutionAcronym || 'PORTAL'}
@@ -457,16 +454,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </span>
                 </div>
               </div>
-            ) : schoolProfile?.logoUrl ? (
+            ) : (
               <img
-                src={schoolProfile.logoUrl}
+                src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
                 alt={`${schoolProfile?.institutionName || 'School'} Logo`}
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                }}
                 className="w-8 h-8 bg-white rounded-[4px] object-contain p-0.5 mx-auto border border-white/20 shadow-sm"
               />
-            ) : (
-              <div className="w-8 h-8 rounded-[4px] bg-white/15 border border-white/25 flex items-center justify-center text-white text-[10px] font-extrabold mx-auto">
-                {(schoolProfile?.institutionAcronym || 'SCH').slice(0, 4).toUpperCase()}
-              </div>
             )}
             <button
               onClick={onToggleCollapse}

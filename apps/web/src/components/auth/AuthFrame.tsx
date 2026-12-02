@@ -11,7 +11,7 @@ export const AuthFrame: React.FC<{ children: React.ReactNode }> = ({ children })
   const isBethsaida = activeCollegeId === 'bethsaida';
   const primaryColor = schoolProfile?.primaryColor || '#0F7640';
   const sidebarColor = schoolProfile?.sidebarColor || '#093322';
-  const logoSrc = schoolProfile?.logoUrl || (isBethsaida ? '/BeonTech-Logo.png' : '');
+  const logoSrc = schoolProfile?.logoUrl || (isBethsaida ? '/BeonTech-Logo.png' : '/school-logo-placeholder.png');
   const acronym = (schoolProfile?.institutionAcronym || activeCollegeId || 'SCH').slice(0, 6).toUpperCase();
   const instName = schoolProfile?.institutionName?.replace(' Ltd', '') || 'Official School Portal';
 

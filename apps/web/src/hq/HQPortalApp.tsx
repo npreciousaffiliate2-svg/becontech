@@ -142,9 +142,28 @@ const HQShell: React.FC = () => {
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-hq-brand', 'true');
+      let cachedTitle = '';
+      let cachedFavicon = '';
+      try {
+        cachedTitle = localStorage.getItem('onecampus_hq_site_title') || '';
+        cachedFavicon = localStorage.getItem('onecampus_hq_favicon_url') || '';
+      } catch {}
+      const liveTitle = snapshot?.owner?.site_title || cachedTitle || 'OneCampusOS HQ — Control Plane';
+      const liveFavicon =
+        snapshot?.owner?.favicon_url ||
+        snapshot?.owner?.company_logo_url ||
+        cachedFavicon ||
+        '/onecampus-favicon.svg';
+      if (snapshot?.owner) {
+        try {
+          if (snapshot.owner.site_title) localStorage.setItem('onecampus_hq_site_title', snapshot.owner.site_title);
+          const favToSave = snapshot.owner.favicon_url || snapshot.owner.company_logo_url || '';
+          if (favToSave) localStorage.setItem('onecampus_hq_favicon_url', favToSave);
+        } catch {}
+      }
       applyBrowserBranding({
-        title: snapshot?.owner?.site_title || 'OneCampusOS HQ — Control Plane',
-        faviconUrl: snapshot?.owner?.favicon_url || snapshot?.owner?.company_logo_url || '/onecampus-favicon.svg',
+        title: liveTitle,
+        faviconUrl: liveFavicon,
         themeColor: '#6D28D9',
       });
     }
@@ -402,7 +421,7 @@ const HQShell: React.FC = () => {
   };
 
   const getSchoolLogo = (s: HQSchool) =>
-    (s as any).logo_url || (s.college_id === 'bethsaida' ? '/BeonTech-Logo.png' : '');
+    (s as any).logo_url || (s.college_id === 'bethsaida' ? '/BeonTech-Logo.png' : '/school-logo-placeholder.png');
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">

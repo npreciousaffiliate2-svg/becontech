@@ -47,20 +47,11 @@ export const ForgotPasswordView: React.FC = () => {
   return (
     <AuthFrame>
       <div className="flex lg:hidden items-center gap-2 mb-4">
-        {logoSrc ? (
-          <img
-            src={logoSrc}
-            alt="School Crest"
-            className="w-8 h-8 rounded-[4px] object-contain"
-          />
-        ) : (
-          <div
-            className="w-8 h-8 rounded-[4px] flex items-center justify-center text-white text-[10px] font-extrabold shrink-0"
-            style={{ backgroundColor: primaryColor }}
-          >
-            {acronym.slice(0, 4)}
-          </div>
-        )}
+        <img
+          src={logoSrc || '/school-logo-placeholder.png'}
+          alt="School Crest"
+          className="w-8 h-8 rounded-[4px] object-contain"
+        />
         <span
           style={{ color: sidebarColor }}
           className="text-sm font-extrabold uppercase tracking-wider font-sans"

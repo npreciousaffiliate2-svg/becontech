@@ -36,20 +36,14 @@ export const PortalShell: React.FC<PortalShellProps> = ({ children, onOpenNotice
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-8 min-w-0">
             <Link to="/" className="flex items-center gap-2.5 min-w-0">
-              {logoSrc ? (
-                <img
-                  src={logoSrc}
-                  alt={institutionName}
-                  className="w-8 h-8 rounded-[4px] object-contain shrink-0"
-                />
-              ) : (
-                <div
-                  className="w-8 h-8 rounded-[4px] flex items-center justify-center text-white text-[10px] font-extrabold shrink-0"
-                  style={{ backgroundColor: primaryColor }}
-                >
-                  {acronym}
-                </div>
-              )}
+              <img
+                src={logoSrc || '/school-logo-placeholder.png'}
+                alt={institutionName}
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                }}
+                className="w-8 h-8 rounded-[4px] object-contain shrink-0"
+              />
               <span className="text-sm font-bold text-slate-900 leading-tight truncate">
                 {institutionName}
               </span>
