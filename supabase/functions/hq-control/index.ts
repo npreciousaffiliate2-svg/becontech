@@ -54,6 +54,76 @@ function sanitizeSlug(raw: string): string {
 }
 
 /**
+ * Automatic Vercel Custom Domain Provisioning Helpers
+ * Activated automatically when VERCEL_API_TOKEN & VERCEL_PROJECT_ID are set in Supabase Edge Function Secrets.
+ */
+function getVercelConfig() {
+  const token = (Deno.env.get('VERCEL_API_TOKEN') || '').trim();
+  const projectId = (Deno.env.get('VERCEL_PROJECT_ID') || '').trim();
+  const teamId = (Deno.env.get('VERCEL_TEAM_ID') || '').trim();
+  const teamQuery = teamId ? `?teamId=${encodeURIComponent(teamId)}` : '';
+  return { configured: Boolean(token && projectId), token, projectId, teamQuery };
+}
+
+async function vercelAddDomain(domain: string): Promise<{ configured: boolean; ok: boolean; error?: string }> {
+  const vc = getVercelConfig();
+  if (!vc.configured || !domain) return { configured: false, ok: true };
+  try {
+    const res = await fetch(
+      `https://api.vercel.com/v10/projects/${encodeURIComponent(vc.projectId)}/domains${vc.teamQuery}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${vc.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name: domain }),
+      }
+    );
+    if (res.ok) return { configured: true, ok: true };
+    const json = await res.json().catch(() => ({}));
+    const code = String(json?.error?.code || '');
+    // Already attached to this project is fine
+    if (res.status === 409 || code === 'domain_already_exists' || code === 'domain_already_in_use') {
+      return { configured: true, ok: true };
+    }
+    return { configured: true, ok: false, error: json?.error?.message || `Vercel API ${res.status}` };
+  } catch (err: any) {
+    return { configured: true, ok: false, error: err?.message || 'Vercel API unreachable' };
+  }
+}
+
+async function vercelVerifyDomain(domain: string): Promise<{ configured: boolean; verified: boolean }> {
+  const vc = getVercelConfig();
+  if (!vc.configured || !domain) return { configured: false, verified: false };
+  try {
+    const res = await fetch(
+      `https://api.vercel.com/v9/projects/${encodeURIComponent(vc.projectId)}/domains/${encodeURIComponent(domain)}/verify${vc.teamQuery}`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${vc.token}` },
+      }
+    );
+    const json = await res.json().catch(() => ({}));
+    return { configured: true, verified: Boolean(res.ok && json?.verified) };
+  } catch {
+    return { configured: true, verified: false };
+  }
+}
+
+async function vercelRemoveDomain(domain: string): Promise<void> {
+  const vc = getVercelConfig();
+  if (!vc.configured || !domain) return;
+  await fetch(
+    `https://api.vercel.com/v9/projects/${encodeURIComponent(vc.projectId)}/domains/${encodeURIComponent(domain)}${vc.teamQuery}`,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${vc.token}` },
+    }
+  ).catch(() => null);
+}
+
+/**
  * Verifies caller against public.platform_owners ONLY.
  * No school SADMIN, PROVOST, or school user can ever call this Edge Function.
  */
@@ -549,6 +619,11 @@ serve(async (req: Request) => {
       return jsonResponse({ success: false, error: { code: 'TENANT_CREATE_FAILED', message: errText || 'Failed to create school settings.' } }, 500);
     }
 
+    // Auto-register custom domain on Vercel if provided & Vercel API secrets are configured
+    if (customDomain) {
+      await vercelAddDomain(customDomain);
+    }
+
     const createdTenants = await insertTenantRes.json();
     const createdTenant = Array.isArray(createdTenants) ? createdTenants[0] : createdTenants;
 
@@ -748,7 +823,17 @@ serve(async (req: Request) => {
         }
       }
 
-      // 3. Unlink any converted onboarding_leads referencing this school
+      // 3. Remove any custom domain from Vercel & unlink converted onboarding_leads
+      const tenDomainRes = await fetch(
+        `${supabaseUrl}/rest/v1/tenant_settings?college_id=eq.${encodeURIComponent(collegeId)}&select=custom_domain&limit=1`,
+        { headers: restHeaders }
+      ).catch(() => null);
+      const tenDomainRows: any[] = tenDomainRes && tenDomainRes.ok ? await tenDomainRes.json() : [];
+      const existingCustomDomain = String(tenDomainRows[0]?.custom_domain || '').trim();
+      if (existingCustomDomain) {
+        await vercelRemoveDomain(existingCustomDomain);
+      }
+
       await fetch(`${supabaseUrl}/rest/v1/onboarding_leads?converted_college_id=eq.${encodeURIComponent(collegeId)}`, {
         method: 'PATCH',
         headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
@@ -986,6 +1071,11 @@ serve(async (req: Request) => {
       } catch {
         verified = false;
       }
+      // Also ensure domain is registered & trigger Vercel SSL/domain verification when Vercel API is configured
+      await vercelAddDomain(domain);
+      const vercelCheck = await vercelVerifyDomain(domain);
+      if (vercelCheck.verified) verified = true;
+
       await fetch(`${supabaseUrl}/rest/v1/tenant_settings?college_id=eq.${encodeURIComponent(collegeId)}`, {
         method: 'PATCH',
         headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
@@ -996,7 +1086,10 @@ serve(async (req: Request) => {
           updated_at: new Date().toISOString(),
         }),
       });
-      return jsonResponse({ success: true, data: { collegeId, customDomain: domain, verified, records } });
+      return jsonResponse({
+        success: true,
+        data: { collegeId, customDomain: domain, verified, records, vercelConfigured: vercelCheck.configured },
+      });
     }
 
     const collegeId = sanitizeSlug(String(body.collegeId || body.college_id || ''));
@@ -1014,8 +1107,27 @@ serve(async (req: Request) => {
     if (typeof body.primaryColor === 'string' && /^#[0-9a-f]{3,8}$/i.test(body.primaryColor.trim())) patch.primary_color = body.primaryColor.trim();
     if (typeof body.sidebarColor === 'string' && /^#[0-9a-f]{3,8}$/i.test(body.sidebarColor.trim())) patch.sidebar_color = body.sidebarColor.trim();
     if (body.customDomain !== undefined) {
-      patch.custom_domain = String(body.customDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') || null;
-      if (!patch.custom_domain) patch.dns_verified = false;
+      const nextDomain = String(body.customDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') || null;
+      // Fetch previous custom_domain so we cleanly remove replaced/cleared domains from Vercel
+      const prevRes = await fetch(
+        `${supabaseUrl}/rest/v1/tenant_settings?college_id=eq.${encodeURIComponent(collegeId)}&select=custom_domain&limit=1`,
+        { headers: restHeaders }
+      ).catch(() => null);
+      const prevRows: any[] = prevRes && prevRes.ok ? await prevRes.json() : [];
+      const prevDomain = String(prevRows[0]?.custom_domain || '').trim() || null;
+
+      if (prevDomain && prevDomain !== nextDomain) {
+        await vercelRemoveDomain(prevDomain);
+      }
+      if (nextDomain) {
+        const addRes = await vercelAddDomain(nextDomain);
+        if (addRes.configured && !addRes.ok) {
+          return jsonResponse({ success: false, error: { code: 'VERCEL_DOMAIN_FAILED', message: `Vercel could not attach ${nextDomain}: ${addRes.error}` } }, 400);
+        }
+      }
+
+      patch.custom_domain = nextDomain;
+      if (!nextDomain || nextDomain !== prevDomain) patch.dns_verified = false;
     }
     if (Array.isArray(body.enabledModules)) patch.enabled_modules = body.enabledModules;
     if (typeof body.maxStudents === 'number' && body.maxStudents >= 50) patch.max_students = Math.round(body.maxStudents);

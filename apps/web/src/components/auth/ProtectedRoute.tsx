@@ -11,13 +11,67 @@ interface ProtectedRouteProps {
   children: React.ReactNode;
 }
 
+const PATH_TO_ENTITLEMENT: Record<string, string> = {
+  '/admissions': 'admissions',
+  '/students': 'students',
+  '/academics': 'academics',
+  '/bursary': 'bursary',
+  '/attendance': 'attendance',
+  '/learning': 'learning',
+  '/clinical-postings': 'clinical_postings',
+  '/hostels': 'hostels',
+  '/staff': 'staff',
+  '/timetable': 'timetable',
+  '/communications': 'communications',
+  '/reports': 'reports',
+};
+
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   path,
   moduleName,
   children,
 }) => {
-  const { session, persona } = useApp();
+  const { session, persona, schoolProfile } = useApp();
   const navigate = useNavigate();
+
+  // Enforce HQ per-school Module Entitlements even on direct URL navigation
+  const requiredEntitlement = PATH_TO_ENTITLEMENT[path];
+  if (
+    requiredEntitlement &&
+    Array.isArray(schoolProfile?.enabledModules) &&
+    schoolProfile.enabledModules.length > 0 &&
+    !schoolProfile.enabledModules.includes(requiredEntitlement)
+  ) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center p-4 font-sans">
+        <Card className="max-w-md w-full border-slate-200 bg-white p-6 shadow-sm text-center rounded-[4px] space-y-4">
+          <div className="w-12 h-12 rounded-[4px] bg-slate-100 text-slate-600 flex items-center justify-center mx-auto border border-slate-200">
+            <Lock className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <Badge variant="neutral" size="sm">Module Not Enabled</Badge>
+            <h2 className="text-lg font-bold text-slate-900">
+              {moduleName || 'This module'} is currently disabled
+            </h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              This module is not active on your institution&apos;s current OneCampusOS plan. Contact your platform administrator to enable it.
+            </p>
+          </div>
+          <div className="pt-2">
+            <Button
+              variant="primary"
+              size="sm"
+              className="bg-[#0F7640] hover:bg-[#093322]"
+              leftIcon={<ArrowLeft size={14} />}
+              onClick={() => navigate('/')}
+            >
+              Dashboard
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   const currentPersona = persona || PERSONA_PROFILES[session.activeRole] || PERSONA_PROFILES.STU;
   const isAllowed = path === '/profile' || currentPersona.allowedModules.includes(path);
