@@ -1277,7 +1277,19 @@ export const HostelsView: React.FC = () => {
         </div>
       </div>
 
-      {/* ─── TOP STAT CARDS (VERTICAL STACKING, STRICT 4PX BORDER RADIUS) ─── */}
+      {/* ─── TOP STAT CARDS (100% LIVE COMPUTED FROM ROOMS, ALLOCATIONS & TICKETS) ─── */}
+      {(() => {
+        const totalBeds = rooms.reduce((sum, r) => sum + (Number(r.capacity) || 0), 0);
+        const uniqueHalls = new Set(rooms.map((r) => r.blockName).filter(Boolean)).size;
+        const allocatedBeds = allocations.length;
+        const availableBeds = Math.max(0, totalBeds - allocatedBeds);
+        const occupancyPct = totalBeds > 0 ? Math.round((allocatedBeds / totalBeds) * 1000) / 10 : 0;
+        const clearedCount = allocations.filter((a) => a.bursaryClearance === 'CLEARED').length;
+        const pendingFeeCount = Math.max(0, allocatedBeds - clearedCount);
+        const clearancePct = allocatedBeds > 0 ? Math.round((clearedCount / allocatedBeds) * 1000) / 10 : 0;
+        const openRepairs = maintenanceTickets.filter((t) => t.status !== 'RESOLVED').length;
+        const urgentRepairs = maintenanceTickets.filter((t) => t.status !== 'RESOLVED' && t.severity === 'CRITICAL').length;
+        return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
           <div className="flex items-center justify-between">
@@ -1289,11 +1301,11 @@ export const HostelsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">480 Beds</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{totalBeds} Beds</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#0F7640] font-semibold">4 Residence Halls</span>
+              <span className="text-[#0F7640] font-semibold">{uniqueHalls} Residence Halls</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">120 Rooms</span>
+              <span className="text-[11px] text-slate-400">{rooms.length} Rooms</span>
             </div>
           </div>
         </Card>
@@ -1308,11 +1320,11 @@ export const HostelsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">87.5%</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{occupancyPct}%</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">420 Allocated</span>
+              <span className="text-[#13A348] font-semibold">{allocatedBeds} Allocated</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">60 Available Beds</span>
+              <span className="text-[11px] text-slate-400">{availableBeds} Available Beds</span>
             </div>
           </div>
         </Card>
@@ -1327,11 +1339,11 @@ export const HostelsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">94.2%</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{clearancePct}%</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">396 Bursary Cleared</span>
+              <span className="text-[#13A348] font-semibold">{clearedCount} Bursary Cleared</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">24 Fee Pending</span>
+              <span className="text-[11px] text-slate-400">{pendingFeeCount} Fee Pending</span>
             </div>
           </div>
         </Card>
@@ -1346,15 +1358,17 @@ export const HostelsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">4</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{openRepairs}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-amber-700 font-semibold">Active Workorders</span>
+              <span className="text-amber-700 font-semibold">Open Workorders</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">1 Critical Wing, 3 Routine</span>
+              <span className="text-[11px] text-slate-400">{urgentRepairs} High Priority</span>
             </div>
           </div>
         </Card>
       </div>
+        );
+      })()}
 
       {/* ─── NAVIGATION TABS ─── */}
       <Tabs

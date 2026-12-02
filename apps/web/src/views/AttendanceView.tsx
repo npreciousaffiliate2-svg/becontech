@@ -532,7 +532,11 @@ export const AttendanceView: React.FC = () => {
         (s) => Math.round((s.attendedSessions / s.totalSessions) * 100) >= 75 || s.waiverGranted
       ).length;
   const barredCount = isStudent ? 0 : totalEnrolled - eligibleCount;
-  const overallPct = isStudent ? 92 : Math.round((eligibleCount / totalEnrolled) * 100);
+  const overallPct = isStudent
+    ? (students.length > 0 ? Math.round((eligibleCount / students.length) * 100) : 0)
+    : totalEnrolled > 0
+    ? Math.round((eligibleCount / totalEnrolled) * 100)
+    : 0;
 
   /* ─── TABLE COLUMNS: DAILY REGISTER ─── */
   const registerColumns = [
@@ -986,9 +990,13 @@ export const AttendanceView: React.FC = () => {
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{overallPct}%</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">+1.8% vs last month</span>
+              <span className="text-[#13A348] font-semibold">
+                {totalEnrolled > 0 ? `${eligibleCount} of ${totalEnrolled} cleared` : 'No records yet'}
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">First Semester 2026/2027</span>
+              <span className="text-[11px] text-slate-400">
+                {schoolProfile?.activeSemester || 'First Semester'} {schoolProfile?.activeSession || '2026/2027'}
+              </span>
             </div>
           </div>
         </Card>
@@ -1041,11 +1049,13 @@ export const AttendanceView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">7</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{courses.length}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-slate-600 font-semibold">Accredited curricula</span>
+              <span className="text-slate-600 font-semibold">Tracked courses</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Across 5 departments</span>
+              <span className="text-[11px] text-slate-400">
+                {new Set(courses.map((c) => c.departmentCode).filter(Boolean)).size} departments
+              </span>
             </div>
           </div>
         </Card>

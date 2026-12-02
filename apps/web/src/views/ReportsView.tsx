@@ -715,12 +715,19 @@ export const ReportsView: React.FC = () => {
         </div>
       </div>
 
-      {/* ─── 4 CORE PERFORMANCE STAT CARDS (VERTICAL STACKING, STRICT 4PX BORDER RADIUS) ─── */}
+      {/* ─── 4 CORE PERFORMANCE STAT CARDS (100% LIVE FROM SCHOOL RECORDS) ─── */}
+      {(() => {
+        const totalDossiers = accreditations.length;
+        const fullStandingCount = accreditations.filter((d) => d.status === 'FULL_ACCREDITATION').length;
+        const standingPct = totalDossiers > 0 ? Math.round((fullStandingCount / totalDossiers) * 100) : 0;
+        const eligibleCount = rosterCandidates.filter((r) => r.boardEligibility === 'QUALIFIED').length;
+        const totalReports = standardReports.length;
+        return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Accreditation Rating
+              Programme Standing
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#13A348] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" />
@@ -728,12 +735,16 @@ export const ReportsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              100% Full Standing
+              {totalDossiers > 0 ? `${standingPct}% Standing` : '0 Dossiers'}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">5 / 5 Health Tracks</span>
+              <span className="text-[#13A348] font-semibold">
+                {fullStandingCount} / {totalDossiers} Accredited
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">NBTE + 5 Professional Boards</span>
+              <span className="text-[11px] text-slate-400">
+                {schoolProfile?.regulatoryCouncils?.length || 0} Regulatory Bodies
+              </span>
             </div>
           </div>
         </Card>
@@ -741,7 +752,7 @@ export const ReportsView: React.FC = () => {
         <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Board Eligible Trainees
+              Exam-Cleared Students
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center shrink-0">
               <UserCheck className="w-4 h-4" />
@@ -749,12 +760,12 @@ export const ReportsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              880 Candidates
+              {eligibleCount} Candidates
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#0F7640] font-semibold">CGPA ≥ 2.00 Cleared</span>
+              <span className="text-[#0F7640] font-semibold">of {rosterCandidates.length} on roster</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Fees & Logbooks verified</span>
+              <span className="text-[11px] text-slate-400">Fees &amp; attendance checked</span>
             </div>
           </div>
         </Card>
@@ -770,12 +781,12 @@ export const ReportsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              248 Dispatches
+              {totalReports} Templates
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#0F7640] font-semibold">Timestamped</span>
+              <span className="text-[#0F7640] font-semibold">Ready to export</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{schoolProfile?.activeSemester || "First Semester"} {schoolProfile?.activeSession || "2026/2027"}</span>
+              <span className="text-[11px] text-slate-400">{schoolProfile?.activeSemester || 'First Semester'} {schoolProfile?.activeSession || '2026/2027'}</span>
             </div>
           </div>
         </Card>
@@ -783,7 +794,7 @@ export const ReportsView: React.FC = () => {
         <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Statutory Audit Score
+              Compliance Status
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
               <FileCheck className="w-4 h-4" />
@@ -791,16 +802,20 @@ export const ReportsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              93.8% Overall
+              {totalDossiers > 0 ? `${standingPct}%` : '—'}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-amber-700 font-semibold">Exemplary Rating</span>
+              <span className="text-amber-700 font-semibold">
+                {totalDossiers > 0 ? 'Live dossier check' : 'No dossiers yet'}
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Zero non-compliance notices</span>
+              <span className="text-[11px] text-slate-400">Audit-ready exports</span>
             </div>
           </div>
         </Card>
       </div>
+        );
+      })()}
 
       {/* ─── NAVIGATION TABS ─── */}
       <Tabs

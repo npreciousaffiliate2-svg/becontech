@@ -735,28 +735,37 @@ const LandingContent: React.FC = () => {
           {/* Right Column: Elevated Interactive School Portal Preview Card */}
           <div className="lg:col-span-5">
             <div className="rounded-[4px] border border-slate-200 shadow-lg bg-white overflow-hidden">
-              <div
-                style={{ background: 'linear-gradient(135deg, #1E1038 0%, #6D28D9 100%)' }}
-                className="p-5 text-white space-y-4"
-              >
-                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
-                  <span className="px-2.5 py-1 rounded-[4px] bg-white/15 border border-white/20">
-                    Your Brand &middot; Your Web Address
-                  </span>
-                  <span className="px-2.5 py-1 rounded-[4px] bg-amber-400/20 border border-amber-300/30 text-amber-200">
-                    Live Portal
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-[4px] bg-white text-slate-900 flex items-center justify-between gap-3 shadow-sm">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <SampleSchoolCrest />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">Grace College of Health Tech</p>
-                      <p className="text-[11px] text-slate-500 truncate">portal.gracecollege.edu.ng</p>
-                    </div>
+              <div className="relative overflow-hidden text-white">
+                <img
+                  src="/portal-hero.jpg"
+                  alt="Modern institutional campus portal preview"
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+                <div
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(13,10,26,0.88) 0%, rgba(76,29,149,0.82) 55%, rgba(109,40,217,0.78) 100%)',
+                  }}
+                  className="relative p-5 space-y-4"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+                    <span className="px-2.5 py-1 rounded-[4px] bg-white/15 backdrop-blur-sm border border-white/20">
+                      Your Brand &middot; Your Web Address
+                    </span>
+                    <span className="px-2.5 py-1 rounded-[4px] bg-amber-400/20 backdrop-blur-sm border border-amber-300/30 text-amber-200">
+                      Live Portal
+                    </span>
                   </div>
-                  <Badge variant="success" size="sm">Active</Badge>
+
+                  <div className="p-3.5 rounded-[4px] bg-white text-slate-900 flex items-center justify-between gap-3 shadow-sm">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <SampleSchoolCrest />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">Grace College of Health Tech</p>
+                        <p className="text-[11px] text-slate-500 truncate">portal.gracecollege.edu.ng</p>
+                      </div>
+                    </div>
+                    <Badge variant="success" size="sm">Active</Badge>
+                  </div>
                 </div>
               </div>
 
@@ -1075,6 +1084,50 @@ const LandingContent: React.FC = () => {
             <p className="text-sm sm:text-base text-slate-600 mt-2">
               Your portal stays fast, private, and ready whether 50 or 15,000 students log in at once.
             </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {[
+              {
+                img: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=900&q=80',
+                tag: 'CAMPUS ADMISSIONS',
+                title: 'Frictionless student onboarding',
+                desc: 'Applicants apply from their phone, take CBT screening exams, and get admitted without queues.',
+              },
+              {
+                img: 'https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=900&q=80',
+                tag: 'SCHOOL BURSARY',
+                title: 'Transparent fee & bank transfer tracking',
+                desc: 'Accept Paystack payments or direct bank transfer receipts with automatic reconciliation.',
+              },
+              {
+                img: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80',
+                tag: 'STUDENT EXPERIENCE',
+                title: 'A modern portal students love using',
+                desc: 'Course registration, results, attendance, and official receipts — all under your school crest.',
+              },
+            ].map((card) => (
+              <div
+                key={card.title}
+                className="rounded-[4px] border border-slate-200 bg-white overflow-hidden flex flex-col"
+              >
+                <div className="h-44 w-full bg-slate-100 overflow-hidden relative">
+                  <img
+                    src={card.img}
+                    alt={card.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute top-3 left-3 px-2 py-0.5 rounded-[4px] bg-[#0D0A1A]/85 text-[#DDD6FE] text-[10px] font-bold tracking-wider uppercase">
+                    {card.tag}
+                  </span>
+                </div>
+                <div className="p-5 space-y-1.5">
+                  <h3 className="text-sm font-bold text-slate-950">{card.title}</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">{card.desc}</p>
+                </div>
+              </div>
+            ))}
           </div>
 
           <div className="border border-slate-200 rounded-[4px] bg-white overflow-hidden">

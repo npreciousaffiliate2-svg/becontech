@@ -77,8 +77,12 @@ interface StaffMember {
   payeTaxKobo: number;
   pensionKobo: number;
   avatarUrl?: string;
+  country?: string;
   stateOfOrigin?: string;
   lga?: string;
+  homeAddress?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
   employmentStatus?: 'ACTIVE' | 'EXITED';
   exitedAt?: string;
   exitReason?: string;
@@ -163,8 +167,22 @@ export const StaffView: React.FC = () => {
   const [newStaffEmail, setNewStaffEmail] = useState('');
   const [newStaffPhone, setNewStaffPhone] = useState('');
   const [newStaffAvatarUrl, setNewStaffAvatarUrl] = useState('');
+  const [newStaffCountry, setNewStaffCountry] = useState('Nigeria');
   const [newStaffState, setNewStaffState] = useState('Oyo');
   const [newStaffLga, setNewStaffLga] = useState('Ibadan North');
+  const [newStaffHomeAddress, setNewStaffHomeAddress] = useState('');
+  const [newStaffBasicSalaryNaira, setNewStaffBasicSalaryNaira] = useState('150000');
+  const [editingSalaryStaff, setEditingSalaryStaff] = useState<StaffMember | null>(null);
+  const [salaryForm, setSalaryForm] = useState({
+    salaryGrade: '',
+    basicSalaryNaira: '0',
+    hazardAllowanceNaira: '0',
+    teachingAllowanceNaira: '0',
+    payeTaxNaira: '0',
+    pensionNaira: '0',
+    bankName: '',
+    bankAccountNumber: '',
+  });
   const [createStaffLogin, setCreateStaffLogin] = useState(true);
   const [newStaffRole, setNewStaffRole] = useState('LECT');
   const [newStaffPassword, setNewStaffPassword] = useState('');
@@ -434,15 +452,17 @@ export const StaffView: React.FC = () => {
       email: newStaffEmail.trim(),
       phone: newStaffPhone.trim() || '+234 800 000 0000',
       dateJoined: new Date().toISOString().split('T')[0],
-      salaryGrade: 'CONPCASS 11/2',
-      basicSalaryKobo: 28000000,
-      hazardAllowanceKobo: 2500000,
-      teachingAllowanceKobo: 1500000,
-      payeTaxKobo: 2200000,
-      pensionKobo: 2240000,
+      salaryGrade: 'Standard Grade',
+      basicSalaryKobo: Math.max(0, Math.round((Number(newStaffBasicSalaryNaira) || 0) * 100)),
+      hazardAllowanceKobo: 0,
+      teachingAllowanceKobo: 0,
+      payeTaxKobo: 0,
+      pensionKobo: 0,
       avatarUrl: newStaffAvatarUrl || undefined,
+      country: newStaffCountry.trim() || 'Nigeria',
       stateOfOrigin: newStaffState,
       lga: newStaffLga,
+      homeAddress: newStaffHomeAddress.trim() || undefined,
       employmentStatus: 'ACTIVE',
     };
 
@@ -800,19 +820,41 @@ export const StaffView: React.FC = () => {
     },
     {
       key: 'action',
-      header: 'Payslip',
+      header: 'Salary & Payslip',
       align: 'right' as const,
       nowrap: true,
       render: (s: StaffMember) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => handleOpenPayslip(s)}
-          leftIcon={<Printer className="w-3.5 h-3.5" />}
-          className="whitespace-nowrap"
-        >
-          Print Payslip
-        </Button>
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setEditingSalaryStaff(s);
+              setSalaryForm({
+                salaryGrade: s.salaryGrade || 'Standard Grade',
+                basicSalaryNaira: String(Math.round((s.basicSalaryKobo || 0) / 100)),
+                hazardAllowanceNaira: String(Math.round((s.hazardAllowanceKobo || 0) / 100)),
+                teachingAllowanceNaira: String(Math.round((s.teachingAllowanceKobo || 0) / 100)),
+                payeTaxNaira: String(Math.round((s.payeTaxKobo || 0) / 100)),
+                pensionNaira: String(Math.round((s.pensionKobo || 0) / 100)),
+                bankName: s.bankName || '',
+                bankAccountNumber: s.bankAccountNumber || '',
+              });
+            }}
+            className="whitespace-nowrap"
+          >
+            Set Salary
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => handleOpenPayslip(s)}
+            leftIcon={<Printer className="w-3.5 h-3.5" />}
+            className="whitespace-nowrap"
+          >
+            Payslip
+          </Button>
+        </div>
       ),
     },
   ];
@@ -1010,7 +1052,31 @@ export const StaffView: React.FC = () => {
         </div>
       </div>
 
-      {/* ─── Staff Stat Cards (Spacious, No Squeezing) ─── */}
+      {/* ─── Staff Stat Cards (100% Live Computed from Real Staff & Leaves) ─── */}
+      {(() => {
+        const activeStaff = staffMembers.filter((s) => s.employmentStatus !== 'EXITED');
+        const academicCount = activeStaff.filter((s) => s.employmentType === 'FULL_TIME' || s.employmentType === 'ADJUNCT_PRECEPTOR').length;
+        const supportCount = Math.max(0, activeStaff.length - academicCount);
+        const totalNetKobo = activeStaff.reduce(
+          (sum, s) =>
+            sum +
+            Math.max(
+              0,
+              (s.basicSalaryKobo || 0) +
+                (s.hazardAllowanceKobo || 0) +
+                (s.teachingAllowanceKobo || 0) -
+                ((s.payeTaxKobo || 0) + (s.pensionKobo || 0))
+            ),
+          0
+        );
+        const totalPayeKobo = activeStaff.reduce((sum, s) => sum + (s.payeTaxKobo || 0), 0);
+        const activeLicenses = activeStaff.filter((s) => s.licenseStatus === 'VERIFIED_CURRENT').length;
+        const renewalDue = activeStaff.filter((s) => s.licenseStatus === 'RENEWAL_DUE' || s.licenseStatus === 'EXPIRED').length;
+        const compliancePct = activeStaff.length > 0 ? Math.round((activeLicenses / activeStaff.length) * 1000) / 10 : 0;
+        const approvedLeaves = leaves.filter((l) => l.status === 'APPROVED').length;
+        const pendingLeaves = leaves.filter((l) => l.status === 'PENDING').length;
+
+        return (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] flex flex-col justify-between h-full min-w-0">
           <div className="flex items-center justify-between">
@@ -1022,11 +1088,11 @@ export const StaffView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">64</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{activeStaff.length}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">44 Academic Faculty</span>
+              <span className="text-[#13A348] font-semibold">{academicCount} Academic</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">20 Support staff</span>
+              <span className="text-[11px] text-slate-400">{supportCount} Support staff</span>
             </div>
           </div>
         </div>
@@ -1041,11 +1107,11 @@ export const StaffView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">₦18.45M</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{formatNaira(totalNetKobo)}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#13A348] font-semibold">Net Payout</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">PAYE: ₦1.8M</span>
+              <span className="text-[11px] text-slate-400">PAYE: {formatNaira(totalPayeKobo)}</span>
             </div>
           </div>
         </div>
@@ -1060,11 +1126,11 @@ export const StaffView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">97.7%</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{compliancePct}%</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">43 Active Licenses</span>
+              <span className="text-[#13A348] font-semibold">{activeLicenses} Active Licenses</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">1 Due renewal</span>
+              <span className="text-[11px] text-slate-400">{renewalDue} Due renewal</span>
             </div>
           </div>
         </div>
@@ -1079,15 +1145,17 @@ export const StaffView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">3</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{approvedLeaves}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-amber-700 font-semibold">Approved leaves</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Handover verified</span>
+              <span className="text-[11px] text-slate-400">{pendingLeaves} Pending review</span>
             </div>
           </div>
         </div>
       </div>
+        );
+      })()}
 
       {/* ─── Navigation Tabs ─── */}
       <Tabs
@@ -1166,8 +1234,10 @@ export const StaffView: React.FC = () => {
             searchPlaceholder="Search employee name or staff ID..."
             toolbarFilters={
               <div className="text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 font-sans">
-                <span className="font-semibold text-slate-700 whitespace-nowrap">Salary Schedule:</span>
-                <span className="text-slate-500 text-[11px] sm:text-xs">CONPCASS Structure (November 2026 Run)</span>
+                <span className="font-semibold text-slate-700 whitespace-nowrap">Payroll Period:</span>
+                <span className="text-slate-500 text-[11px] sm:text-xs">
+                  {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} &middot; Click &ldquo;Set Salary&rdquo; on any staff row to customize pay
+                </span>
               </div>
             }
           />
@@ -1680,12 +1750,46 @@ export const StaffView: React.FC = () => {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="font-bold text-slate-900 block">Country:</label>
+              <input
+                type="text"
+                value={newStaffCountry}
+                onChange={(e) => setNewStaffCountry(e.target.value)}
+                placeholder="e.g. Nigeria"
+                className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="font-bold text-slate-900 block">Monthly Basic Salary (NGN ₦):</label>
+              <input
+                type="number"
+                value={newStaffBasicSalaryNaira}
+                onChange={(e) => setNewStaffBasicSalaryNaira(e.target.value)}
+                placeholder="e.g. 150000"
+                className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+              />
+            </div>
+          </div>
+
           <StateLgaSelect
             stateValue={newStaffState}
             lgaValue={newStaffLga}
             onStateChange={setNewStaffState}
             onLgaChange={setNewStaffLga}
           />
+
+          <div className="space-y-1.5">
+            <label className="font-bold text-slate-900 block">Home / Residential Address:</label>
+            <input
+              type="text"
+              value={newStaffHomeAddress}
+              onChange={(e) => setNewStaffHomeAddress(e.target.value)}
+              placeholder="Street number, area, city"
+              className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+            />
+          </div>
 
           {/* 1-Step Portal Login Account Provisioning */}
           <div className="p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-[4px] space-y-3">
@@ -2002,6 +2106,149 @@ export const StaffView: React.FC = () => {
           </div>
         </div>
       </Modal>
+
+      {/* ─── MODAL: SET / EDIT STAFF SALARY & PAYROLL DETAILS ─── */}
+      {editingSalaryStaff && (
+        <Modal
+          isOpen={!!editingSalaryStaff}
+          onClose={() => setEditingSalaryStaff(null)}
+          title={`Set Salary — ${editingSalaryStaff.fullName}`}
+          description="Configure monthly salary, allowances, statutory deductions, and bank payout details."
+          size="md"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const toKobo = (v: string) => Math.max(0, Math.round((Number(String(v).replace(/,/g, '')) || 0) * 100));
+              setStaffMembers((prev) =>
+                prev.map((m) =>
+                  m.id === editingSalaryStaff.id
+                    ? {
+                        ...m,
+                        salaryGrade: salaryForm.salaryGrade.trim() || 'Standard Grade',
+                        basicSalaryKobo: toKobo(salaryForm.basicSalaryNaira),
+                        hazardAllowanceKobo: toKobo(salaryForm.hazardAllowanceNaira),
+                        teachingAllowanceKobo: toKobo(salaryForm.teachingAllowanceNaira),
+                        payeTaxKobo: toKobo(salaryForm.payeTaxNaira),
+                        pensionKobo: toKobo(salaryForm.pensionNaira),
+                        bankName: salaryForm.bankName.trim() || undefined,
+                        bankAccountNumber: salaryForm.bankAccountNumber.trim() || undefined,
+                      }
+                    : m
+                )
+              );
+              recordAudit('STAFF_SALARY_UPDATED', 'HRM_PAYROLL', editingSalaryStaff.staffId, {
+                salaryGrade: salaryForm.salaryGrade,
+                basicSalaryNaira: salaryForm.basicSalaryNaira,
+              });
+              showToast({
+                type: 'success',
+                title: 'Salary Updated',
+                message: `Monthly payroll schedule updated for ${editingSalaryStaff.fullName}.`,
+              });
+              setEditingSalaryStaff(null);
+            }}
+            className="space-y-3.5 text-xs text-slate-800"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-900 block">Salary Grade / Level</label>
+                <input
+                  type="text"
+                  value={salaryForm.salaryGrade}
+                  onChange={(e) => setSalaryForm({ ...salaryForm, salaryGrade: e.target.value })}
+                  placeholder="e.g. Grade 10, Senior Staff, Band B"
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold text-slate-900 block">Monthly Basic Salary (NGN ₦)</label>
+                <input
+                  type="number"
+                  value={salaryForm.basicSalaryNaira}
+                  onChange={(e) => setSalaryForm({ ...salaryForm, basicSalaryNaira: e.target.value })}
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] font-bold focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-900 block">Housing / Hazard Allowance (₦)</label>
+                <input
+                  type="number"
+                  value={salaryForm.hazardAllowanceNaira}
+                  onChange={(e) => setSalaryForm({ ...salaryForm, hazardAllowanceNaira: e.target.value })}
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold text-slate-900 block">Transport / Teaching Allowance (₦)</label>
+                <input
+                  type="number"
+                  value={salaryForm.teachingAllowanceNaira}
+                  onChange={(e) => setSalaryForm({ ...salaryForm, teachingAllowanceNaira: e.target.value })}
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-900 block">Monthly PAYE Tax Deduction (₦)</label>
+                <input
+                  type="number"
+                  value={salaryForm.payeTaxNaira}
+                  onChange={(e) => setSalaryForm({ ...salaryForm, payeTaxNaira: e.target.value })}
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold text-slate-900 block">Pension / Other Deductions (₦)</label>
+                <input
+                  type="number"
+                  value={salaryForm.pensionNaira}
+                  onChange={(e) => setSalaryForm({ ...salaryForm, pensionNaira: e.target.value })}
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-900 block">Staff Bank Name</label>
+                <input
+                  type="text"
+                  value={salaryForm.bankName}
+                  onChange={(e) => setSalaryForm({ ...salaryForm, bankName: e.target.value })}
+                  placeholder="e.g. GTBank, Access Bank"
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold text-slate-900 block">Account Number</label>
+                <input
+                  type="text"
+                  value={salaryForm.bankAccountNumber}
+                  onChange={(e) => setSalaryForm({ ...salaryForm, bankAccountNumber: e.target.value })}
+                  placeholder="10-digit account number"
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+              <Button type="button" variant="secondary" onClick={() => setEditingSalaryStaff(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" className="bg-[#0F7640] hover:bg-[#093322]">
+                Save Salary
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 };

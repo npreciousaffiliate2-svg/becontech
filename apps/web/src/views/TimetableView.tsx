@@ -1156,9 +1156,13 @@ export const TimetableView: React.FC = () => {
               {schedules.length} Sessions
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#0F7640] font-semibold">5 Health Depts</span>
+              <span className="text-[#0F7640] font-semibold">
+                {new Set(schedules.map((s) => s.departmentCode).filter(Boolean)).size} Departments
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">100L – 300L Levels</span>
+              <span className="text-[11px] text-slate-400">
+                {new Set(schedules.map((s) => s.level).filter(Boolean)).size} Active Levels
+              </span>
             </div>
           </div>
         </Card>
@@ -1219,9 +1223,13 @@ export const TimetableView: React.FC = () => {
               {venues.length} Facilities
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-amber-700 font-semibold">1,010 Total Seats</span>
+              <span className="text-amber-700 font-semibold">
+                {venues.reduce((sum, v) => sum + (Number(v.capacity) || 0), 0).toLocaleString()} Total Seats
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Solar Backup active</span>
+              <span className="text-[11px] text-slate-400">
+                {venues.length > 0 ? 'Venues registered' : 'Add lecture halls'}
+              </span>
             </div>
           </div>
         </Card>

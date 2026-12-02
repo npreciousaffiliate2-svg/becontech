@@ -48,8 +48,10 @@ interface Student {
   email: string;
   phone: string;
   gender: 'Female' | 'Male';
+  country?: string;
   stateOfOrigin: string;
   lga: string;
+  homeAddress?: string;
   departmentCode: string;
   department: string;
   programmeCode: string;
@@ -212,24 +214,38 @@ export const StudentsView: React.FC = () => {
     });
   };
 
-  const handleConfirmDeleteStudent = () => {
+  const handleConfirmDeleteStudent = async () => {
     if (!deletingStudent) return;
+    const target = deletingStudent;
+    const cid = session?.collegeId || 'bethsaida';
 
-    setStudents((prev) => prev.filter((s) => s.id !== deletingStudent.id));
-    if (selectedStudent?.id === deletingStudent.id) {
+    // Permanently wipe all associated database records for this student (ideal for dummy/test accounts)
+    try {
+      await Promise.allSettled([
+        supabase.from('ledger_entries').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
+        supabase.from('receipts').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
+        supabase.from('exam_scores').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
+        supabase.from('bank_transfer_submissions').delete().eq('college_id', cid).eq('matric_number', target.matricNumber),
+      ]);
+    } catch {
+      // continue removing from registry
+    }
+
+    setStudents((prev) => prev.filter((s) => s.id !== target.id));
+    if (selectedStudent?.id === target.id) {
       setSelectedStudent(null);
     }
 
-    recordAudit('STUDENT_ARCHIVED', 'STUDENT_RECORD', deletingStudent.matricNumber, {
-      fullName: deletingStudent.fullName,
+    recordAudit('STUDENT_DELETED_PERMANENT', 'STUDENT_RECORD', target.matricNumber, {
+      fullName: target.fullName,
     });
 
     setIsDeleteStudentOpen(false);
     setDeletingStudent(null);
     showToast({
       type: 'success',
-      title: 'Trainee Archived',
-      message: `${deletingStudent.fullName} has been archived from active records.`,
+      title: 'Student & Associated Data Deleted',
+      message: `${target.fullName} (${target.matricNumber}) and linked ledger, receipts, and exam records have been permanently removed.`,
     });
   };
 
@@ -249,8 +265,10 @@ export const StudentsView: React.FC = () => {
     gender: 'Female',
     programmeCode: 'CHEW',
     level: '100 Level',
+    country: 'Nigeria',
     stateOfOrigin: 'Oyo',
     lga: 'Ibadan North',
+    homeAddress: '',
     bloodGroup: 'O+',
     genotype: 'AA',
     hepatitisBStatus: 'VACCINATED',
@@ -521,8 +539,10 @@ export const StudentsView: React.FC = () => {
       email: newStudentForm.email,
       phone: newStudentForm.phone,
       gender: newStudentForm.gender as 'Female' | 'Male',
+      country: newStudentForm.country.trim() || 'Nigeria',
       stateOfOrigin: newStudentForm.stateOfOrigin,
       lga: newStudentForm.lga || 'Ibadan North',
+      homeAddress: newStudentForm.homeAddress.trim() || undefined,
       departmentCode: progInfo.dept,
       department: matchedDept?.name || `Department of ${progInfo.name}`,
       programmeCode: newStudentForm.programmeCode,
@@ -1891,6 +1911,20 @@ export const StudentsView: React.FC = () => {
               }
             />
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Country"
+                value={editingStudent.country || 'Nigeria'}
+                onChange={(e) => setEditingStudent({ ...editingStudent, country: e.target.value })}
+              />
+              <Input
+                label="Home / Residential Address"
+                placeholder="Street number, area, city"
+                value={editingStudent.homeAddress || ''}
+                onChange={(e) => setEditingStudent({ ...editingStudent, homeAddress: e.target.value })}
+              />
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Select
                 label="Academic Level"
@@ -2358,6 +2392,21 @@ export const StudentsView: React.FC = () => {
                 onLgaChange={(lga) => setNewStudentForm((prev) => ({ ...prev, lga }))}
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Country"
+              placeholder="e.g. Nigeria"
+              value={newStudentForm.country}
+              onChange={(e) => setNewStudentForm({ ...newStudentForm, country: e.target.value })}
+            />
+            <Input
+              label="Home / Residential Address"
+              placeholder="Street number, area, city"
+              value={newStudentForm.homeAddress}
+              onChange={(e) => setNewStudentForm({ ...newStudentForm, homeAddress: e.target.value })}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

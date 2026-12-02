@@ -41,6 +41,7 @@ import {
   ShieldCheck,
   Maximize2,
   Minimize2,
+  Trash2,
 } from 'lucide-react';
 import { escapeHtml, exportToCsv, printInstitutionalDocument } from '../utils/documentExport.ts';
 import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/common/PersonAvatar.tsx';
@@ -50,7 +51,7 @@ import { useOneIdMatchesRegisteredPerson } from '../lib/identityMatch.ts';
 /* ─── TYPES ─── */
 type MaterialType = 'PDF_DOCUMENT' | 'LAB_MANUAL' | 'CLINICAL_VIDEO' | 'SLIDE_DECK';
 type DifficultyLevel = 'FOUNDATION' | 'INTERMEDIATE' | 'ADVANCED';
-type TestStatus = 'ACTIVE' | 'UPCOMING' | 'CONCLUDED';
+type TestStatus = 'ACTIVE' | 'UPCOMING' | 'CONCLUDED' | 'ARCHIVED';
 
 interface CourseMaterial {
   id: string;
@@ -1409,6 +1410,21 @@ export const LearningView: React.FC = () => {
                     >
                       Download
                     </Button>
+                    {isStaff && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setMaterials((prev) => prev.filter((item) => item.id !== m.id));
+                          recordAudit('MATERIAL_DELETED', 'LMS_MATERIAL', m.id, { title: m.title });
+                          showToast({ type: 'info', title: 'Material Removed', message: `"${m.title}" has been deleted.` });
+                        }}
+                        className="text-rose-600 hover:bg-rose-50 px-2"
+                        aria-label={`Delete ${m.title}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </Card>
@@ -1486,18 +1502,56 @@ export const LearningView: React.FC = () => {
                 </div>
 
                 <div className="p-2.5 bg-slate-50 rounded-[4px] border border-slate-100 flex items-center justify-between text-xs text-slate-600">
-                  <span>{pluralize(t.totalAttempts, 'Trainee')} Completed</span>
-                  <span className="font-bold text-slate-800">Average: {t.avgScore}%</span>
+                  <span>{pluralize(t.totalAttempts || 0, 'Student')} Completed</span>
+                  <span className="font-bold text-slate-800">
+                    Average: {Number.isFinite(t.avgScore) ? `${t.avgScore}%` : '0%'}
+                  </span>
                 </div>
 
-                <div className="pt-2 flex items-center justify-end">
+                <div className="pt-2 flex items-center justify-between gap-2">
+                  {isStaff ? (
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          const nextStatus = t.status === 'ARCHIVED' ? 'ACTIVE' : 'ARCHIVED';
+                          setPracticeTests((prev) =>
+                            prev.map((item) => (item.id === t.id ? { ...item, status: nextStatus } : item))
+                          );
+                          showToast({
+                            type: 'info',
+                            title: nextStatus === 'ARCHIVED' ? 'Exam Archived' : 'Exam Restored',
+                            message: `"${t.title}" marked ${nextStatus.toLowerCase()}.`,
+                          });
+                        }}
+                      >
+                        {t.status === 'ARCHIVED' ? 'Restore' : 'Archive'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setPracticeTests((prev) => prev.filter((item) => item.id !== t.id));
+                          recordAudit('CBT_EXAM_DELETED', 'LMS_EXAM', t.id, { title: t.title });
+                          showToast({ type: 'info', title: 'Exam Deleted', message: `"${t.title}" has been removed.` });
+                        }}
+                        className="text-rose-600 hover:bg-rose-50 px-2"
+                        aria-label={`Delete ${t.title}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
                   <Button
                     size="sm"
                     onClick={() => startCbtExam(t)}
                     leftIcon={<Play className="w-3.5 h-3.5" />}
                     className="whitespace-nowrap bg-[#0F7640] hover:bg-[#093322]"
                   >
-                    Start Practice Exam
+                    Start Exam
                   </Button>
                 </div>
               </Card>
@@ -1845,11 +1899,17 @@ export const LearningView: React.FC = () => {
               onChange={(val) => setNewExamForm({ ...newExamForm, courseCode: val })}
             />
             <Select
-              label="Regulatory / Exam Standard"
-              options={(schoolProfile?.regulatoryCouncils || ['CHPRBN', 'MLSCN', 'PCN', 'HRORBN', 'NBTE']).map((b) => ({
-                value: b,
-                label: b,
-              }))}
+              label="Exam Category (Optional)"
+              options={[
+                { value: 'Internal Assessment / CA', label: 'Internal Assessment / CA' },
+                { value: 'Semester / Term Exam', label: 'Semester / Term Exam' },
+                { value: 'Mock / Practice Test', label: 'Mock / Practice Test' },
+                { value: 'Entrance Screening', label: 'Entrance Screening' },
+                ...(schoolProfile?.regulatoryCouncils || []).map((b) => ({
+                  value: b,
+                  label: `${b} Board Standard`,
+                })),
+              ]}
               value={newExamForm.targetBoard}
               onChange={(val) => setNewExamForm({ ...newExamForm, targetBoard: val })}
             />

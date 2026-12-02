@@ -110,9 +110,11 @@ export const AdminView: React.FC = () => {
     ? 'tenant'
     : routeTab === 'gateways'
     ? 'security'
+    : routeTab === 'billing'
+    ? 'billing'
     : routeTab === 'users'
     ? 'users'
-    : routeTab || 'audit') as 'audit' | 'users' | 'rbac' | 'tenant' | 'security';
+    : routeTab || 'audit') as 'audit' | 'users' | 'rbac' | 'tenant' | 'security' | 'billing';
 
   const handleTabChange = (id: string) => {
     if (id === 'audit') {
@@ -125,6 +127,8 @@ export const AdminView: React.FC = () => {
       navigate('/settings/school');
     } else if (id === 'security') {
       navigate('/settings/gateways');
+    } else if (id === 'billing') {
+      navigate('/settings/billing');
     } else {
       navigate(`/settings/${id}`);
     }
@@ -904,10 +908,14 @@ export const AdminView: React.FC = () => {
           { id: 'rbac', label: 'Staff Roles & Permissions' },
           { id: 'tenant', label: 'School Information' },
           { id: 'security', label: 'Payment & Email Setup' },
+          ...(isSuperAdmin ? [{ id: 'billing', label: 'Plan & Billing' }] : []),
         ]}
         activeTab={activeTab}
         onChange={handleTabChange}
       />
+
+      {/* ─── TAB: PLAN & BILLING (SUBSCRIPTION, UPGRADES & INVOICES) ─── */}
+      {activeTab === 'billing' && <SchoolSubscriptionCard />}
 
       {/* ─── TAB: USER ACCOUNTS (PROVISIONING & OFFBOARDING) ─── */}
       {activeTab === 'users' && <UserAccountsTab />}
@@ -1110,10 +1118,7 @@ export const AdminView: React.FC = () => {
               </div>
             </Card>
 
-            {/* Card 2: Platform Subscription & SaaS Invoices (School Super Admin Only) */}
-            <div className="lg:col-span-2">
-              <SchoolSubscriptionCard />
-            </div>
+            {/* Plan & Billing moved to its own dedicated "Plan & Billing" tab to keep School Information clean */}
 
             {/* Card 2: Academic Calendar & Sessions */}
             <Card

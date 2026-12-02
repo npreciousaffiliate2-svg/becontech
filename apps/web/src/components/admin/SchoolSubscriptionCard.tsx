@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Button, Badge, useToast } from '@campusone/ui';
 import { formatNaira } from '@campusone/contracts';
-import { CreditCard, CheckCircle2 } from 'lucide-react';
+import { CreditCard, CheckCircle2, Check, ArrowUpRight } from 'lucide-react';
 import { supabase } from '../../lib/supabase.ts';
 import { useApp } from '../../context/AppContext.tsx';
 
@@ -12,6 +12,18 @@ interface SchoolSub {
   billing_cycle: string;
   amount_kobo: number;
   current_period_end: string;
+}
+
+interface SaasPlanOption {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  price_kobo: number;
+  billing_cycle: string;
+  max_students: number;
+  max_staff: number;
+  custom_domain_allowed: boolean;
 }
 
 interface SchoolInvoice {
@@ -31,17 +43,21 @@ export const SchoolSubscriptionCard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [sub, setSub] = useState<SchoolSub | null>(null);
   const [planName, setPlanName] = useState<string>('');
+  const [availablePlans, setAvailablePlans] = useState<SaasPlanOption[]>([]);
   const [invoices, setInvoices] = useState<SchoolInvoice[]>([]);
   const [saasGateway, setSaasGateway] = useState<{ isEnabled: boolean; publicKey: string }>({
     isEnabled: false,
     publicKey: '',
   });
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [requestingPlanId, setRequestingPlanId] = useState<string | null>(null);
 
   const loadBilling = async () => {
     setLoading(true);
     try {
-      const [subRes, invRes, gwRes] = await Promise.all([
+      const supabaseUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+      const supabaseAnonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
+      const [subRes, invRes, gwRes, plansRes] = await Promise.all([
         supabase
           .from('school_subscriptions')
           .select('id, plan_id, status, billing_cycle, amount_kobo, current_period_end')
@@ -54,7 +70,18 @@ export const SchoolSubscriptionCard: React.FC = () => {
           .order('created_at', { ascending: false })
           .limit(10),
         supabase.rpc('get_saas_paystack_public_key'),
+        fetch(`${supabaseUrl}/functions/v1/tenant-integrations?action=public-plans`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}) },
+          body: JSON.stringify({ action: 'public-plans' }),
+        })
+          .then((r) => r.json())
+          .catch(() => null),
       ]);
+
+      if (plansRes?.success && Array.isArray(plansRes.data)) {
+        setAvailablePlans(plansRes.data as SaasPlanOption[]);
+      }
 
       if (subRes.data) {
         setSub(subRes.data as SchoolSub);
@@ -151,62 +178,196 @@ export const SchoolSubscriptionCard: React.FC = () => {
     handler.openIframe();
   };
 
-  if (loading || !sub) return null;
+  const handleUpgradePlan = async (plan: SaasPlanOption) => {
+    setRequestingPlanId(plan.id);
+    try {
+      const invoiceNo = `INV-${activeCollegeId.toUpperCase().slice(0, 6)}-${Date.now().toString().slice(-6)}`;
+      const dueDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      const { data: createdInv, error } = await supabase
+        .from('saas_invoices')
+        .insert({
+          college_id: activeCollegeId,
+          subscription_id: sub?.id || null,
+          invoice_number: invoiceNo,
+          description: `Plan Upgrade / Subscription — ${plan.name} (${plan.billing_cycle})`,
+          amount_kobo: plan.price_kobo,
+          status: 'UNPAID',
+          due_date: dueDate,
+        })
+        .select('id, invoice_number, description, amount_kobo, status, due_date, paid_at')
+        .single();
 
-  return (
-    <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-        <div className="flex items-center gap-2">
-          <CreditCard className="w-4 h-4 text-[#0F7640]" />
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Platform Subscription &amp; Invoices</h3>
-            <p className="text-[11px] text-slate-500">
-              Plan: <strong>{planName || 'Standard'}</strong> &bull; {formatNaira(sub.amount_kobo)} / {sub.billing_cycle} &bull; Renews {sub.current_period_end?.slice(0, 10)}
-            </p>
-          </div>
-        </div>
-        <Badge
-          variant={sub.status === 'ACTIVE' ? 'success' : sub.status === 'PAST_DUE' || sub.status === 'SUSPENDED' ? 'danger' : 'warning'}
-          size="sm"
-        >
-          {sub.status}
-        </Badge>
-      </div>
+      if (error || !createdInv) {
+        throw new Error(error?.message || 'Could not generate upgrade invoice.');
+      }
 
-      {invoices.length === 0 ? (
-        <p className="text-xs text-slate-500">No subscription invoices issued yet.</p>
-      ) : (
-        <div className="divide-y divide-slate-100">
-          {invoices.map((inv) => (
-            <div key={inv.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div>
-                <span className="font-semibold text-slate-900">{inv.invoice_number}</span>
-                <span className="text-slate-500 ml-2">{inv.description}</span>
-                <span className="text-[11px] text-slate-400 block">Due: {inv.due_date}</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="font-bold text-slate-900">{formatNaira(inv.amount_kobo)}</span>
-                {inv.status === 'PAID' ? (
-                  <Badge variant="success" size="sm">
-                    <CheckCircle2 size={11} className="inline mr-1" />
-                    Paid
-                  </Badge>
-                ) : (
-                  <Button
-                    size="sm"
-                    className="bg-[#0F7640] hover:bg-[#093322]"
-                    isLoading={payingId === inv.id}
-                    disabled={!saasGateway.isEnabled || !saasGateway.publicKey}
-                    onClick={() => handlePayInvoice(inv)}
-                  >
-                    Pay Now
-                  </Button>
-                )}
-              </div>
-            </div>
+      await loadBilling();
+      if (saasGateway.isEnabled && saasGateway.publicKey && (window as any).PaystackPop) {
+        handlePayInvoice(createdInv as SchoolInvoice);
+      } else {
+        showToast({
+          type: 'success',
+          title: 'Upgrade Invoice Created',
+          message: `Invoice ${invoiceNo} (${formatNaira(plan.price_kobo)}) has been generated for ${plan.name}.`,
+        });
+      }
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Upgrade Request Failed',
+        message: err?.message || 'Could not initiate plan upgrade.',
+      });
+    } finally {
+      setRequestingPlanId(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-32 rounded-[4px] bg-slate-100 animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-56 rounded-[4px] bg-slate-100 animate-pulse" />
           ))}
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center shrink-0">
+              <CreditCard className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Current Subscription &amp; Invoices</h3>
+              <p className="text-xs text-slate-500">
+                {sub ? (
+                  <>
+                    Plan: <strong>{planName || 'Standard'}</strong> &bull; {formatNaira(sub.amount_kobo)} / {sub.billing_cycle} &bull; Renews {sub.current_period_end?.slice(0, 10)}
+                  </>
+                ) : (
+                  'No active subscription record yet. Choose a plan below to activate or upgrade.'
+                )}
+              </p>
+            </div>
+          </div>
+          {sub && (
+            <Badge
+              variant={sub.status === 'ACTIVE' ? 'success' : sub.status === 'PAST_DUE' || sub.status === 'SUSPENDED' ? 'danger' : 'warning'}
+              size="sm"
+            >
+              {sub.status}
+            </Badge>
+          )}
+        </div>
+
+        {invoices.length === 0 ? (
+          <p className="text-xs text-slate-500">No subscription invoices issued yet.</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {invoices.map((inv) => (
+              <div key={inv.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-semibold text-slate-900">{inv.invoice_number}</span>
+                  <span className="text-slate-500 ml-2">{inv.description}</span>
+                  <span className="text-[11px] text-slate-400 block">Due: {inv.due_date}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="font-bold text-slate-900">{formatNaira(inv.amount_kobo)}</span>
+                  {inv.status === 'PAID' ? (
+                    <Badge variant="success" size="sm">
+                      <CheckCircle2 size={11} className="inline mr-1" />
+                      Paid
+                    </Badge>
+                  ) : (
+                    <Button
+                      size="sm"
+                      className="bg-[#0F7640] hover:bg-[#093322]"
+                      isLoading={payingId === inv.id}
+                      disabled={!saasGateway.isEnabled || !saasGateway.publicKey}
+                      onClick={() => handlePayInvoice(inv)}
+                    >
+                      Pay Now
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Available Upgrade Plans (Live from HQ saas_plans) */}
+      {availablePlans.length > 0 && (
+        <div className="space-y-3">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">Available Plans &amp; Upgrades</h3>
+            <p className="text-xs text-slate-500">
+              Upgrade your school&apos;s capacity, unlock custom domain support, or renew your plan online.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {availablePlans.map((p) => {
+              const isCurrent = sub?.plan_id === p.id;
+              return (
+                <Card
+                  key={p.id}
+                  className={`p-5 rounded-[4px] flex flex-col justify-between space-y-4 ${
+                    isCurrent ? 'border-2 border-[#0F7640] bg-emerald-50/20' : 'border border-slate-200 bg-white'
+                  }`}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-slate-900">{p.name}</span>
+                      {isCurrent && (
+                        <Badge variant="success" size="sm">
+                          Current Plan
+                        </Badge>
+                      )}
+                    </div>
+                    <div>
+                      <span className="text-2xl font-extrabold text-slate-950">{formatNaira(p.price_kobo)}</span>
+                      <span className="text-xs text-slate-500 ml-1">/ {p.billing_cycle.toLowerCase()}</span>
+                    </div>
+                    {p.description && <p className="text-xs text-slate-600 leading-relaxed">{p.description}</p>}
+                    <ul className="space-y-1.5 pt-2 border-t border-slate-100 text-xs text-slate-700">
+                      <li className="flex items-center gap-2">
+                        <Check size={13} className="text-[#0F7640] shrink-0" />
+                        Up to {p.max_students.toLocaleString()} students
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check size={13} className="text-[#0F7640] shrink-0" />
+                        Up to {p.max_staff.toLocaleString()} staff accounts
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check size={13} className={p.custom_domain_allowed ? 'text-[#0F7640] shrink-0' : 'text-slate-300 shrink-0'} />
+                        {p.custom_domain_allowed ? 'Custom school domain included' : 'Standard subdomain included'}
+                      </li>
+                    </ul>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    variant={isCurrent ? 'secondary' : 'primary'}
+                    className={isCurrent ? 'w-full' : 'w-full bg-[#0F7640] hover:bg-[#093322]'}
+                    rightIcon={!isCurrent ? <ArrowUpRight size={14} /> : undefined}
+                    isLoading={requestingPlanId === p.id}
+                    disabled={isCurrent}
+                    onClick={() => void handleUpgradePlan(p)}
+                  >
+                    {isCurrent ? 'Active Plan' : 'Upgrade / Subscribe'}
+                  </Button>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
       )}
-    </Card>
+    </div>
   );
 };

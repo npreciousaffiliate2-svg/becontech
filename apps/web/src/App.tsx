@@ -2,8 +2,52 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from '@campusone/ui';
 
-const HQPortalApp = lazy(() => import('./hq/HQPortalApp.tsx'));
-const OneCampusLandingPage = lazy(() => import('./marketing/OneCampusLandingPage.tsx'));
+/**
+ * Industry-standard lazy chunk loader with single-shot auto-reload recovery
+ * when a new Vercel deploy invalidates previously cached hashed JS bundles.
+ */
+const CHUNK_RELOAD_KEY = 'onecampus_chunk_reload_at';
+function triggerSafeChunkReload(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+    if (Date.now() - last > 15000) {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+      window.location.reload();
+    }
+  } catch {
+    window.location.reload();
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    triggerSafeChunkReload();
+  });
+}
+
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>
+): React.LazyExoticComponent<T> {
+  return lazy(() =>
+    factory().catch((err) => {
+      const msg = String(err?.message || err || '');
+      if (
+        msg.includes('Failed to fetch dynamically imported module') ||
+        msg.includes('Importing a module script failed') ||
+        msg.includes('Loading chunk') ||
+        msg.includes('MIME type')
+      ) {
+        triggerSafeChunkReload();
+      }
+      throw err;
+    })
+  );
+}
+
+const HQPortalApp = lazyWithRetry(() => import('./hq/HQPortalApp.tsx'));
+const OneCampusLandingPage = lazyWithRetry(() => import('./marketing/OneCampusLandingPage.tsx'));
 
 function isHQHostname(): boolean {
   if (typeof window === 'undefined') return false;
@@ -53,31 +97,31 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 
 // Route-level code splitting for ultra-fast initial load across all school portals
-const LoginView = lazy(() => import('./views/LoginView.tsx').then((m) => ({ default: m.LoginView })));
-const ForgotPasswordView = lazy(() => import('./views/ForgotPasswordView.tsx').then((m) => ({ default: m.ForgotPasswordView })));
-const DashboardView = lazy(() => import('./views/DashboardView.tsx').then((m) => ({ default: m.DashboardView })));
-const AdmissionsView = lazy(() => import('./views/AdmissionsView.tsx').then((m) => ({ default: m.AdmissionsView })));
-const StudentsView = lazy(() => import('./views/StudentsView.tsx').then((m) => ({ default: m.StudentsView })));
-const BursaryView = lazy(() => import('./views/BursaryView.tsx').then((m) => ({ default: m.BursaryView })));
-const AcademicsView = lazy(() => import('./views/AcademicsView.tsx').then((m) => ({ default: m.AcademicsView })));
-const AttendanceView = lazy(() => import('./views/AttendanceView.tsx').then((m) => ({ default: m.AttendanceView })));
-const ClinicalPostingsView = lazy(() => import('./views/ClinicalPostingsView.tsx').then((m) => ({ default: m.ClinicalPostingsView })));
-const LearningView = lazy(() => import('./views/LearningView.tsx').then((m) => ({ default: m.LearningView })));
-const StaffView = lazy(() => import('./views/StaffView.tsx').then((m) => ({ default: m.StaffView })));
-const HostelsView = lazy(() => import('./views/HostelsView.tsx').then((m) => ({ default: m.HostelsView })));
-const TimetableView = lazy(() => import('./views/TimetableView.tsx').then((m) => ({ default: m.TimetableView })));
-const CommunicationsView = lazy(() => import('./views/CommunicationsView.tsx').then((m) => ({ default: m.CommunicationsView })));
-const ReportsView = lazy(() => import('./views/ReportsView.tsx').then((m) => ({ default: m.ReportsView })));
-const DepartmentsView = lazy(() => import('./views/DepartmentsView.tsx').then((m) => ({ default: m.DepartmentsView })));
-const AnalyticsView = lazy(() => import('./views/AnalyticsView.tsx').then((m) => ({ default: m.AnalyticsView })));
-const AdminView = lazy(() => import('./views/AdminView.tsx').then((m) => ({ default: m.AdminView })));
-const ProfileView = lazy(() => import('./views/ProfileView.tsx').then((m) => ({ default: m.ProfileView })));
-const SupportView = lazy(() => import('./views/SupportView.tsx').then((m) => ({ default: m.SupportView })));
-const TermsView = lazy(() => import('./views/TermsView.tsx').then((m) => ({ default: m.TermsView })));
-const PrivacyView = lazy(() => import('./views/PrivacyView.tsx').then((m) => ({ default: m.PrivacyView })));
-const AdmissionStatusView = lazy(() => import('./views/AdmissionStatusView.tsx').then((m) => ({ default: m.AdmissionStatusView })));
-const PortalHomeView = lazy(() => import('./views/PortalHomeView.tsx').then((m) => ({ default: m.PortalHomeView })));
-const ApplyView = lazy(() => import('./views/ApplyView.tsx').then((m) => ({ default: m.ApplyView })));
+const LoginView = lazyWithRetry(() => import('./views/LoginView.tsx').then((m) => ({ default: m.LoginView })));
+const ForgotPasswordView = lazyWithRetry(() => import('./views/ForgotPasswordView.tsx').then((m) => ({ default: m.ForgotPasswordView })));
+const DashboardView = lazyWithRetry(() => import('./views/DashboardView.tsx').then((m) => ({ default: m.DashboardView })));
+const AdmissionsView = lazyWithRetry(() => import('./views/AdmissionsView.tsx').then((m) => ({ default: m.AdmissionsView })));
+const StudentsView = lazyWithRetry(() => import('./views/StudentsView.tsx').then((m) => ({ default: m.StudentsView })));
+const BursaryView = lazyWithRetry(() => import('./views/BursaryView.tsx').then((m) => ({ default: m.BursaryView })));
+const AcademicsView = lazyWithRetry(() => import('./views/AcademicsView.tsx').then((m) => ({ default: m.AcademicsView })));
+const AttendanceView = lazyWithRetry(() => import('./views/AttendanceView.tsx').then((m) => ({ default: m.AttendanceView })));
+const ClinicalPostingsView = lazyWithRetry(() => import('./views/ClinicalPostingsView.tsx').then((m) => ({ default: m.ClinicalPostingsView })));
+const LearningView = lazyWithRetry(() => import('./views/LearningView.tsx').then((m) => ({ default: m.LearningView })));
+const StaffView = lazyWithRetry(() => import('./views/StaffView.tsx').then((m) => ({ default: m.StaffView })));
+const HostelsView = lazyWithRetry(() => import('./views/HostelsView.tsx').then((m) => ({ default: m.HostelsView })));
+const TimetableView = lazyWithRetry(() => import('./views/TimetableView.tsx').then((m) => ({ default: m.TimetableView })));
+const CommunicationsView = lazyWithRetry(() => import('./views/CommunicationsView.tsx').then((m) => ({ default: m.CommunicationsView })));
+const ReportsView = lazyWithRetry(() => import('./views/ReportsView.tsx').then((m) => ({ default: m.ReportsView })));
+const DepartmentsView = lazyWithRetry(() => import('./views/DepartmentsView.tsx').then((m) => ({ default: m.DepartmentsView })));
+const AnalyticsView = lazyWithRetry(() => import('./views/AnalyticsView.tsx').then((m) => ({ default: m.AnalyticsView })));
+const AdminView = lazyWithRetry(() => import('./views/AdminView.tsx').then((m) => ({ default: m.AdminView })));
+const ProfileView = lazyWithRetry(() => import('./views/ProfileView.tsx').then((m) => ({ default: m.ProfileView })));
+const SupportView = lazyWithRetry(() => import('./views/SupportView.tsx').then((m) => ({ default: m.SupportView })));
+const TermsView = lazyWithRetry(() => import('./views/TermsView.tsx').then((m) => ({ default: m.TermsView })));
+const PrivacyView = lazyWithRetry(() => import('./views/PrivacyView.tsx').then((m) => ({ default: m.PrivacyView })));
+const AdmissionStatusView = lazyWithRetry(() => import('./views/AdmissionStatusView.tsx').then((m) => ({ default: m.AdmissionStatusView })));
+const PortalHomeView = lazyWithRetry(() => import('./views/PortalHomeView.tsx').then((m) => ({ default: m.PortalHomeView })));
+const ApplyView = lazyWithRetry(() => import('./views/ApplyView.tsx').then((m) => ({ default: m.ApplyView })));
 
 const RouteSkeleton: React.FC = () => (
   <div className="min-h-[60vh] p-6 font-sans">

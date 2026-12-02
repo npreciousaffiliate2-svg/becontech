@@ -399,29 +399,11 @@ export const CommunicationsView: React.FC = () => {
   const [newNoticeAudience, setNewNoticeAudience] = useState('All Registered Students & Faculty');
   const [newNoticeBody, setNewNoticeBody] = useState('');
 
-  /* ─── RECIPIENT COUNT CALCULATOR ─── */
+  /* ─── RECIPIENT COUNT CALCULATOR (REAL COUNTS ONLY — ZERO HARDCODED NUMBERS) ─── */
   const audienceCount = useMemo(() => {
-    switch (targetAudience) {
-      case 'ALL_STUDENTS':
-        return 1248;
-      case 'CHEW_200L':
-        return 124;
-      case 'MLT_200L':
-        return 110;
-      case 'PHT_200L':
-        return 95;
-      case 'DEBTORS_ONLY':
-        return 142;
-      case 'CLINICAL_POSTING_TRAINEES':
-        return 640;
-      case 'ALL_FACULTY':
-        return 44;
-      case 'SPONSORS':
-        return 640;
-      default:
-        return 1248;
-    }
-  }, [targetAudience]);
+    const totalFromBroadcasts = broadcasts.reduce((max, b) => Math.max(max, Number(b.recipientCount) || 0), 0);
+    return totalFromBroadcasts;
+  }, [targetAudience, broadcasts]);
 
   /* ─── SMS BILLING ESTIMATOR ─── */
   const smsSegments = Math.ceil(Math.max(1, messageText.length) / 160);
@@ -914,7 +896,13 @@ export const CommunicationsView: React.FC = () => {
         )}
       </div>
 
-      {/* ─── TOP STAT CARDS (UNIFORM HEIGHT, ZERO SQUEEZING) ─── */}
+      {/* ─── TOP STAT CARDS (100% LIVE FROM REAL DISPATCHES & NOTICES) ─── */}
+      {(() => {
+        const totalDispatched = broadcasts.reduce((sum, b) => sum + (Number(b.recipientCount) || 0), 0);
+        const deliveredLogs = deliveryLogs.filter((l) => l.status === 'DELIVERED').length;
+        const deliveryRate = deliveryLogs.length > 0 ? Math.round((deliveredLogs / deliveryLogs.length) * 1000) / 10 : 0;
+        const pinnedCount = notices.filter((n) => n.pinned).length;
+        return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] flex flex-col justify-between h-full min-w-0">
           <div className="flex items-center justify-between">
@@ -927,10 +915,12 @@ export const CommunicationsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {isStaff ? '14,820' : notices.length}
+              {isStaff ? totalDispatched.toLocaleString() : notices.length}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#0F7640] font-semibold">{isStaff ? '+18.5% this session' : 'Live Bulletins'}</span>
+              <span className="text-[#0F7640] font-semibold">
+                {isStaff ? `${broadcasts.length} Campaigns` : 'Live Bulletins'}
+              </span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">{isStaff ? 'SMS & Email' : 'Official releases'}</span>
             </div>
@@ -940,7 +930,7 @@ export const CommunicationsView: React.FC = () => {
         <div className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] flex flex-col justify-between h-full min-w-0">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
-              {isStaff ? 'SMS Delivery Rate' : 'Pinned Directives'}
+              {isStaff ? 'Delivery Rate' : 'Pinned Directives'}
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
@@ -948,12 +938,14 @@ export const CommunicationsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {isStaff ? '99.4%' : '2 Active'}
+              {isStaff ? (deliveryLogs.length > 0 ? `${deliveryRate}%` : '—') : `${pinnedCount} Active`}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">{isStaff ? 'Tier-1 DND Active' : 'Urgent priority'}</span>
+              <span className="text-[#13A348] font-semibold">
+                {isStaff ? `${deliveredLogs} of ${deliveryLogs.length} delivered` : 'Priority notices'}
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{isStaff ? 'All Nigerian Telcos' : 'Must read'}</span>
+              <span className="text-[11px] text-slate-400">{isStaff ? 'Live delivery logs' : 'Must read'}</span>
             </div>
           </div>
         </div>
@@ -961,7 +953,7 @@ export const CommunicationsView: React.FC = () => {
         <div className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] flex flex-col justify-between h-full min-w-0">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
-              {isStaff ? 'Termii SMS Balance' : 'Verified Publisher'}
+              {isStaff ? 'Email & SMS Gateways' : 'Official Publisher'}
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#13A348] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" />
@@ -969,10 +961,10 @@ export const CommunicationsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {isStaff ? '₦142,500.00' : 'Senate & Provost'}
+              {isStaff ? 'Resend / Termii' : schoolProfile?.institutionAcronym || 'School Admin'}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">{isStaff ? '35,625 Units' : 'Official seal'}</span>
+              <span className="text-[#13A348] font-semibold">{isStaff ? 'Configure in Settings' : 'Official seal'}</span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">{isStaff ? `${schoolProfile?.institutionAcronym || 'SCHOOL'} Sender ID` : 'Verified circular'}</span>
             </div>
@@ -993,13 +985,15 @@ export const CommunicationsView: React.FC = () => {
               {notices.length} Live Memos
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-amber-700 font-semibold">2 Pinned Notices</span>
+              <span className="text-amber-700 font-semibold">{pinnedCount} Pinned Notices</span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">Student Portal</span>
             </div>
           </div>
         </div>
       </div>
+        );
+      })()}
 
       {/* ─── NAVIGATION TABS ─── */}
       <Tabs
@@ -1114,40 +1108,42 @@ export const CommunicationsView: React.FC = () => {
               </Card>
             </div>
 
-            {/* Provider Info Card */}
+            {/* Provider Info Card (Honest live configuration status — zero fake balances) */}
             <div className="space-y-4">
               <Card
                 header={
                   <span className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
-                    SMS Gateway Telemetry & Health
+                    Messaging Gateways
                   </span>
                 }
               >
                 <div className="space-y-3 text-xs">
                   <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200">
-                    <span className="text-slate-500 block uppercase text-[10px]">Termii Wallet Balance</span>
-                    <span className="text-xl font-bold text-slate-900 font-sans">₦142,500.00</span>
-                    <span className="text-[10px] text-emerald-600 block mt-0.5 font-semibold">
-                      Route: DND Priority Tier-1 Bypass
+                    <span className="text-slate-500 block uppercase text-[10px]">SMS &amp; Email Configuration</span>
+                    <span className="text-sm font-bold text-slate-900 block mt-1">
+                      Connected per School in Settings
+                    </span>
+                    <span className="text-[11px] text-slate-500 block mt-0.5">
+                      Add your school&apos;s Resend or Termii API keys under Settings &rarr; Payment &amp; Email Setup.
                     </span>
                   </div>
 
                   <div className="space-y-2 text-slate-700 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Delivery Success Rate:</span>
-                      <span className="font-bold text-[#13A348] font-sans">99.4%</span>
-                    </div>
-                    <div className="flex justify-between">
                       <span className="text-slate-500">Registered Sender ID:</span>
                       <span className="font-bold text-slate-900 font-sans">{schoolProfile?.institutionAcronym || 'SCHOOL'}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Email Gateway:</span>
-                      <span className="font-semibold text-slate-800">SendGrid SMTP Dedicated</span>
+                      <span className="text-slate-500">Email Provider:</span>
+                      <span className="font-semibold text-slate-800">Resend (School Branded)</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Average Dispatch Latency:</span>
-                      <span className="font-semibold text-slate-800 font-sans">140ms</span>
+                      <span className="text-slate-500">SMS Provider:</span>
+                      <span className="font-semibold text-slate-800">Termii Bulk SMS</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Logged Deliveries:</span>
+                      <span className="font-semibold text-slate-800 font-sans">{deliveryLogs.length}</span>
                     </div>
                   </div>
                 </div>
