@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Printer, CheckCircle2, ShieldCheck, Eye, EyeOff, Upload, FileText, Trash2, ExternalLink } from 'lucide-react';
 import { Button, Input, Select, Modal, Badge, useToast } from '@campusone/ui';
 import {
-  ACCREDITED_HEALTH_PROGRAMMES,
-  ACCREDITED_COLLEGE_DEPARTMENTS,
   OLEVEL_EXAM_BODIES,
   OLEVEL_GRADES,
   getOlevelExamYears,

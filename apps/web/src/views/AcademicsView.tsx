@@ -894,10 +894,10 @@ export const AcademicsView: React.FC = () => {
             {/* Official Letterhead */}
             <div className="border-b-2 border-[#0F7640] pb-4 flex flex-col items-center text-center">
               <img
-                src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
+                src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
                 alt="College Crest"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
+                  (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
                 }}
                 className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
               />

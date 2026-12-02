@@ -44,8 +44,6 @@ import { UseOneIDLookup, UseOneIDButton } from '../components/ui/index.ts';
 import { EntranceExamCbtTab } from '../components/admissions/EntranceExamCbtTab.tsx';
 import {
   NIGERIAN_STATES,
-  ACCREDITED_HEALTH_PROGRAMMES,
-  ACCREDITED_COLLEGE_DEPARTMENTS,
   OLEVEL_EXAM_BODIES,
   getOlevelExamYears,
   normalizeOlevelExamBody,
@@ -101,20 +99,8 @@ export const AdmissionsView: React.FC = () => {
         ),
       };
     }
-    if (activeCollegeId === 'bethsaida') {
-      return {
-        tenantDepartments: ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({ code: d.code, name: d.name })),
-        tenantProgrammes: ACCREDITED_HEALTH_PROGRAMMES.map((p) => ({
-          code: p.code,
-          name: p.name,
-          departmentCode: p.departmentCode,
-          departmentName: p.departmentName,
-          regulatoryBody: p.regulatoryBody,
-        })),
-      };
-    }
     return { tenantDepartments: [], tenantProgrammes: [] };
-  }, [departments, activeCollegeId, institutionProfile]);
+  }, [departments, institutionProfile]);
   const { showToast } = useToast();
   const { tab: routeTab } = useParams();
   const navigate = useNavigate();
@@ -1789,10 +1775,10 @@ export const AdmissionsView: React.FC = () => {
             {/* Official Letterhead Header */}
             <div className="border-b-2 border-[#0F7640] pb-4 flex flex-col items-center text-center">
               <img
-                src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
+                src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
                 alt="College Crest"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
+                  (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
                 }}
                 className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
               />

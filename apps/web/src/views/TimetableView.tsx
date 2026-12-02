@@ -1682,10 +1682,10 @@ export const TimetableView: React.FC = () => {
             {/* Header Letterhead */}
             <div className="text-center pb-4 border-b border-slate-200">
               <img
-                src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
+                src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
                 alt="College Crest"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
+                  (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
                 }}
                 className="w-12 h-12 mx-auto mb-2 object-contain"
               />

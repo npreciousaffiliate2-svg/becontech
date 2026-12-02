@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GraduationCap } from 'lucide-react';
 import { Button, Badge, Input, Select } from '@campusone/ui';
-import { ACCREDITED_COLLEGE_DEPARTMENTS } from '@campusone/contracts';
 import { useApp } from '../context/AppContext.tsx';
 import { supabase } from '../lib/supabase.ts';
 import { PortalShell } from '../components/layout/PortalShell.tsx';

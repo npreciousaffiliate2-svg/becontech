@@ -2219,10 +2219,10 @@ export const LearningView: React.FC = () => {
                   <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
                     <div className="w-11 h-11 rounded-[4px] bg-emerald-50 border border-emerald-200 flex items-center justify-center p-1.5 shrink-0">
                       <img
-                        src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
+                        src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
                         alt="College Crest"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
+                          (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
                         }}
                         className="w-full h-full object-contain"
                       />

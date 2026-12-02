@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { Button, Modal } from '@campusone/ui';
-import { ACCREDITED_COLLEGE_DEPARTMENTS, ACCREDITED_HEALTH_PROGRAMMES } from '@campusone/contracts';
 import { useApp } from '../context/AppContext.tsx';
 import { PortalShell } from '../components/layout/PortalShell.tsx';
 

@@ -1338,10 +1338,10 @@ export const StudentsView: React.FC = () => {
                       <div className="bg-[#0F7640] text-white p-2.5 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <img
-                            src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
+                            src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
                             alt="Logo"
                             onError={(e) => {
-                              (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
+                              (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
                             }}
                             className="w-6 h-6 rounded-[2px] bg-white object-contain p-0.5 shrink-0"
                           />
@@ -2128,10 +2128,10 @@ export const StudentsView: React.FC = () => {
                   <div className="bg-[#0F7640] text-white p-3 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <img
-                        src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
+                        src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
                         alt="College Crest"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
+                          (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
                         }}
                         className="w-8 h-8 rounded-[2px] bg-white object-contain p-0.5 shrink-0 shadow-xs"
                       />
@@ -2545,10 +2545,10 @@ export const StudentsView: React.FC = () => {
           return (
             <div className="p-6 bg-white border-4 border-double border-[#0F7640] rounded-[4px] text-center space-y-4 font-sans text-xs text-slate-800">
               <img
-                src={schoolProfile?.logoUrl || '/BeonTech-Logo.png'}
+                src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
                 alt="College Crest"
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/BeonTech-Logo.png';
+                  (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
                 }}
                 className="w-14 h-14 mx-auto rounded-[4px] object-contain"
               />
