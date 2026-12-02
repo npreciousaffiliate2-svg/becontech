@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import { Card, Button, Badge, Input, Select, Modal, Table, useToast } from '@campusone/ui';
 import { formatNaira, nairaToKobo } from '@campusone/contracts';
-import { CreditCard, Plus, CheckCircle2, FileText, Layers } from 'lucide-react';
+import { CreditCard, Plus, CheckCircle2, FileText, Layers, KeyRound } from 'lucide-react';
 import {
   assignSubscription,
   createInvoice,
   markInvoicePaid,
   savePlan,
+  saveHQBillingGateway,
   type HQSchool,
   type HQPlan,
   type HQSubscription,
   type HQInvoice,
+  type HQBillingGateway,
 } from './hqApi.ts';
 
 interface HQBillingSectionProps {
@@ -18,6 +20,7 @@ interface HQBillingSectionProps {
   plans: HQPlan[];
   subscriptions: HQSubscription[];
   invoices: HQInvoice[];
+  billingGateway?: HQBillingGateway;
   onRefresh: () => Promise<void>;
 }
 
@@ -26,10 +29,42 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
   plans,
   subscriptions,
   invoices,
+  billingGateway,
   onRefresh,
 }) => {
   const { showToast } = useToast();
-  const [tab, setTab] = useState<'subscriptions' | 'invoices' | 'plans'>('subscriptions');
+  const [tab, setTab] = useState<'subscriptions' | 'invoices' | 'plans' | 'gateway'>('subscriptions');
+
+  // HQ SaaS Paystack Gateway state
+  const [gwForm, setGwForm] = useState({
+    isEnabled: billingGateway?.is_enabled ?? false,
+    isLiveMode: billingGateway?.is_live_mode ?? false,
+    paystackPublicKey: billingGateway?.paystack_public_key || '',
+    paystackSecretKey: '',
+    billingEmail: billingGateway?.billing_email || '',
+  });
+  const [savingGw, setSavingGw] = useState(false);
+
+  const handleSaveGateway = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingGw(true);
+    try {
+      await saveHQBillingGateway({
+        isEnabled: gwForm.isEnabled,
+        isLiveMode: gwForm.isLiveMode,
+        paystackPublicKey: gwForm.paystackPublicKey,
+        paystackSecretKey: gwForm.paystackSecretKey || undefined,
+        billingEmail: gwForm.billingEmail,
+      });
+      setGwForm((prev) => ({ ...prev, paystackSecretKey: '' }));
+      showToast({ type: 'success', title: 'Billing Gateway Saved', message: 'Your OneCampusOS Paystack billing settings are live.' });
+      await onRefresh();
+    } catch (err: any) {
+      showToast({ type: 'danger', title: 'Save Failed', message: err?.message || 'Could not save billing gateway.' });
+    } finally {
+      setSavingGw(false);
+    }
+  };
 
   // Assign Plan Modal
   const [subModalSchool, setSubModalSchool] = useState<HQSchool | null>(null);
@@ -204,6 +239,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
               { id: 'subscriptions', label: 'School Subscriptions', icon: CreditCard },
               { id: 'invoices', label: `Invoices (${invoices.length})`, icon: FileText },
               { id: 'plans', label: `Pricing Plans (${plans.length})`, icon: Layers },
+              { id: 'gateway', label: 'Payment Gateway', icon: KeyRound },
             ] as const
           ).map((t) => (
             <button
@@ -455,6 +491,79 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
             </Card>
           ))}
         </div>
+      )}
+
+      {/* Tab 4: OneCampusOS HQ Payment Gateway (Schools Paying You) */}
+      {tab === 'gateway' && (
+        <Card className="p-5 border border-slate-200 rounded-[4px] shadow-sm max-w-2xl">
+          <form onSubmit={handleSaveGateway} className="space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">OneCampusOS Paystack Billing Account</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Used when schools pay their subscription invoices to you. Completely isolated from schools&apos; student payment keys.
+                </p>
+              </div>
+              <Badge variant={gwForm.isEnabled ? 'success' : 'neutral'} size="sm">
+                {gwForm.isEnabled ? 'Enabled' : 'Disabled'}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Select
+                label="Online SaaS Billing"
+                value={gwForm.isEnabled ? 'enabled' : 'disabled'}
+                onChange={(v) => setGwForm({ ...gwForm, isEnabled: v === 'enabled' })}
+                options={[
+                  { value: 'enabled', label: 'Enabled (Schools can pay online)' },
+                  { value: 'disabled', label: 'Disabled (Manual invoicing only)' },
+                ]}
+              />
+              <Select
+                label="Environment Mode"
+                value={gwForm.isLiveMode ? 'live' : 'test'}
+                onChange={(v) => setGwForm({ ...gwForm, isLiveMode: v === 'live' })}
+                options={[
+                  { value: 'test', label: 'Test Mode (pk_test_ / sk_test_)' },
+                  { value: 'live', label: 'Live Production (pk_live_ / sk_live_)' },
+                ]}
+              />
+            </div>
+
+            <Input
+              label="Paystack Public Key"
+              placeholder="pk_live_... or pk_test_..."
+              value={gwForm.paystackPublicKey}
+              onChange={(e) => setGwForm({ ...gwForm, paystackPublicKey: e.target.value })}
+            />
+
+            <Input
+              label={
+                billingGateway?.has_secret_key
+                  ? 'Paystack Secret Key (Saved — enter new key to rotate)'
+                  : 'Paystack Secret Key'
+              }
+              type="password"
+              placeholder={billingGateway?.has_secret_key ? '••••••••••••••••••••' : 'sk_live_... or sk_test_...'}
+              value={gwForm.paystackSecretKey}
+              onChange={(e) => setGwForm({ ...gwForm, paystackSecretKey: e.target.value })}
+            />
+
+            <Input
+              label="Billing Notification Email (Optional)"
+              type="email"
+              placeholder="billing@onecampusos.com"
+              value={gwForm.billingEmail}
+              onChange={(e) => setGwForm({ ...gwForm, billingEmail: e.target.value })}
+            />
+
+            <div className="pt-3 border-t border-slate-100 flex justify-end">
+              <Button type="submit" size="sm" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={savingGw}>
+                Save Gateway
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
       {/* Assign Subscription Modal */}

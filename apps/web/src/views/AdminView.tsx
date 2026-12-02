@@ -43,6 +43,7 @@ import {
 import { AuditEventRecord } from '@campusone/contracts';
 import { supabase } from '../lib/supabase.ts';
 import { optimizeImage } from '../utils/imageOptimizer.ts';
+import { SchoolSubscriptionCard } from '../components/admin/SchoolSubscriptionCard.tsx';
 import { exportToCsv } from '../utils/documentExport.ts';
 import { UserAccountsTab } from '../components/admin/UserAccountsTab.tsx';
 import { setTenantUseOneIdConfig } from '../lib/useOneIdService.ts';
@@ -1063,11 +1064,16 @@ export const AdminView: React.FC = () => {
                     setEditSchoolForm(schoolProfile);
                     setIsEditSchoolModalOpen(true);
                   }} leftIcon={<Edit3 className="w-3.5 h-3.5" />}>
-                    Edit College Profile
+                    Edit School Profile
                   </Button>
                 </div>
               </div>
             </Card>
+
+            {/* Card 2: Platform Subscription & SaaS Invoices (School Super Admin Only) */}
+            <div className="lg:col-span-2">
+              <SchoolSubscriptionCard />
+            </div>
 
             {/* Card 2: Academic Calendar & Sessions */}
             <Card

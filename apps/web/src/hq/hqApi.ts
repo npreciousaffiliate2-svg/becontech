@@ -161,6 +161,14 @@ export interface HQAudit {
   timestamp: string;
 }
 
+export interface HQBillingGateway {
+  is_enabled: boolean;
+  is_live_mode: boolean;
+  paystack_public_key: string;
+  billing_email: string;
+  has_secret_key: boolean;
+}
+
 export interface HQSnapshot {
   owner: PlatformOwner;
   summary: {
@@ -184,6 +192,7 @@ export interface HQSnapshot {
   announcements?: HQAnnouncement[];
   integrationEvents?: HQIntegrationEvent[];
   leads?: HQLead[];
+  billingGateway?: HQBillingGateway;
 }
 
 async function getAuthHeaders() {
@@ -440,6 +449,26 @@ export async function updateLeadStage(
     throw new Error(json?.error?.message || 'Could not update lead stage.');
   }
   return json.data as HQLead;
+}
+
+export async function saveHQBillingGateway(payload: {
+  isEnabled: boolean;
+  isLiveMode: boolean;
+  paystackPublicKey: string;
+  paystackSecretKey?: string;
+  billingEmail?: string;
+}) {
+  const headers = await getAuthHeaders();
+  const res = await fetch(HQ_CONTROL_URL, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ action: 'SAVE_HQ_BILLING_GATEWAY', ...payload }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || 'Could not save billing gateway settings.');
+  }
+  return json.data;
 }
 
 export async function updateHQProfile(payload: {

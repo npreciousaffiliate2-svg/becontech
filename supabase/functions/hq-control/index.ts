@@ -113,7 +113,7 @@ serve(async (req: Request) => {
 
   // ─── GET: 360-degree cross-institution snapshot for CampusOne HQ ───
   if (req.method === 'GET') {
-    const [tenRes, stuRes, profRes, tickRes, audRes, recRes, teamRes, planRes, subRes, invRes, intRes, annRes, intEvRes, appRecRes, leadRes] = await Promise.all([
+    const [tenRes, stuRes, profRes, tickRes, audRes, recRes, teamRes, planRes, subRes, invRes, intRes, annRes, intEvRes, appRecRes, leadRes, hqBillRes] = await Promise.all([
       fetch(
         `${supabaseUrl}/rest/v1/tenant_settings?select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,enabled_modules,max_students,dns_verified,dns_checked_at,updated_at&order=updated_at.desc`,
         { headers: restHeaders }
@@ -132,6 +132,7 @@ serve(async (req: Request) => {
       fetch(`${supabaseUrl}/rest/v1/integration_events?select=*&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/app_records?select=college_id,kind`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/onboarding_leads?select=*&order=created_at.desc&limit=150`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/hq_billing_settings?id=eq.default&limit=1`, { headers: restHeaders }).catch(() => null),
     ]);
 
     if (!tenRes.ok) {
@@ -153,6 +154,15 @@ serve(async (req: Request) => {
     const integrationEvents: any[] = intEvRes && intEvRes.ok ? await intEvRes.json() : [];
     const appRecords: any[] = appRecRes && appRecRes.ok ? await appRecRes.json() : [];
     const leads: any[] = leadRes && leadRes.ok ? await leadRes.json() : [];
+    const hqBillRows: any[] = hqBillRes && hqBillRes.ok ? await hqBillRes.json() : [];
+    const hqBill = hqBillRows[0] || {};
+    const billingGateway = {
+      is_enabled: Boolean(hqBill.is_enabled),
+      is_live_mode: Boolean(hqBill.is_live_mode),
+      paystack_public_key: String(hqBill.paystack_public_key || ''),
+      billing_email: String(hqBill.billing_email || ''),
+      has_secret_key: Boolean(hqBill.paystack_secret_key && String(hqBill.paystack_secret_key).trim()),
+    };
 
     const enrichedSchools = tenants.map((t) => {
       const cid = String(t.college_id);
@@ -210,6 +220,7 @@ serve(async (req: Request) => {
         announcements,
         integrationEvents,
         leads,
+        billingGateway,
       },
     });
   }
@@ -226,7 +237,7 @@ serve(async (req: Request) => {
   const actionName = String(body.action || (req.method === 'POST' ? 'PROVISION_SCHOOL' : 'UPDATE_SCHOOL')).toUpperCase();
   if (actionName !== 'UPDATE_PROFILE' && actorRole !== 'OWNER') {
     const allowedByRole: Record<string, string[]> = {
-      BILLING: ['ASSIGN_SUBSCRIPTION', 'CREATE_INVOICE', 'MARK_INVOICE_PAID', 'SAVE_PLAN'],
+      BILLING: ['ASSIGN_SUBSCRIPTION', 'CREATE_INVOICE', 'MARK_INVOICE_PAID', 'SAVE_PLAN', 'SAVE_HQ_BILLING_GATEWAY'],
       ONBOARDING: ['PROVISION_SCHOOL', 'CREATE_LEAD', 'UPDATE_LEAD_STAGE', 'VERIFY_CUSTOM_DOMAIN', 'UPDATE_SCHOOL'],
       SUPPORT: ['CREATE_ANNOUNCEMENT', 'TOGGLE_ANNOUNCEMENT'],
       ANALYST: [],
@@ -617,6 +628,28 @@ serve(async (req: Request) => {
       }
       const saved = await updRes.json();
       return jsonResponse({ success: true, data: Array.isArray(saved) ? saved[0] : saved });
+    }
+
+    if (body.action === 'SAVE_HQ_BILLING_GATEWAY') {
+      const patch: Record<string, any> = {
+        is_enabled: Boolean(body.isEnabled),
+        is_live_mode: Boolean(body.isLiveMode),
+        paystack_public_key: String(body.paystackPublicKey || '').trim() || null,
+        billing_email: String(body.billingEmail || '').trim() || null,
+        updated_at: new Date().toISOString(),
+      };
+      if (typeof body.paystackSecretKey === 'string' && body.paystackSecretKey.trim()) {
+        patch.paystack_secret_key = body.paystackSecretKey.trim();
+      }
+      const res = await fetch(`${supabaseUrl}/rest/v1/hq_billing_settings?id=eq.default`, {
+        method: 'PATCH',
+        headers: { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        return jsonResponse({ success: false, error: { code: 'BILLING_GW_FAILED', message: await res.text() } }, 500);
+      }
+      return jsonResponse({ success: true, data: { saved: true } });
     }
 
     if (body.action === 'UPDATE_LEAD_STAGE') {

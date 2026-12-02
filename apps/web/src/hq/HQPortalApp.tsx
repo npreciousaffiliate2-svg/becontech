@@ -1148,6 +1148,7 @@ const HQShell: React.FC = () => {
               plans={snapshot?.plans || []}
               subscriptions={snapshot?.subscriptions || []}
               invoices={snapshot?.invoices || []}
+              billingGateway={snapshot?.billingGateway}
               onRefresh={loadSnapshot}
             />
           )}

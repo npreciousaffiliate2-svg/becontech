@@ -402,5 +402,81 @@ Deno.serve(async (req: Request) => {
     return json(200, { success: true, data: { messageId: smsJson.message_id || null, collegeId: actor.collegeId } });
   }
 
+  // 6. AUTOMATED SELF-SERVE SAAS INVOICE PAYMENT VERIFICATION (School -> OneCampusOS HQ Paystack)
+  if (action === 'saas-invoice-verify') {
+    const actor = await verifySchoolStaffAuth();
+    if (!actor || actor.role !== 'SADMIN') {
+      return json(403, { success: false, error: { code: 'FORBIDDEN', message: 'Only School Super Admins can settle SaaS subscription invoices.' } });
+    }
+    const invoiceId = String(body.invoiceId || '').trim();
+    const reference = String(body.reference || '').trim();
+    if (!invoiceId || !reference) {
+      return json(400, { success: false, error: { code: 'PARAMS_REQUIRED', message: 'invoiceId and reference are required.' } });
+    }
+
+    const { data: invoice } = await admin
+      .from('saas_invoices')
+      .select('*')
+      .eq('id', invoiceId)
+      .eq('college_id', actor.collegeId)
+      .maybeSingle();
+    if (!invoice) {
+      return json(404, { success: false, error: { code: 'INVOICE_NOT_FOUND', message: 'Invoice not found for your school.' } });
+    }
+
+    const { data: hqBill } = await admin
+      .from('hq_billing_settings')
+      .select('paystack_secret_key, is_enabled')
+      .eq('id', 'default')
+      .maybeSingle();
+    const secretKey = String(hqBill?.paystack_secret_key || '').trim();
+    if (!hqBill?.is_enabled || !secretKey) {
+      return json(503, { success: false, error: { code: 'SAAS_GATEWAY_NOT_READY', message: 'OneCampusOS online billing is not enabled.' } });
+    }
+
+    const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+      headers: { Authorization: `Bearer ${secretKey}`, Accept: 'application/json' },
+    });
+    const result = await verifyRes.json();
+    if (!verifyRes.ok || !result?.status || result?.data?.status !== 'success') {
+      return json(400, { success: false, error: { code: 'SAAS_VERIFY_FAILED', message: result?.message || 'Paystack did not confirm payment.' } });
+    }
+    const paidKobo = Number(result.data.amount || 0);
+    if (paidKobo < Number(invoice.amount_kobo || 0)) {
+      return json(400, { success: false, error: { code: 'AMOUNT_MISMATCH', message: 'Paid amount is less than the invoice total.' } });
+    }
+
+    // Mark invoice PAID
+    await admin
+      .from('saas_invoices')
+      .update({
+        status: 'PAID',
+        paid_at: new Date().toISOString(),
+        payment_reference: reference,
+      })
+      .eq('id', invoiceId);
+
+    // Activate & extend school subscription period
+    const { data: sub } = await admin
+      .from('school_subscriptions')
+      .select('*')
+      .eq('college_id', actor.collegeId)
+      .maybeSingle();
+    if (sub) {
+      const days = sub.billing_cycle === 'ANNUAL' ? 365 : sub.billing_cycle === 'MONTHLY' ? 30 : 120;
+      const baseMs = Math.max(Date.now(), new Date(sub.current_period_end || Date.now()).getTime());
+      await admin
+        .from('school_subscriptions')
+        .update({
+          status: 'ACTIVE',
+          current_period_end: new Date(baseMs + days * 86400000).toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', sub.id);
+    }
+
+    return json(200, { success: true, data: { verified: true, invoiceId, reference } });
+  }
+
   return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, dispatch-email, dispatch-sms.' } });
 });
