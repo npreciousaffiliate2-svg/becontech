@@ -199,10 +199,19 @@ export interface HQSnapshot {
   billingGateway?: HQBillingGateway;
 }
 
+export class HQApiError extends Error {
+  status: number;
+  constructor(message: string, status = 500) {
+    super(message);
+    this.name = 'HQApiError';
+    this.status = status;
+  }
+}
+
 async function getAuthHeaders() {
   const { data } = await hqSupabase.auth.getSession();
   const token = data?.session?.access_token;
-  if (!token) throw new Error('Not signed in.');
+  if (!token) throw new HQApiError('Not signed in.', 401);
   return {
     Authorization: `Bearer ${token}`,
     apikey: SUPABASE_ANON_KEY,
@@ -211,14 +220,40 @@ async function getAuthHeaders() {
   };
 }
 
-export async function fetchHQSnapshot(): Promise<HQSnapshot> {
+export async function fetchHQSnapshot(externalSignal?: AbortSignal): Promise<HQSnapshot> {
   const headers = await getAuthHeaders();
-  const res = await fetch(HQ_CONTROL_URL, { method: 'GET', headers });
-  const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.success) {
-    throw new Error(json?.error?.message || `Access refused (${res.status}).`);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      clearTimeout(timeoutId);
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
   }
-  return json.data as HQSnapshot;
+  try {
+    const res = await fetch(HQ_CONTROL_URL, {
+      method: 'GET',
+      headers,
+      signal: controller.signal,
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      throw new HQApiError(json?.error?.message || `Access refused (${res.status}).`, res.status);
+    }
+    return json.data as HQSnapshot;
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      if (externalSignal?.aborted) throw err;
+      throw new HQApiError('Request timed out. Please check your connection and try again.', 504);
+    }
+    if (err instanceof HQApiError) throw err;
+    throw new HQApiError(err?.message || 'Network error while reaching HQ Control Plane.', 0);
+  } finally {
+    clearTimeout(timeoutId);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+  }
 }
 
 export async function provisionNewSchool(payload: {

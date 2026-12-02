@@ -247,7 +247,7 @@ export const HQAnnouncementsSection: React.FC<HQAnnouncementsSectionProps> = ({
             leftIcon={<Plus size={13} />}
             onClick={() => setShowModal(true)}
           >
-            New Broadcast
+            Broadcast
           </Button>
         </div>
       </div>

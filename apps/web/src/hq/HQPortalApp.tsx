@@ -37,6 +37,7 @@ import {
   fetchHQSnapshot,
   updateSchoolStatus,
   deleteSchool,
+  HQApiError,
   type HQSnapshot,
   type HQSchool,
   type HQLead,
@@ -108,12 +109,14 @@ const HQShell: React.FC = () => {
     navigate({ pathname: ROUTE_PATHS[route], search: preservedSearch });
   };
 
-  // Auth & Snapshot state
+  // Auth & Snapshot state (with SWR-style background refresh & abort deduplication)
   const [authChecking, setAuthChecking] = useState(true);
   const [signedIn, setSignedIn] = useState(false);
   const [snapshot, setSnapshot] = useState<HQSnapshot | null>(null);
   const [loadingData, setLoadingData] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
+  const fetchAbortRef = useRef<AbortController | null>(null);
 
   // Layout state
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -147,26 +150,65 @@ const HQShell: React.FC = () => {
     return () => document.removeEventListener('mousedown', onOutside);
   }, []);
 
-  const loadSnapshot = async () => {
-    setLoadingData(true);
+  const loadSnapshot = async (options?: { manual?: boolean; silent?: boolean }) => {
+    // Cancel any superseded in-flight request so rapid clicks never race
+    if (fetchAbortRef.current) {
+      fetchAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
+
+    if (!options?.silent) setLoadingData(true);
     try {
-      const data = await fetchHQSnapshot();
+      const data = await fetchHQSnapshot(controller.signal);
+      if (controller.signal.aborted) return;
       setSnapshot(data);
       setSignedIn(true);
+      setLastSyncedAt(Date.now());
+      if (options?.manual) {
+        showToast({ type: 'success', title: 'Synced', message: 'Latest live platform data loaded.' });
+      }
     } catch (err: any) {
-      await supabase.auth.signOut();
-      setSignedIn(false);
-      setSnapshot(null);
-      showToast({
-        type: 'danger',
-        title: 'Platform Owner Access Required',
-        message: err?.message || 'Only verified OneCampusOS Platform Owners can sign in here.',
-      });
+      if (err?.name === 'AbortError') return;
+      const isAuthFailure = err instanceof HQApiError && (err.status === 401 || err.status === 403);
+      if (isAuthFailure || !snapshot) {
+        if (isAuthFailure) {
+          await supabase.auth.signOut();
+          setSignedIn(false);
+          setSnapshot(null);
+        }
+        showToast({
+          type: 'danger',
+          title: isAuthFailure ? 'Platform Owner Access Required' : 'Sync Failed',
+          message: err?.message || 'Could not load HQ data.',
+        });
+      } else if (!options?.silent) {
+        // Keep existing data on screen during transient network errors
+        showToast({
+          type: 'warning',
+          title: 'Refresh Delayed',
+          message: err?.message || 'Could not refresh right now. Showing last synced data.',
+        });
+      }
     } finally {
-      setLoadingData(false);
-      setAuthChecking(false);
+      if (fetchAbortRef.current === controller) {
+        fetchAbortRef.current = null;
+        setLoadingData(false);
+        setAuthChecking(false);
+      }
     }
   };
+
+  // Industry-standard silent background revalidation on tab focus if stale (>45s)
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && signedIn && lastSyncedAt && Date.now() - lastSyncedAt > 45000) {
+        void loadSnapshot({ silent: true });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [signedIn, lastSyncedAt]);
 
   useEffect(() => {
     supabase.auth
@@ -489,9 +531,15 @@ const HQShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <Button variant="secondary" size="sm" onClick={() => void loadSnapshot()} disabled={loadingData}>
+            <Button
+              variant="secondary"
+              size="sm"
+              title={lastSyncedAt ? `Last synced ${new Date(lastSyncedAt).toLocaleTimeString()}` : 'Sync latest data'}
+              onClick={() => void loadSnapshot({ manual: true })}
+              disabled={loadingData}
+            >
               <RefreshCw size={13} className={loadingData ? 'animate-spin' : ''} />
-              <span className="hidden sm:inline">Refresh</span>
+              <span className="hidden sm:inline">{loadingData ? 'Syncing...' : 'Refresh'}</span>
             </Button>
             <Button
               variant="primary"
@@ -503,7 +551,7 @@ const HQShell: React.FC = () => {
               }}
             >
               <Plus size={14} />
-              <span>Provision School</span>
+              <span>New School</span>
             </Button>
 
             <div className="relative pl-2 border-l border-slate-200" ref={profileMenuRef}>
@@ -780,7 +828,7 @@ const HQShell: React.FC = () => {
               isLoading={deletingSchool}
               disabled={deleteConfirmSlug.trim().toLowerCase() !== (deleteSchoolTarget?.college_id || '')}
             >
-              Permanently Delete Institution
+              Delete School
             </Button>
           </div>
         </form>

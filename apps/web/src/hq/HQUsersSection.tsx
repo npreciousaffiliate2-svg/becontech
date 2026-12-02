@@ -418,7 +418,7 @@ export const HQUsersSection: React.FC<HQUsersSectionProps> = ({
               isLoading={deleting}
               onClick={() => void handleConfirmDelete()}
             >
-              Permanently Delete User
+              Delete User
             </Button>
           </div>
         </div>

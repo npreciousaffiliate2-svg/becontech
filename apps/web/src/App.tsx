@@ -22,61 +22,67 @@ function isHQHostname(): boolean {
 import { AppProvider } from './context/AppContext.tsx';
 import { AppLayout } from './components/layout/AppLayout.tsx';
 import { ProtectedRoute } from './components/auth/ProtectedRoute.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 
-import { LoginView } from './views/LoginView.tsx';
-import { ForgotPasswordView } from './views/ForgotPasswordView.tsx';
-import { DashboardView } from './views/DashboardView.tsx';
-import { AdmissionsView } from './views/AdmissionsView.tsx';
-import { StudentsView } from './views/StudentsView.tsx';
-import { BursaryView } from './views/BursaryView.tsx';
-import { AcademicsView } from './views/AcademicsView.tsx';
-import { AttendanceView } from './views/AttendanceView.tsx';
-import { ClinicalPostingsView } from './views/ClinicalPostingsView.tsx';
-import { LearningView } from './views/LearningView.tsx';
-import { StaffView } from './views/StaffView.tsx';
-import { HostelsView } from './views/HostelsView.tsx';
-import { TimetableView } from './views/TimetableView.tsx';
-import { CommunicationsView } from './views/CommunicationsView.tsx';
-import { ReportsView } from './views/ReportsView.tsx';
-import { DepartmentsView } from './views/DepartmentsView.tsx';
-import { AnalyticsView } from './views/AnalyticsView.tsx';
-import { AdminView } from './views/AdminView.tsx';
-import { ProfileView } from './views/ProfileView.tsx';
-import { SupportView } from './views/SupportView.tsx';
-import { TermsView } from './views/TermsView.tsx';
-import { PrivacyView } from './views/PrivacyView.tsx';
-import { AdmissionStatusView } from './views/AdmissionStatusView.tsx';
-import { PortalHomeView } from './views/PortalHomeView.tsx';
-import { ApplyView } from './views/ApplyView.tsx';
+// Route-level code splitting for ultra-fast initial load across all school portals
+const LoginView = lazy(() => import('./views/LoginView.tsx').then((m) => ({ default: m.LoginView })));
+const ForgotPasswordView = lazy(() => import('./views/ForgotPasswordView.tsx').then((m) => ({ default: m.ForgotPasswordView })));
+const DashboardView = lazy(() => import('./views/DashboardView.tsx').then((m) => ({ default: m.DashboardView })));
+const AdmissionsView = lazy(() => import('./views/AdmissionsView.tsx').then((m) => ({ default: m.AdmissionsView })));
+const StudentsView = lazy(() => import('./views/StudentsView.tsx').then((m) => ({ default: m.StudentsView })));
+const BursaryView = lazy(() => import('./views/BursaryView.tsx').then((m) => ({ default: m.BursaryView })));
+const AcademicsView = lazy(() => import('./views/AcademicsView.tsx').then((m) => ({ default: m.AcademicsView })));
+const AttendanceView = lazy(() => import('./views/AttendanceView.tsx').then((m) => ({ default: m.AttendanceView })));
+const ClinicalPostingsView = lazy(() => import('./views/ClinicalPostingsView.tsx').then((m) => ({ default: m.ClinicalPostingsView })));
+const LearningView = lazy(() => import('./views/LearningView.tsx').then((m) => ({ default: m.LearningView })));
+const StaffView = lazy(() => import('./views/StaffView.tsx').then((m) => ({ default: m.StaffView })));
+const HostelsView = lazy(() => import('./views/HostelsView.tsx').then((m) => ({ default: m.HostelsView })));
+const TimetableView = lazy(() => import('./views/TimetableView.tsx').then((m) => ({ default: m.TimetableView })));
+const CommunicationsView = lazy(() => import('./views/CommunicationsView.tsx').then((m) => ({ default: m.CommunicationsView })));
+const ReportsView = lazy(() => import('./views/ReportsView.tsx').then((m) => ({ default: m.ReportsView })));
+const DepartmentsView = lazy(() => import('./views/DepartmentsView.tsx').then((m) => ({ default: m.DepartmentsView })));
+const AnalyticsView = lazy(() => import('./views/AnalyticsView.tsx').then((m) => ({ default: m.AnalyticsView })));
+const AdminView = lazy(() => import('./views/AdminView.tsx').then((m) => ({ default: m.AdminView })));
+const ProfileView = lazy(() => import('./views/ProfileView.tsx').then((m) => ({ default: m.ProfileView })));
+const SupportView = lazy(() => import('./views/SupportView.tsx').then((m) => ({ default: m.SupportView })));
+const TermsView = lazy(() => import('./views/TermsView.tsx').then((m) => ({ default: m.TermsView })));
+const PrivacyView = lazy(() => import('./views/PrivacyView.tsx').then((m) => ({ default: m.PrivacyView })));
+const AdmissionStatusView = lazy(() => import('./views/AdmissionStatusView.tsx').then((m) => ({ default: m.AdmissionStatusView })));
+const PortalHomeView = lazy(() => import('./views/PortalHomeView.tsx').then((m) => ({ default: m.PortalHomeView })));
+const ApplyView = lazy(() => import('./views/ApplyView.tsx').then((m) => ({ default: m.ApplyView })));
+
+const RouteSkeleton: React.FC = () => (
+  <div className="min-h-[60vh] p-6 font-sans">
+    <div className="w-full space-y-4">
+      <div className="h-10 w-64 rounded-[4px] bg-slate-200 animate-pulse" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="h-24 rounded-[4px] bg-slate-200 animate-pulse" />
+        ))}
+      </div>
+      <div className="h-64 rounded-[4px] bg-slate-200 animate-pulse" />
+    </div>
+  </div>
+);
 
 export const App: React.FC = () => {
   if (isHQHostname()) {
     return (
-      <Suspense
-        fallback={
-          <div className="min-h-screen bg-slate-50 p-6 font-sans">
-            <div className="max-w-6xl mx-auto space-y-4">
-              <div className="h-14 rounded-[4px] bg-slate-200 animate-pulse" />
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-24 rounded-[4px] bg-slate-200 animate-pulse" />
-                ))}
-              </div>
-              <div className="h-64 rounded-[4px] bg-slate-200 animate-pulse" />
-            </div>
-          </div>
-        }
-      >
-        <HQPortalApp />
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={<RouteSkeleton />}>
+          <HQPortalApp />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 
   return (
-    <ToastProvider>
-      <AppProvider>
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <Routes>
+    <ErrorBoundary>
+      <ToastProvider>
+        <AppProvider>
+          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <Suspense fallback={<RouteSkeleton />}>
+              <Routes>
             {/* Public Portal, Auth & Legal Routes */}
             <Route path="/portal" element={<PortalHomeView />} />
             <Route path="/login" element={<LoginView />} />
@@ -374,9 +380,11 @@ export const App: React.FC = () => {
               <Route path="/admin/:tab" element={<Navigate to="/settings" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
-          </Routes>
-        </BrowserRouter>
-      </AppProvider>
-    </ToastProvider>
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </AppProvider>
+      </ToastProvider>
+    </ErrorBoundary>
   );
 };

@@ -402,7 +402,7 @@ export const HQInstitutionsSection: React.FC<HQInstitutionsSectionProps> = ({
                           leftIcon={<ExternalLink size={12} />}
                           onClick={() => window.open(getSchoolUrl(s), '_blank', 'noopener,noreferrer')}
                         >
-                          Open Portal
+                          Open
                         </Button>
                       </div>
                       {s.college_id !== 'bethsaida' && (

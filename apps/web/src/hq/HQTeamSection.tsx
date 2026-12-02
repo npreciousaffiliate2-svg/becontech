@@ -235,7 +235,7 @@ export const HQTeamSection: React.FC<HQTeamSectionProps> = ({ owner, team, onRef
               leftIcon={<UserPlus size={14} />}
               onClick={() => setShowAddModal(true)}
             >
-              Add Team Member
+              Add Member
             </Button>
           )}
         </div>
@@ -400,7 +400,7 @@ export const HQTeamSection: React.FC<HQTeamSectionProps> = ({ owner, team, onRef
                           isLoading={togglingId === m.id}
                           onClick={() => void handleToggleMember(m)}
                         >
-                          {m.status === 'ACTIVE' ? 'Suspend Access' : 'Restore Access'}
+                          {m.status === 'ACTIVE' ? 'Suspend' : 'Restore'}
                         </Button>
                       ) : (
                         <span className="text-xs text-slate-400">Current Session</span>
@@ -462,7 +462,7 @@ export const HQTeamSection: React.FC<HQTeamSectionProps> = ({ owner, team, onRef
               Cancel
             </Button>
             <Button type="submit" variant="primary" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={adding}>
-              Add Team Member
+              Add Member
             </Button>
           </div>
         </form>

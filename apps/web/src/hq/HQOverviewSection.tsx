@@ -39,15 +39,37 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
 }) => {
   const { summary, schools, audits, subscriptions = [], plans = [], leads = [] } = snapshot;
 
+  // Apple-style mount animation trigger (respects prefers-reduced-motion)
+  const [chartsAnimated, setChartsAnimated] = React.useState(false);
+  const [hoveredBucket, setHoveredBucket] = React.useState<string | null>(null);
+  const [hoveredSchoolId, setHoveredSchoolId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setChartsAnimated(true);
+      return;
+    }
+    const raf = window.requestAnimationFrame(() => setChartsAnimated(true));
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
   const typeBuckets = React.useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map<string, { count: number; students: number; accounts: number; revenueKobo: number }>();
     for (const s of schools) {
       const label = getInstitutionProfile(s.institution_type).label;
-      map.set(label, (map.get(label) || 0) + 1);
+      const cur = map.get(label) || { count: 0, students: 0, accounts: 0, revenueKobo: 0 };
+      cur.count += 1;
+      cur.students += Number(s.student_count || 0);
+      cur.accounts += Number(s.user_count || 0);
+      cur.revenueKobo += Number(s.revenue_kobo || 0);
+      map.set(label, cur);
     }
-    return Array.from(map.entries()).map(([label, count], idx) => ({
+    return Array.from(map.entries()).map(([label, stats], idx) => ({
       label,
-      count,
+      ...stats,
       color: DONUT_COLORS[idx % DONUT_COLORS.length],
     }));
   }, [schools]);
@@ -59,10 +81,14 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
   const donutSegments = typeBuckets.map((b) => {
     const fraction = b.count / totalForDonut;
     const length = fraction * donutCircumference;
-    const seg = { ...b, length, offset: runningOffset };
+    const seg = { ...b, pct: Math.round(fraction * 100), length, offset: runningOffset };
     runningOffset += length;
     return seg;
   });
+
+  const activeDonutSeg = hoveredBucket
+    ? donutSegments.find((seg) => seg.label === hoveredBucket) || null
+    : null;
 
   const maxBarValue = Math.max(
     10,
@@ -181,22 +207,34 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
               </div>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               {schools.length === 0 ? (
                 <p className="text-xs text-slate-400 py-8 text-center">No institutions provisioned yet.</p>
               ) : (
-                schools.slice(0, 6).map((s) => {
+                schools.slice(0, 6).map((s, idx) => {
                   const stuPct = Math.max(s.student_count > 0 ? 4 : 0, Math.round((s.student_count / maxBarValue) * 100));
                   const usrPct = Math.max(s.user_count > 0 ? 4 : 0, Math.round((s.user_count / maxBarValue) * 100));
                   const quotaMax = Math.max(1, Number(s.max_students || 500));
                   const quotaPct = Math.min(100, Math.round((s.student_count / quotaMax) * 100));
+                  const isHovered = hoveredSchoolId === s.college_id;
                   return (
-                    <div key={s.college_id} className="space-y-1.5">
+                    <div
+                      key={s.college_id}
+                      onMouseEnter={() => setHoveredSchoolId(s.college_id)}
+                      onMouseLeave={() => setHoveredSchoolId(null)}
+                      onClick={() => onViewDrawer(s)}
+                      className={`p-2.5 -mx-2.5 rounded-[4px] space-y-1.5 cursor-pointer transition-colors duration-200 ${
+                        isHovered ? 'bg-slate-50' : 'bg-transparent'
+                      }`}
+                    >
                       <div className="flex items-center justify-between text-xs gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <span
-                            className="w-2 h-2 rounded-[2px] shrink-0"
-                            style={{ backgroundColor: s.primary_color || '#0F7640' }}
+                            className="w-2 h-2 rounded-[2px] shrink-0 transition-transform duration-200"
+                            style={{
+                              backgroundColor: s.primary_color || '#0F7640',
+                              transform: isHovered ? 'scale(1.3)' : 'scale(1)',
+                            }}
                           />
                           <span className="font-semibold text-slate-800 truncate">{s.institution_name}</span>
                         </div>
@@ -204,20 +242,37 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
                           {s.student_count} students &bull; {s.user_count} accounts &bull; {quotaPct}% quota
                         </span>
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="w-full h-2.5 bg-slate-100 rounded-[4px] overflow-hidden">
                           <div
-                            className="h-full bg-[#0F7640] rounded-[4px] transition-all duration-300"
-                            style={{ width: `${stuPct}%` }}
+                            className="h-full bg-[#0F7640] rounded-[4px]"
+                            style={{
+                              width: chartsAnimated ? `${stuPct}%` : '0%',
+                              transition: `width 780ms cubic-bezier(0.22, 1, 0.36, 1) ${idx * 70}ms`,
+                            }}
                           />
                         </div>
                         <div className="w-full h-2.5 bg-slate-100 rounded-[4px] overflow-hidden">
                           <div
-                            className="h-full bg-[#1D4ED8] rounded-[4px] transition-all duration-300"
-                            style={{ width: `${usrPct}%` }}
+                            className="h-full bg-[#1D4ED8] rounded-[4px]"
+                            style={{
+                              width: chartsAnimated ? `${usrPct}%` : '0%',
+                              transition: `width 880ms cubic-bezier(0.22, 1, 0.36, 1) ${idx * 70 + 80}ms`,
+                            }}
                           />
                         </div>
                       </div>
+                      {isHovered && (
+                        <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 border-t border-slate-200/70">
+                          <span>
+                            Fee Volume: <strong className="text-slate-900">{formatNaira(s.revenue_kobo)}</strong>
+                          </span>
+                          <span>
+                            Quota: <strong className="text-slate-900">{s.student_count} / {quotaMax.toLocaleString()}</strong>
+                          </span>
+                          <span className="text-[#0F7640] font-semibold">Click to inspect &rarr;</span>
+                        </div>
+                      )}
                     </div>
                   );
                 })
@@ -250,49 +305,106 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
             </div>
 
             <div className="py-2 flex flex-col sm:flex-row items-center gap-6">
-              <div className="relative w-32 h-32 shrink-0">
-                <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+              <div className="relative w-36 h-36 shrink-0">
+                <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90 overflow-visible">
                   <circle cx="60" cy="60" r={donutRadius} fill="none" stroke="#F1F5F9" strokeWidth="14" />
-                  {donutSegments.map((seg) => (
-                    <circle
-                      key={seg.label}
-                      cx="60"
-                      cy="60"
-                      r={donutRadius}
-                      fill="none"
-                      stroke={seg.color}
-                      strokeWidth="14"
-                      strokeDasharray={`${seg.length} ${donutCircumference - seg.length}`}
-                      strokeDashoffset={-seg.offset}
-                    />
-                  ))}
+                  {donutSegments.map((seg, idx) => {
+                    const isActive = hoveredBucket === seg.label;
+                    const isDimmed = hoveredBucket !== null && !isActive;
+                    const drawnLength = chartsAnimated ? seg.length : 0;
+                    return (
+                      <circle
+                        key={seg.label}
+                        cx="60"
+                        cy="60"
+                        r={donutRadius}
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth={isActive ? 17 : 14}
+                        strokeDasharray={`${drawnLength} ${donutCircumference - drawnLength}`}
+                        strokeDashoffset={-seg.offset}
+                        opacity={isDimmed ? 0.32 : 1}
+                        className="cursor-pointer"
+                        style={{
+                          transition: `stroke-dasharray 820ms cubic-bezier(0.22, 1, 0.36, 1) ${idx * 90}ms, stroke-width 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out`,
+                        }}
+                        onMouseEnter={() => setHoveredBucket(seg.label)}
+                        onMouseLeave={() => setHoveredBucket(null)}
+                      />
+                    );
+                  })}
                 </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-xl font-extrabold text-slate-900 leading-none">{schools.length}</span>
-                  <span className="text-[10px] font-semibold text-slate-400 uppercase mt-0.5">Schools</span>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-3 text-center">
+                  <span className="text-xl font-extrabold text-slate-900 leading-none transition-all duration-200">
+                    {activeDonutSeg ? activeDonutSeg.count : schools.length}
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-500 uppercase mt-1 truncate max-w-[78px]">
+                    {activeDonutSeg ? `${activeDonutSeg.pct}% Share` : 'Schools'}
+                  </span>
                 </div>
               </div>
 
-              <div className="flex-1 w-full space-y-2.5 text-xs">
-                {typeBuckets.map((b) => (
-                  <div key={b.label} className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 text-slate-700 min-w-0">
-                      <span className="w-2.5 h-2.5 rounded-[2px] shrink-0" style={{ backgroundColor: b.color }} />
-                      <span className="truncate">{b.label}</span>
-                    </span>
-                    <span className="font-bold text-slate-900 shrink-0">
-                      {b.count} ({Math.round((b.count / totalForDonut) * 100)}%)
-                    </span>
-                  </div>
-                ))}
+              <div className="flex-1 w-full space-y-2 text-xs">
+                {donutSegments.map((b) => {
+                  const isActive = hoveredBucket === b.label;
+                  return (
+                    <div
+                      key={b.label}
+                      onMouseEnter={() => setHoveredBucket(b.label)}
+                      onMouseLeave={() => setHoveredBucket(null)}
+                      className={`px-2.5 py-1.5 rounded-[4px] flex items-center justify-between gap-2 cursor-pointer transition-colors duration-200 ${
+                        isActive ? 'bg-slate-100' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 text-slate-700 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-[2px] shrink-0 transition-transform duration-200"
+                          style={{
+                            backgroundColor: b.color,
+                            transform: isActive ? 'scale(1.25)' : 'scale(1)',
+                          }}
+                        />
+                        <span className={`truncate ${isActive ? 'font-semibold text-slate-900' : ''}`}>
+                          {b.label}
+                        </span>
+                      </span>
+                      <span className="font-bold text-slate-900 shrink-0">
+                        {b.count} ({b.pct}%)
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
+            </div>
+
+            {/* Interactive Hover Stats Readout */}
+            <div
+              className={`px-3 py-2.5 rounded-[4px] border text-xs transition-all duration-200 ${
+                activeDonutSeg
+                  ? 'bg-slate-900 border-slate-800 text-white'
+                  : 'bg-slate-50 border-slate-200/80 text-slate-500'
+              }`}
+            >
+              {activeDonutSeg ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold truncate">{activeDonutSeg.label}</span>
+                  <span className="text-[11px] text-slate-200">
+                    {activeDonutSeg.students} students &bull; {activeDonutSeg.accounts} logins &bull;{' '}
+                    <strong>{formatNaira(activeDonutSeg.revenueKobo)}</strong>
+                  </span>
+                </div>
+              ) : (
+                <span className="text-[11px]">
+                  Hover any chart slice or institution row to inspect live enrollment and revenue stats.
+                </span>
+              )}
             </div>
 
             <div className="pt-4 border-t border-slate-100 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-700">Subscription Status</span>
                 <Button size="sm" variant="secondary" rightIcon={<ArrowRight size={12} />} onClick={() => onNavigate('billing')}>
-                  Manage Billing
+                  Billing
                 </Button>
               </div>
               <div className="grid grid-cols-3 gap-3 text-center">

@@ -288,7 +288,7 @@ export const HQProvisionSchoolModal: React.FC<HQProvisionSchoolModalProps> = ({
           </Button>
           <Button type="submit" variant="primary" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={provisioning}>
             <Building2 size={14} />
-            <span>{provisioning ? 'Provisioning School...' : 'Provision School & Create Admin'}</span>
+            <span>{provisioning ? 'Provisioning...' : 'Provision'}</span>
           </Button>
         </div>
       </form>

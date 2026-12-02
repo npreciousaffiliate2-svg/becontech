@@ -852,7 +852,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
 
             <div className="pt-3 border-t border-slate-100 flex justify-end">
               <Button type="submit" size="sm" className="bg-[#0F7640] hover:bg-[#093322]" isLoading={savingGw}>
-                Save {gwForm.isLiveMode ? 'Live' : 'Test'} Gateway Keys
+                Save Keys
               </Button>
             </div>
           </form>

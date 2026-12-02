@@ -337,7 +337,7 @@ export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
               leftIcon={<ExternalLink size={13} />}
               onClick={() => window.open(schoolUrl, '_blank', 'noopener,noreferrer')}
             >
-              Open Portal
+              Open
             </Button>
             <Button
               size="sm"
@@ -345,7 +345,7 @@ export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
               leftIcon={<Sliders size={13} />}
               onClick={() => onEdit(school)}
             >
-              Edit Settings
+              Edit
             </Button>
           </div>
           {school.college_id !== 'bethsaida' && (
@@ -357,7 +357,7 @@ export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
                 leftIcon={school.is_active !== false ? <PauseCircle size={13} /> : <CheckCircle2 size={13} />}
                 onClick={() => onToggleStatus(school)}
               >
-                {school.is_active !== false ? 'Pause School' : 'Activate School'}
+                {school.is_active !== false ? 'Pause' : 'Activate'}
               </Button>
               {canDelete && onDeleteSchool && (
                 <Button

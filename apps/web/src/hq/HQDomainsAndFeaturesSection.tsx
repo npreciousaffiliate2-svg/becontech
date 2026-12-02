@@ -497,7 +497,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                               setDomainInput(s.custom_domain || '');
                             }}
                           >
-                            Configure Domain
+                            Configure
                           </Button>
                           {s.custom_domain ? (
                             <Button
@@ -618,7 +618,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                             disabled={enabled.length === CORE_MODULE_IDS.length}
                             onClick={() => void handleBulkModules(school, CORE_MODULE_IDS, 'Core Modules Only')}
                           >
-                            Core Only (4)
+                            Core (4)
                           </Button>
                           <Button
                             size="sm"
@@ -635,7 +635,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                               )
                             }
                           >
-                            Enable All (12)
+                            Enable All
                           </Button>
                         </div>
                       </div>
