@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp, AdmissionCandidateItem } from '../context/AppContext.tsx';
+import { sendSchoolTemplateEmail } from '../lib/schoolEmailClient.ts';
 import {
   Card,
   Button,
@@ -343,6 +344,12 @@ export const AdmissionsView: React.FC = () => {
     const serial = Math.floor(10 + Math.random() * 89);
     const matricNumber = `${candidate.programmeCode}/2026/00${serial}`;
     admitCandidate(candidateId, matricNumber, 'Merit List (Batch 1)');
+    void sendSchoolTemplateEmail('ADMISSION_OFFER', candidate.email, {
+      recipientName: candidate.fullName,
+      applicationNumber: candidate.applicationNumber,
+      programme: candidate.programme || candidate.programmeCode,
+      session: schoolProfile?.activeSession || '2026/2027',
+    });
     recordAudit('CANDIDATE_ADMITTED', 'ADM_CANDIDATE', candidate.applicationNumber, { matricNumber });
     showToast({
       type: 'success',

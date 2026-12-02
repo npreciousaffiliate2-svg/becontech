@@ -1,4 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import {
+  buildSchoolEmail,
+  type SchoolEmailBranding,
+  type SchoolEmailTemplateType,
+} from './emailTemplates.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -526,5 +531,208 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify.' } });
+  // Helper: fetch a school's branding from tenant_settings for per-school emails
+  async function getSchoolBranding(collegeId: string, originFallback?: string): Promise<SchoolEmailBranding> {
+    const { data: t } = await admin
+      .from('tenant_settings')
+      .select('institution_name, institution_acronym, primary_color, logo_url, official_email, official_phone, campus_address, custom_domain, subdomain')
+      .eq('college_id', collegeId)
+      .maybeSingle();
+    const portalUrl = t?.custom_domain
+      ? `https://${t.custom_domain}`
+      : originFallback || `https://${t?.subdomain || collegeId}.onecampusos.useoneid.com`;
+    return {
+      institutionName: t?.institution_name || collegeId.toUpperCase(),
+      institutionAcronym: t?.institution_acronym || collegeId.slice(0, 4).toUpperCase(),
+      primaryColor: t?.primary_color || '#0F7640',
+      logoUrl: t?.logo_url || null,
+      officialEmail: t?.official_email || null,
+      officialPhone: t?.official_phone || null,
+      campusAddress: t?.campus_address || null,
+      portalUrl,
+    };
+  }
+
+  // Helper: send HTML email via THAT school's own Resend API key (strictly isolated)
+  async function sendViaSchoolResend(
+    collegeId: string,
+    to: string,
+    subject: string,
+    html: string,
+    eventType: string
+  ): Promise<{ sent: boolean; configured: boolean; id?: string; error?: string }> {
+    const gw = await getSchoolGateway(collegeId, 'email_resend');
+    const apiKey = String(gw?.secret_key || '').trim();
+    if (!gw?.is_enabled || !apiKey) {
+      return { sent: false, configured: false };
+    }
+    const senderEmail = String(gw.sender_email || 'noreply@resend.dev').trim();
+    const senderName = String(gw.sender_name || '').trim();
+    const fromHeader = senderName ? `${senderName} <${senderEmail}>` : senderEmail;
+
+    const resendRes = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from: fromHeader, to: [to], subject, html }),
+    });
+    const resendJson = await resendRes.json().catch(() => ({}));
+    if (!resendRes.ok) {
+      const errMsg = resendJson?.message || 'Resend rejected email delivery.';
+      await logIntegrationEvent(collegeId, 'email_resend', eventType, 'FAILED', to, errMsg);
+      return { sent: false, configured: true, error: errMsg };
+    }
+    await logIntegrationEvent(collegeId, 'email_resend', eventType, 'SUCCESS', to);
+    return { sent: true, configured: true, id: resendJson.id };
+  }
+
+  // 8. PER-SCHOOL BRANDED PASSWORD RESET (generates real Supabase recovery link & sends via school's Resend)
+  if (action === 'school-password-reset') {
+    const email = String(body.email || '').trim().toLowerCase();
+    const collegeId = String(body.collegeId || '').trim().toLowerCase();
+    const redirectTo = String(body.redirectTo || '').trim();
+    if (!email || !email.includes('@') || !collegeId) {
+      return json(400, { success: false, error: { code: 'PARAMS_REQUIRED', message: 'Valid email and collegeId are required.' } });
+    }
+
+    // Verify user belongs to this school (prevents cross-tenant password reset probing)
+    const { data: prof } = await admin
+      .from('profiles')
+      .select('id, full_name, college_id')
+      .ilike('email', email)
+      .eq('college_id', collegeId)
+      .maybeSingle();
+
+    // Check if school has Resend configured
+    const gw = await getSchoolGateway(collegeId, 'email_resend');
+    const hasResend = Boolean(gw?.is_enabled && String(gw?.secret_key || '').trim());
+    if (!hasResend) {
+      return json(200, {
+        success: true,
+        data: { sentViaSchoolEmail: false, fallbackRequired: true },
+      });
+    }
+
+    // Always return generic success even if email not found to prevent account enumeration
+    if (!prof) {
+      return json(200, {
+        success: true,
+        data: { sentViaSchoolEmail: true, fallbackRequired: false },
+      });
+    }
+
+    const brand = await getSchoolBranding(collegeId, redirectTo ? new URL(redirectTo).origin : undefined);
+    const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
+      type: 'recovery',
+      email,
+      options: { redirectTo: redirectTo || `${brand.portalUrl}/login` },
+    });
+    if (linkErr || !linkData?.properties?.action_link) {
+      return json(200, {
+        success: true,
+        data: { sentViaSchoolEmail: false, fallbackRequired: true },
+      });
+    }
+
+    const rendered = buildSchoolEmail('PASSWORD_RESET', brand, {
+      recipientName: prof.full_name || 'Portal User',
+      email,
+      resetUrl: linkData.properties.action_link,
+    });
+    const sendRes = await sendViaSchoolResend(collegeId, email, rendered.subject, rendered.html, 'email.password_reset');
+    if (!sendRes.sent) {
+      return json(200, {
+        success: true,
+        data: { sentViaSchoolEmail: false, fallbackRequired: true },
+      });
+    }
+    return json(200, {
+      success: true,
+      data: { sentViaSchoolEmail: true, fallbackRequired: false, emailId: sendRes.id },
+    });
+  }
+
+  // 9. PER-SCHOOL BRANDED TRANSACTIONAL EMAIL ENGINE (Xiroly-style templates isolated per school)
+  if (action === 'send-school-email') {
+    const template = String(body.template || '').trim().toUpperCase() as SchoolEmailTemplateType;
+    const to = String(body.to || '').trim().toLowerCase();
+    const data = (body.data && typeof body.data === 'object' ? body.data : {}) as Record<string, any>;
+    const originFallback = String(body.portalOrigin || '').trim() || undefined;
+
+    if (!to || !to.includes('@') || !template) {
+      return json(400, { success: false, error: { code: 'PARAMS_REQUIRED', message: 'Valid recipient email and template are required.' } });
+    }
+
+    // Public-safe template allowed during applicant submission; all other templates require verified school JWT
+    let collegeId = '';
+    if (template === 'APPLICATION_RECEIVED') {
+      collegeId = String(body.collegeId || '').trim().toLowerCase();
+      if (!collegeId) {
+        return json(400, { success: false, error: { code: 'COLLEGE_ID_REQUIRED', message: 'collegeId is required.' } });
+      }
+    } else {
+      const actor = await verifySchoolStaffAuth();
+      if (!actor) {
+        return json(401, { success: false, error: { code: 'UNAUTHORIZED', message: 'Authenticated school session required.' } });
+      }
+      collegeId = actor.collegeId;
+    }
+
+    const brand = await getSchoolBranding(collegeId, originFallback);
+    const rendered = buildSchoolEmail(template, brand, data);
+    const sendRes = await sendViaSchoolResend(
+      collegeId,
+      to,
+      rendered.subject,
+      rendered.html,
+      `email.${template.toLowerCase()}`
+    );
+
+    if (!sendRes.configured) {
+      return json(200, {
+        success: true,
+        data: { sent: false, configured: false, message: 'School email gateway (Resend) is not enabled yet.' },
+      });
+    }
+    if (!sendRes.sent) {
+      return json(502, {
+        success: false,
+        error: { code: 'EMAIL_DISPATCH_FAILED', message: sendRes.error || 'Email delivery failed.' },
+      });
+    }
+    return json(200, { success: true, data: { sent: true, configured: true, id: sendRes.id, collegeId } });
+  }
+
+  // 10. PUBLIC LANDING PAGE ONBOARDING LEAD CAPTURE (writes directly into HQ onboarding_leads)
+  if (action === 'submit-lead') {
+    const schoolName = String(body.schoolName || '').trim();
+    const contactName = String(body.contactName || '').trim();
+    const contactEmail = String(body.contactEmail || '').trim().toLowerCase();
+    if (!schoolName || !contactName || !contactEmail || !contactEmail.includes('@')) {
+      return json(400, { success: false, error: { code: 'VALIDATION_ERROR', message: 'Institution name, contact name, and valid email are required.' } });
+    }
+    const { data: lead, error: leadErr } = await admin
+      .from('onboarding_leads')
+      .insert({
+        id: `lead-web-${Date.now()}`,
+        school_name: schoolName,
+        institution_type: String(body.institutionType || 'HEALTH_COLLEGE').toUpperCase(),
+        contact_name: contactName,
+        contact_email: contactEmail,
+        contact_phone: String(body.contactPhone || '').trim() || null,
+        estimated_students: Math.max(50, Number(body.estimatedStudents || 500)),
+        stage: 'NEW',
+        notes: 'Submitted via OneCampusOS public website',
+      })
+      .select()
+      .single();
+    if (leadErr) {
+      return json(500, { success: false, error: { code: 'LEAD_SAVE_FAILED', message: leadErr.message } });
+    }
+    return json(201, { success: true, data: lead });
+  }
+
+  return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify, school-password-reset, send-school-email, submit-lead.' } });
 });

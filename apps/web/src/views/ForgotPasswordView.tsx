@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { Button, Input, useToast } from '@campusone/ui';
 import { AuthFrame, AUTH_SECURITY_LINE } from '../components/auth/AuthFrame.tsx';
 import { supabase } from '../lib/supabase.ts';
+import { requestBrandedPasswordReset } from '../lib/schoolEmailClient.ts';
 import { useApp } from '../context/AppContext.tsx';
 
 export const ForgotPasswordView: React.FC = () => {
@@ -23,9 +24,14 @@ export const ForgotPasswordView: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/login${isBethsaida ? '' : `?school=${encodeURIComponent(activeCollegeId)}`}`,
-    });
+    const redirectTo = `${window.location.origin}/login${isBethsaida ? '' : `?school=${encodeURIComponent(activeCollegeId)}`}`;
+    const branded = await requestBrandedPasswordReset(email.trim(), activeCollegeId, redirectTo);
+    if (branded.sentViaSchoolEmail) {
+      setIsLoading(false);
+      setIsSubmitted(true);
+      return;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
     setIsLoading(false);
     if (error) {
       showToast({

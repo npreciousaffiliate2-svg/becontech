@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from '@campusone/ui';
 
 const HQPortalApp = lazy(() => import('./hq/HQPortalApp.tsx'));
+const OneCampusLandingPage = lazy(() => import('./marketing/OneCampusLandingPage.tsx'));
 
 function isHQHostname(): boolean {
   if (typeof window === 'undefined') return false;
@@ -18,6 +19,33 @@ function isHQHostname(): boolean {
     } catch {}
   }
   return false;
+}
+
+/**
+ * Root marketing domain detection (strictly isolated from all school portals):
+ * Matches onecampusos.useoneid.com, www.onecampusos.useoneid.com, onecampusos.com, www.onecampusos.com
+ * unless an explicit ?school=<slug> preview param is passed.
+ */
+function isMarketingRootHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = (window.location.hostname || '').toLowerCase();
+  const rootHosts = new Set([
+    'onecampusos.useoneid.com',
+    'www.onecampusos.useoneid.com',
+    'onecampusos.com',
+    'www.onecampusos.com',
+  ]);
+  const envRoot = String((import.meta as any).env?.VITE_ROOT_DOMAIN || '').trim().toLowerCase();
+  if (envRoot) {
+    rootHosts.add(envRoot);
+    rootHosts.add(`www.${envRoot}`);
+  }
+  if (!rootHosts.has(host)) return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('school')) return false;
+  } catch {}
+  return true;
 }
 import { AppProvider } from './context/AppContext.tsx';
 import { AppLayout } from './components/layout/AppLayout.tsx';
@@ -71,6 +99,16 @@ export const App: React.FC = () => {
       <ErrorBoundary>
         <Suspense fallback={<RouteSkeleton />}>
           <HQPortalApp />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
+  if (isMarketingRootHost()) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<RouteSkeleton />}>
+          <OneCampusLandingPage />
         </Suspense>
       </ErrorBoundary>
     );

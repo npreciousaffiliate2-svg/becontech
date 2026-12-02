@@ -11,6 +11,7 @@ import {
   normalizeOlevelExamBody,
 } from '@campusone/contracts';
 import { useApp, type AdmissionCandidateItem } from '../context/AppContext.tsx';
+import { sendSchoolTemplateEmail } from '../lib/schoolEmailClient.ts';
 import { supabase } from '../lib/supabase.ts';
 import { PhotoUploadControl } from '../components/common/PersonAvatar.tsx';
 import { StateLgaSelect } from '../components/common/StateLgaSelect.tsx';
@@ -515,6 +516,18 @@ export const ApplyView: React.FC = () => {
 
     setIsLoading(false);
     setSubmittedApplication(createdCandidate);
+    // Fire per-school branded confirmation email if this school has Resend configured
+    void sendSchoolTemplateEmail(
+      'APPLICATION_RECEIVED',
+      createdCandidate.email,
+      {
+        recipientName: createdCandidate.fullName,
+        applicationNumber: createdCandidate.applicationNumber,
+        programme: createdCandidate.programme || createdCandidate.programmeCode,
+        session: schoolProfile?.activeSession || '2026/2027',
+      },
+      activeCollegeId
+    );
   };
 
   const selectedProgrammeMeta =
