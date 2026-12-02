@@ -56,6 +56,9 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
     livePublicKey: billingGateway?.live_public_key ?? (billingGateway?.is_live_mode ? billingGateway?.paystack_public_key || '' : ''),
     liveSecretKey: '',
     billingEmail: billingGateway?.billing_email || '',
+    resendEnabled: billingGateway?.resend_enabled ?? false,
+    resendApiKey: '',
+    resendSenderEmail: billingGateway?.resend_sender_email || '',
   });
   const [savingGw, setSavingGw] = useState(false);
 
@@ -68,6 +71,8 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
       testPublicKey: billingGateway.test_public_key ?? (!billingGateway.is_live_mode ? billingGateway.paystack_public_key || '' : prev.testPublicKey),
       livePublicKey: billingGateway.live_public_key ?? (billingGateway.is_live_mode ? billingGateway.paystack_public_key || '' : prev.livePublicKey),
       billingEmail: billingGateway.billing_email || '',
+      resendEnabled: Boolean(billingGateway.resend_enabled),
+      resendSenderEmail: billingGateway.resend_sender_email || '',
     }));
   }, [billingGateway]);
 
@@ -265,11 +270,15 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
         paystackPublicKey: activePub,
         paystackSecretKey: activeSec || undefined,
         billingEmail: gwForm.billingEmail,
+        resendEnabled: gwForm.resendEnabled,
+        resendApiKey: gwForm.resendApiKey.trim() || undefined,
+        resendSenderEmail: gwForm.resendSenderEmail.trim(),
       });
       setGwForm((prev) => ({
         ...prev,
         testSecretKey: prev.isLiveMode ? prev.testSecretKey : '',
         liveSecretKey: prev.isLiveMode ? '' : prev.liveSecretKey,
+        resendApiKey: '',
       }));
       showToast({
         type: 'success',
@@ -849,6 +858,52 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
               value={gwForm.billingEmail}
               onChange={(e) => setGwForm({ ...gwForm, billingEmail: e.target.value })}
             />
+
+            {/* Platform Master Resend Email Gateway (Hybrid Default for All Schools) */}
+            <div className="pt-5 mt-2 border-t border-slate-200 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900">Platform Master Email (Resend) — Default for All Schools</h4>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Schools that haven&apos;t connected their own Resend account automatically send branded emails through your platform key — carrying each school&apos;s own name, logo, colors, and Reply-To email.
+                  </p>
+                </div>
+                <Badge variant={gwForm.resendEnabled && billingGateway?.has_resend_key ? 'success' : 'neutral'} size="sm">
+                  {gwForm.resendEnabled && billingGateway?.has_resend_key ? 'Active' : 'Not Configured'}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Select
+                  label="Platform Default Email Delivery"
+                  value={gwForm.resendEnabled ? 'enabled' : 'disabled'}
+                  onChange={(v) => setGwForm({ ...gwForm, resendEnabled: v === 'enabled' })}
+                  options={[
+                    { value: 'enabled', label: 'Enabled (Fallback for all schools)' },
+                    { value: 'disabled', label: 'Disabled (Schools must bring own Resend)' },
+                  ]}
+                />
+                <Input
+                  label="Verified Platform Sender Email"
+                  type="email"
+                  placeholder="notifications@mail.onecampusos.com"
+                  value={gwForm.resendSenderEmail}
+                  onChange={(e) => setGwForm({ ...gwForm, resendSenderEmail: e.target.value })}
+                />
+              </div>
+
+              <Input
+                label={
+                  billingGateway?.has_resend_key
+                    ? 'Platform Resend API Key (Saved securely — enter new key to rotate)'
+                    : 'Platform Resend API Key'
+                }
+                type="password"
+                placeholder={billingGateway?.has_resend_key ? '••••••••••••••••••••' : 're_...'}
+                value={gwForm.resendApiKey}
+                onChange={(e) => setGwForm({ ...gwForm, resendApiKey: e.target.value })}
+              />
+            </div>
 
             <div className="pt-3 border-t border-slate-100 flex justify-end">
               <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingGw}>

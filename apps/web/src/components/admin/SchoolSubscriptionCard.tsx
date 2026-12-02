@@ -181,17 +181,19 @@ export const SchoolSubscriptionCard: React.FC = () => {
   const handleUpgradePlan = async (plan: SaasPlanOption) => {
     setRequestingPlanId(plan.id);
     try {
+      const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const invoiceNo = `INV-${activeCollegeId.toUpperCase().slice(0, 6)}-${Date.now().toString().slice(-6)}`;
       const dueDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
       const { data: createdInv, error } = await supabase
         .from('saas_invoices')
         .insert({
+          id: invoiceId,
           college_id: activeCollegeId,
           subscription_id: sub?.id || null,
           invoice_number: invoiceNo,
           description: `Plan Upgrade / Subscription — ${plan.name} (${plan.billing_cycle})`,
           amount_kobo: plan.price_kobo,
-          status: 'UNPAID',
+          status: 'ISSUED',
           due_date: dueDate,
         })
         .select('id, invoice_number, description, amount_kobo, status, due_date, paid_at')

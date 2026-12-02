@@ -255,6 +255,9 @@ serve(async (req: Request) => {
       has_live_secret_key: hasLiveSec,
       billing_email: String(hqBill.billing_email || ''),
       has_secret_key: isLive ? hasLiveSec : hasTestSec,
+      resend_enabled: Boolean(hqBill.resend_enabled),
+      has_resend_key: Boolean(hqBill.resend_api_key && String(hqBill.resend_api_key).trim()),
+      resend_sender_email: String(hqBill.resend_sender_email || ''),
     };
 
     // Exclude HQ Platform Owners from School Users directory so HQ Super Admins live exclusively under HQ Team
@@ -783,6 +786,11 @@ serve(async (req: Request) => {
         paystack_public_key: isLiveMode ? nextLivePub : nextTestPub,
         paystack_secret_key: isLiveMode ? nextLiveSec : nextTestSec,
         billing_email: String(body.billingEmail || '').trim() || null,
+        resend_enabled: body.resendEnabled !== undefined ? Boolean(body.resendEnabled) : Boolean(cur.resend_enabled),
+        resend_api_key: String(body.resendApiKey || '').trim() || cur.resend_api_key || null,
+        resend_sender_email: body.resendSenderEmail !== undefined
+          ? (String(body.resendSenderEmail || '').trim() || null)
+          : (cur.resend_sender_email || null),
         updated_at: new Date().toISOString(),
       };
 

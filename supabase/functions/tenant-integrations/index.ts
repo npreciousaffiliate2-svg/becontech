@@ -553,22 +553,75 @@ Deno.serve(async (req: Request) => {
     };
   }
 
-  // Helper: send HTML email via THAT school's own Resend API key (strictly isolated)
+  // Helper: fetch HQ platform master Resend config (hybrid default when a school hasn't connected its own Resend)
+  async function getPlatformResendGateway(): Promise<{ apiKey: string; senderEmail: string } | null> {
+    const { data: hqRow } = await admin
+      .from('hq_billing_settings')
+      .select('resend_enabled, resend_api_key, resend_sender_email')
+      .eq('id', 'default')
+      .maybeSingle();
+
+    if (hqRow?.resend_enabled && String(hqRow.resend_api_key || '').trim()) {
+      return {
+        apiKey: String(hqRow.resend_api_key).trim(),
+        senderEmail: String(hqRow.resend_sender_email || 'notifications@onecampusos.com').trim(),
+      };
+    }
+
+    const envKey = String(Deno.env.get('PLATFORM_RESEND_API_KEY') || '').trim();
+    if (envKey) {
+      return {
+        apiKey: envKey,
+        senderEmail: String(Deno.env.get('PLATFORM_RESEND_SENDER_EMAIL') || 'notifications@onecampusos.com').trim(),
+      };
+    }
+    return null;
+  }
+
+  // Helper: send HTML email via school's own Resend key OR HQ Platform Master Resend fallback
+  // (Always carries THAT school's display name, logo, colors, template, and Reply-To email)
   async function sendViaSchoolResend(
     collegeId: string,
     to: string,
     subject: string,
     html: string,
-    eventType: string
-  ): Promise<{ sent: boolean; configured: boolean; id?: string; error?: string }> {
+    eventType: string,
+    brandOverride?: { institutionName?: string; officialEmail?: string }
+  ): Promise<{ sent: boolean; configured: boolean; id?: string; error?: string; viaPlatform?: boolean }> {
     const gw = await getSchoolGateway(collegeId, 'email_resend');
-    const apiKey = String(gw?.secret_key || '').trim();
-    if (!gw?.is_enabled || !apiKey) {
-      return { sent: false, configured: false };
+    const schoolApiKey = gw?.is_enabled ? String(gw?.secret_key || '').trim() : '';
+
+    let apiKey = schoolApiKey;
+    let fromHeader = '';
+    let replyTo: string | undefined;
+    let viaPlatform = false;
+
+    if (apiKey) {
+      const senderEmail = String(gw.sender_email || 'noreply@resend.dev').trim();
+      const senderName = String(gw.sender_name || brandOverride?.institutionName || '').trim();
+      fromHeader = senderName ? `${senderName} <${senderEmail}>` : senderEmail;
+      replyTo = brandOverride?.officialEmail || gw.sender_email || undefined;
+    } else {
+      const platformGw = await getPlatformResendGateway();
+      if (!platformGw) {
+        return { sent: false, configured: false };
+      }
+      apiKey = platformGw.apiKey;
+      viaPlatform = true;
+      const schoolDisplayName = String(brandOverride?.institutionName || 'OneCampusOS School Portal').trim();
+      fromHeader = `${schoolDisplayName} <${platformGw.senderEmail}>`;
+      replyTo = brandOverride?.officialEmail || undefined;
     }
-    const senderEmail = String(gw.sender_email || 'noreply@resend.dev').trim();
-    const senderName = String(gw.sender_name || '').trim();
-    const fromHeader = senderName ? `${senderName} <${senderEmail}>` : senderEmail;
+
+    const payload: Record<string, any> = {
+      from: fromHeader,
+      to: [to],
+      subject,
+      html,
+    };
+    if (replyTo && replyTo.includes('@')) {
+      payload.reply_to = replyTo;
+    }
 
     const resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -576,16 +629,16 @@ Deno.serve(async (req: Request) => {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ from: fromHeader, to: [to], subject, html }),
+      body: JSON.stringify(payload),
     });
     const resendJson = await resendRes.json().catch(() => ({}));
     if (!resendRes.ok) {
       const errMsg = resendJson?.message || 'Resend rejected email delivery.';
       await logIntegrationEvent(collegeId, 'email_resend', eventType, 'FAILED', to, errMsg);
-      return { sent: false, configured: true, error: errMsg };
+      return { sent: false, configured: true, error: errMsg, viaPlatform };
     }
     await logIntegrationEvent(collegeId, 'email_resend', eventType, 'SUCCESS', to);
-    return { sent: true, configured: true, id: resendJson.id };
+    return { sent: true, configured: true, id: resendJson.id, viaPlatform };
   }
 
   // 8. PER-SCHOOL BRANDED PASSWORD RESET (generates real Supabase recovery link & sends via school's Resend)
@@ -605,10 +658,11 @@ Deno.serve(async (req: Request) => {
       .eq('college_id', collegeId)
       .maybeSingle();
 
-    // Check if school has Resend configured
+    // Check if school OR HQ Platform Master Resend is configured
     const gw = await getSchoolGateway(collegeId, 'email_resend');
-    const hasResend = Boolean(gw?.is_enabled && String(gw?.secret_key || '').trim());
-    if (!hasResend) {
+    const hasSchoolResend = Boolean(gw?.is_enabled && String(gw?.secret_key || '').trim());
+    const hasPlatformResend = hasSchoolResend ? false : Boolean(await getPlatformResendGateway());
+    if (!hasSchoolResend && !hasPlatformResend) {
       return json(200, {
         success: true,
         data: { sentViaSchoolEmail: false, fallbackRequired: true },
@@ -641,7 +695,7 @@ Deno.serve(async (req: Request) => {
       email,
       resetUrl: linkData.properties.action_link,
     });
-    const sendRes = await sendViaSchoolResend(collegeId, email, rendered.subject, rendered.html, 'email.password_reset');
+    const sendRes = await sendViaSchoolResend(collegeId, email, rendered.subject, rendered.html, 'email.password_reset', brand);
     if (!sendRes.sent) {
       return json(200, {
         success: true,
@@ -687,7 +741,8 @@ Deno.serve(async (req: Request) => {
       to,
       rendered.subject,
       rendered.html,
-      `email.${template.toLowerCase()}`
+      `email.${template.toLowerCase()}`,
+      brand
     );
 
     if (!sendRes.configured) {

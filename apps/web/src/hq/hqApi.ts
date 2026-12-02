@@ -173,6 +173,9 @@ export interface HQBillingGateway {
   has_live_secret_key?: boolean;
   billing_email: string;
   has_secret_key: boolean;
+  resend_enabled?: boolean;
+  has_resend_key?: boolean;
+  resend_sender_email?: string;
 }
 
 export interface HQSnapshot {
@@ -526,6 +529,9 @@ export async function saveHQBillingGateway(payload: {
   paystackPublicKey: string;
   paystackSecretKey?: string;
   billingEmail?: string;
+  resendEnabled?: boolean;
+  resendApiKey?: string;
+  resendSenderEmail?: string;
 }) {
   const headers = await getAuthHeaders();
   const res = await fetch(HQ_CONTROL_URL, {
