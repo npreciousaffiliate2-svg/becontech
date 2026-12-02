@@ -58,22 +58,8 @@ export const ApplyView: React.FC = () => {
       );
       return { deptCatalog: depts, progCatalog: progs };
     }
-    if (isBethsaida) {
-      return {
-        deptCatalog: ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({ code: d.code, name: d.name })),
-        progCatalog: ACCREDITED_HEALTH_PROGRAMMES.map((p) => ({
-          code: p.code,
-          name: p.name,
-          departmentCode: p.departmentCode,
-          departmentName: p.departmentName,
-          regulatoryBody: p.regulatoryBody,
-          duration: p.duration,
-          credentialAwarded: p.credentialAwarded,
-        })),
-      };
-    }
     return { deptCatalog: [], progCatalog: [] };
-  }, [isBethsaida, departments, institutionProfile]);
+  }, [departments, institutionProfile]);
 
   const draftKey = isBethsaida
     ? 'campusone_applicant_form_draft'
@@ -542,7 +528,7 @@ export const ApplyView: React.FC = () => {
         className="relative text-white py-12 sm:py-16 px-4 sm:px-6 overflow-hidden"
       >
         <img
-          src="/portal-hero.jpg"
+          src={schoolProfile?.portalHeroImageUrl || '/portal-hero.jpg'}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover object-center opacity-25"

@@ -2454,6 +2454,103 @@ export const AdminView: React.FC = () => {
           </div>
 
           <div className="space-y-3 pt-3 border-t border-slate-100">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] space-y-3">
+              <div>
+                <label className="font-bold text-slate-900 block">Public Portal Homepage Customization:</label>
+                <span className="text-[10px] text-slate-500 block">
+                  Customize the top notice banner, hero headline, subtitle, background photo, and entry requirements shown on your school&apos;s public portal homepage.
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-semibold text-slate-800 text-[11px] block">Top Notice Banner Text:</label>
+                <input
+                  type="text"
+                  value={editSchoolForm.portalBannerText || ''}
+                  onChange={(e) => setEditSchoolForm({ ...editSchoolForm, portalBannerText: e.target.value })}
+                  placeholder="Online applications and screening registration are now open."
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="font-semibold text-slate-800 text-[11px] block">Hero Headline:</label>
+                  <input
+                    type="text"
+                    value={editSchoolForm.portalHeroTitle || ''}
+                    onChange={(e) => setEditSchoolForm({ ...editSchoolForm, portalHeroTitle: e.target.value })}
+                    placeholder={`Welcome to ${editSchoolForm.institutionName || 'Your School'} Portal`}
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="font-semibold text-slate-800 text-[11px] block">Hero Subtitle:</label>
+                  <input
+                    type="text"
+                    value={editSchoolForm.portalHeroSubtitle || ''}
+                    onChange={(e) => setEditSchoolForm({ ...editSchoolForm, portalHeroSubtitle: e.target.value })}
+                    placeholder="Explore accredited programmes, apply for admission, and access student services."
+                    className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-semibold text-slate-800 text-[11px] block">Hero Background Image:</label>
+                <div className="flex items-center gap-3">
+                  <div className="w-24 h-12 rounded-[4px] bg-slate-200 border border-slate-300 overflow-hidden shrink-0">
+                    <img
+                      src={editSchoolForm.portalHeroImageUrl || '/portal-hero.jpg'}
+                      alt="Hero background preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 px-3 h-9 rounded-[4px] bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                    <span>Upload Background Photo</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!f) return;
+                        try {
+                          const opt = await optimizeImage(f, { maxWidth: 1600, maxHeight: 900, quality: 0.82 });
+                          setEditSchoolForm({ ...editSchoolForm, portalHeroImageUrl: opt.dataUrl });
+                        } catch {
+                          showToast({ type: 'danger', title: 'Upload Error', message: 'Could not process background image.' });
+                        }
+                      }}
+                    />
+                  </label>
+                  {editSchoolForm.portalHeroImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setEditSchoolForm({ ...editSchoolForm, portalHeroImageUrl: '' })}
+                      className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                    >
+                      Reset Default
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-semibold text-slate-800 text-[11px] block">
+                  Admission Entry Requirements (Optional — one per line):
+                </label>
+                <textarea
+                  rows={3}
+                  value={editSchoolForm.portalEntryRequirements || ''}
+                  onChange={(e) => setEditSchoolForm({ ...editSchoolForm, portalEntryRequirements: e.target.value })}
+                  placeholder={"Five (5) O'Level credits including English and Mathematics in not more than two sittings.\nMinimum score of 50% in the Entrance Screening Exercise."}
+                  className="w-full p-2.5 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+            </div>
+
             <div className="space-y-1">
               <label className="font-bold text-slate-900 block">Custom Privacy Policy (Optional):</label>
               <p className="text-[11px] text-slate-500">

@@ -84,6 +84,11 @@ export interface SchoolProfile {
   maintenanceEta?: string;
   privacyPolicyText?: string;
   termsOfServiceText?: string;
+  portalBannerText?: string;
+  portalHeroTitle?: string;
+  portalHeroSubtitle?: string;
+  portalHeroImageUrl?: string;
+  portalEntryRequirements?: string;
   enabledModules?: string[];
 }
 
@@ -1355,6 +1360,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           maintenanceEta: t.maintenance_eta || 'Within 2 hours',
           privacyPolicyText: t.privacy_policy_text || '',
           termsOfServiceText: t.terms_of_service_text || '',
+          portalBannerText: t.portal_banner_text || '',
+          portalHeroTitle: t.portal_hero_title || '',
+          portalHeroSubtitle: t.portal_hero_subtitle || '',
+          portalHeroImageUrl: t.portal_hero_image_url || '',
+          portalEntryRequirements: t.portal_entry_requirements || '',
           enabledModules: Array.isArray(t.enabled_modules) ? t.enabled_modules : undefined,
         };
       });
@@ -1416,6 +1426,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               maintenanceEta: hostTenant.maintenanceEta || base.maintenanceEta,
               privacyPolicyText: (hostTenant.privacyPolicyText || '').trim(),
               termsOfServiceText: (hostTenant.termsOfServiceText || '').trim(),
+              siteTitle: (hostTenant.siteTitle || '').trim(),
+              faviconUrl: (hostTenant.faviconUrl || '').trim(),
+              portalBannerText: (hostTenant.portalBannerText || '').trim(),
+              portalHeroTitle: (hostTenant.portalHeroTitle || '').trim(),
+              portalHeroSubtitle: (hostTenant.portalHeroSubtitle || '').trim(),
+              portalHeroImageUrl: (hostTenant.portalHeroImageUrl || '').trim(),
+              portalEntryRequirements: (hostTenant.portalEntryRequirements || '').trim(),
             };
           });
         }
@@ -1892,6 +1909,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updates.maintenanceEta !== undefined) payload.maintenance_eta = updates.maintenanceEta;
       if (updates.privacyPolicyText !== undefined) payload.privacy_policy_text = updates.privacyPolicyText;
       if (updates.termsOfServiceText !== undefined) payload.terms_of_service_text = updates.termsOfServiceText;
+      if (updates.portalBannerText !== undefined) payload.portal_banner_text = updates.portalBannerText;
+      if (updates.portalHeroTitle !== undefined) payload.portal_hero_title = updates.portalHeroTitle;
+      if (updates.portalHeroSubtitle !== undefined) payload.portal_hero_subtitle = updates.portalHeroSubtitle;
+      if (updates.portalHeroImageUrl !== undefined) payload.portal_hero_image_url = updates.portalHeroImageUrl;
+      if (updates.portalEntryRequirements !== undefined) payload.portal_entry_requirements = updates.portalEntryRequirements;
 
       const { data: savedRows, error } = await supabase
         .from('tenant_settings')

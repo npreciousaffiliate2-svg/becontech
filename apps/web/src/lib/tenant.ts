@@ -23,6 +23,13 @@ export interface ResolvedTenantInfo {
   maintenanceEta?: string | null;
   privacyPolicyText?: string | null;
   termsOfServiceText?: string | null;
+  siteTitle?: string | null;
+  faviconUrl?: string | null;
+  portalBannerText?: string | null;
+  portalHeroTitle?: string | null;
+  portalHeroSubtitle?: string | null;
+  portalHeroImageUrl?: string | null;
+  portalEntryRequirements?: string | null;
 }
 
 const TENANT_STORAGE_KEY = 'campusone_active_college_id';

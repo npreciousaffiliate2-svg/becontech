@@ -30,14 +30,8 @@ export const AdmissionStatusView: React.FC = () => {
     if (activeDepts.length > 0) {
       return activeDepts.map((d) => ({ value: d.name, label: d.name }));
     }
-    if (activeCollegeId === 'bethsaida') {
-      return ACCREDITED_COLLEGE_DEPARTMENTS.map((dept) => ({
-        value: dept.name,
-        label: dept.name,
-      }));
-    }
     return [];
-  }, [departments, activeCollegeId]);
+  }, [departments]);
   const [selectedDepartment, setSelectedDepartment] = useState('ALL');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);

@@ -16,7 +16,7 @@ export const PortalHomeView: React.FC = () => {
   const [showBanner, setShowBanner] = useState(true);
   const [isNoticeModalOpen, setIsNoticeModalOpen] = useState(false);
 
-  // Strictly show ONLY this school's own configured departments (never fabricate or leak other schools' departments).
+  // Strictly show ONLY this school's own configured departments (zero hardcoded fallback departments).
   const catalogDepartments = React.useMemo(() => {
     if (departments.length > 0) {
       return departments
@@ -31,19 +31,8 @@ export const PortalHomeView: React.FC = () => {
           })),
         }));
     }
-    if (isBethsaida) {
-      return ACCREDITED_COLLEGE_DEPARTMENTS.map((d) => ({
-        code: d.code,
-        name: d.name,
-        programmes: ACCREDITED_HEALTH_PROGRAMMES.filter((p) => p.departmentCode === d.code).map((p) => ({
-          code: p.code,
-          name: p.name,
-          regulatoryBody: p.regulatoryBody,
-        })),
-      }));
-    }
     return [];
-  }, [isBethsaida, departments, institutionProfile]);
+  }, [departments, institutionProfile]);
 
   const [selectedDeptCode, setSelectedDeptCode] = useState(
     catalogDepartments[0]?.code || 'GEN'
@@ -62,14 +51,25 @@ export const PortalHomeView: React.FC = () => {
 
   const departmentProgrammes = activeDepartment?.programmes || [];
 
-  const heroSubtitle =
+  const defaultHeroSubtitle =
     institutionProfile.type === 'SECONDARY_SCHOOL'
       ? `Explore Primary and Secondary classes, apply for ${sessionYear} admission, and access student & parent services.`
       : institutionProfile.type === 'POLYTECHNIC'
       ? `Explore accredited ND & HND programmes, apply for ${sessionYear} admission, and access student services.`
       : institutionProfile.type === 'UNIVERSITY'
       ? `Explore accredited undergraduate programmes, apply for ${sessionYear} admission, and access student services.`
-      : `Explore accredited health technology programmes, apply for ${sessionYear} admission, and access student services.`;
+      : `Explore accredited programmes, apply for ${sessionYear} admission, and access student services.`;
+
+  const heroTitle = (schoolProfile?.portalHeroTitle || '').trim() || `Welcome to ${institutionName} Portal`;
+  const heroSubtitle = (schoolProfile?.portalHeroSubtitle || '').trim() || defaultHeroSubtitle;
+  const heroBgUrl = (schoolProfile?.portalHeroImageUrl || '').trim() || '/portal-hero.jpg';
+  const bannerNoticeText =
+    (schoolProfile?.portalBannerText || '').trim() ||
+    'Online applications and screening registration are now open.';
+  const customEntryReqs = (schoolProfile?.portalEntryRequirements || '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[-*•]\s*/, '').trim())
+    .filter(Boolean);
 
   return (
     <PortalShell onOpenNotices={() => setIsNoticeModalOpen(true)}>
@@ -79,7 +79,7 @@ export const PortalHomeView: React.FC = () => {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
             <p className="truncate">
               <span className="font-semibold text-white mr-2">{sessionYear} Admissions:</span>
-              Online applications and screening registration are now open.
+              {bannerNoticeText}
             </p>
             <div className="flex items-center gap-3 shrink-0">
               <button
@@ -102,13 +102,13 @@ export const PortalHomeView: React.FC = () => {
         </div>
       )}
 
-      {/* Clean Institutional Hero with School Theme */}
+      {/* Clean Institutional Hero with School Theme & Editable Background */}
       <section
         style={{ backgroundColor: sidebarColor }}
         className="relative text-white py-16 sm:py-24 px-4 sm:px-6 overflow-hidden"
       >
         <img
-          src="/portal-hero.jpg"
+          src={heroBgUrl}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover object-center opacity-25"
@@ -120,7 +120,7 @@ export const PortalHomeView: React.FC = () => {
         />
         <div className="relative z-10 max-w-3xl mx-auto text-center space-y-3">
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight leading-snug">
-            Welcome to {institutionName} Portal
+            {heroTitle}
           </h1>
           <p className="text-sm text-white/90 max-w-xl mx-auto leading-relaxed">
             {heroSubtitle}
@@ -201,7 +201,13 @@ export const PortalHomeView: React.FC = () => {
 
               <div className="space-y-2 text-xs text-slate-600">
                 <p className="font-semibold text-slate-800">Entry Requirements</p>
-                {institutionProfile.type === 'SECONDARY_SCHOOL' ? (
+                {customEntryReqs.length > 0 ? (
+                  <ul className="list-disc list-inside space-y-1 leading-relaxed">
+                    {customEntryReqs.map((req, idx) => (
+                      <li key={idx}>{req}</li>
+                    ))}
+                  </ul>
+                ) : institutionProfile.type === 'SECONDARY_SCHOOL' ? (
                   <ul className="list-disc list-inside space-y-1 leading-relaxed">
                     <li>
                       Recent school report card or transfer certificate from previous class/school.
