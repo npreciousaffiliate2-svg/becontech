@@ -372,10 +372,18 @@ const HQShell: React.FC = () => {
     allNavItems.find((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) ||
     allNavItems[0];
 
-  const getSchoolUrl = (s: HQSchool) =>
-    s.custom_domain
-      ? `https://${s.custom_domain}`
-      : `${SCHOOL_PORTAL_BASE_URL.replace(/\/$/, '')}/?school=${encodeURIComponent(s.subdomain || s.college_id)}`;
+  const getSchoolUrl = (s: HQSchool) => {
+    if (s.custom_domain) return `https://${s.custom_domain}`;
+    const slug = encodeURIComponent(s.subdomain || s.college_id);
+    if (typeof window !== 'undefined') {
+      const host = (window.location.hostname || '').toLowerCase();
+      if (host.startsWith('hq.')) {
+        const rootDomain = host.slice(3); // e.g., onecampusos.useoneid.com or onecampusos.com
+        return `https://${slug}.${rootDomain}`;
+      }
+    }
+    return `${SCHOOL_PORTAL_BASE_URL.replace(/\/$/, '')}/?school=${slug}`;
+  };
 
   const getSchoolLogo = (s: HQSchool) =>
     (s as any).logo_url || (s.college_id === 'bethsaida' ? '/BeonTech-Logo.png' : '');
