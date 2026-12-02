@@ -311,57 +311,59 @@ export const SchoolSubscriptionCard: React.FC = () => {
               Upgrade your school&apos;s capacity, unlock custom domain support, or renew your plan online.
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {availablePlans.map((p) => {
               const isCurrent = sub?.plan_id === p.id;
               return (
                 <Card
                   key={p.id}
-                  className={`p-5 rounded-[4px] flex flex-col justify-between space-y-4 ${
+                  className={`p-6 rounded-[4px] flex flex-col justify-between h-full ${
                     isCurrent ? 'border-2 border-[#0F7640] bg-emerald-50/20' : 'border border-slate-200 bg-white'
                   }`}
                 >
-                  <div className="space-y-3">
+                  <div className="space-y-4 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-slate-900">{p.name}</span>
+                      <span className="text-base font-bold text-slate-900">{p.name}</span>
                       {isCurrent && (
                         <Badge variant="success" size="sm">
                           Current Plan
                         </Badge>
                       )}
                     </div>
-                    <div>
-                      <span className="text-2xl font-extrabold text-slate-950">{formatNaira(p.price_kobo)}</span>
-                      <span className="text-xs text-slate-500 ml-1">/ {p.billing_cycle.toLowerCase()}</span>
+                    <div className="pt-0.5">
+                      <span className="text-2xl font-extrabold text-slate-950 tracking-tight">{formatNaira(p.price_kobo)}</span>
+                      <span className="text-xs text-slate-500 ml-1.5">/ {p.billing_cycle.toLowerCase()}</span>
                     </div>
                     {p.description && <p className="text-xs text-slate-600 leading-relaxed">{p.description}</p>}
-                    <ul className="space-y-1.5 pt-2 border-t border-slate-100 text-xs text-slate-700">
-                      <li className="flex items-center gap-2">
-                        <Check size={13} className="text-[#0F7640] shrink-0" />
-                        Up to {p.max_students.toLocaleString()} students
+                    <ul className="space-y-2.5 pt-4 border-t border-slate-100 text-xs text-slate-700">
+                      <li className="flex items-center gap-2.5">
+                        <Check size={14} className="text-[#0F7640] shrink-0" />
+                        <span>Up to {p.max_students.toLocaleString()} students</span>
                       </li>
-                      <li className="flex items-center gap-2">
-                        <Check size={13} className="text-[#0F7640] shrink-0" />
-                        Up to {p.max_staff.toLocaleString()} staff accounts
+                      <li className="flex items-center gap-2.5">
+                        <Check size={14} className="text-[#0F7640] shrink-0" />
+                        <span>Up to {p.max_staff.toLocaleString()} staff accounts</span>
                       </li>
-                      <li className="flex items-center gap-2">
-                        <Check size={13} className={p.custom_domain_allowed ? 'text-[#0F7640] shrink-0' : 'text-slate-300 shrink-0'} />
-                        {p.custom_domain_allowed ? 'Custom school domain included' : 'Standard subdomain included'}
+                      <li className="flex items-center gap-2.5">
+                        <Check size={14} className={p.custom_domain_allowed ? 'text-[#0F7640] shrink-0' : 'text-slate-300 shrink-0'} />
+                        <span>{p.custom_domain_allowed ? 'Custom school domain included' : 'Standard subdomain included'}</span>
                       </li>
                     </ul>
                   </div>
 
-                  <Button
-                    size="sm"
-                    variant={isCurrent ? 'secondary' : 'primary'}
-                    className={isCurrent ? 'w-full' : 'w-full bg-[#0F7640] hover:bg-[#093322]'}
-                    rightIcon={!isCurrent ? <ArrowUpRight size={14} /> : undefined}
-                    isLoading={requestingPlanId === p.id}
-                    disabled={isCurrent}
-                    onClick={() => void handleUpgradePlan(p)}
-                  >
-                    {isCurrent ? 'Active Plan' : 'Upgrade / Subscribe'}
-                  </Button>
+                  <div className="mt-6 pt-4 border-t border-slate-100">
+                    <Button
+                      size="md"
+                      variant={isCurrent ? 'secondary' : 'primary'}
+                      className={isCurrent ? 'w-full' : 'w-full bg-[#0F7640] hover:bg-[#093322]'}
+                      rightIcon={!isCurrent ? <ArrowUpRight size={14} /> : undefined}
+                      isLoading={requestingPlanId === p.id}
+                      disabled={isCurrent}
+                      onClick={() => void handleUpgradePlan(p)}
+                    >
+                      {isCurrent ? 'Active Plan' : 'Upgrade / Subscribe'}
+                    </Button>
+                  </div>
                 </Card>
               );
             })}

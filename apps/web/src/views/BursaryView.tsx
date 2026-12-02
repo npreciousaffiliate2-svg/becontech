@@ -122,6 +122,7 @@ interface SchoolFeeItem {
   maxInstallments: number;
   active: boolean;
   description?: string;
+  customCategoryLabel?: string;
 }
 
 interface FeeStructureItem {
@@ -297,6 +298,7 @@ export const BursaryView: React.FC = () => {
     minInstallmentPercent: '50',
     maxInstallments: '2',
     description: '',
+    customCategoryLabel: '',
   });
 
   const handleSaveFeeItem = async (e: React.FormEvent) => {
@@ -328,6 +330,10 @@ export const BursaryView: React.FC = () => {
                 minInstallmentPercent: minPct,
                 maxInstallments: maxInst,
                 description: feeItemForm.description.trim(),
+                customCategoryLabel:
+                  feeItemForm.category === 'other'
+                    ? (feeItemForm.customCategoryLabel.trim() || title)
+                    : undefined,
               }
             : item
         )
@@ -347,6 +353,10 @@ export const BursaryView: React.FC = () => {
         maxInstallments: maxInst,
         active: true,
         description: feeItemForm.description.trim(),
+        customCategoryLabel:
+          feeItemForm.category === 'other'
+            ? (feeItemForm.customCategoryLabel.trim() || title)
+            : undefined,
       };
       setFeeItems((prev) => [newItem, ...prev]);
       recordAudit('FEE_ITEM_CREATED', 'BURSARY_FEE_ITEM', newItem.id, { title, amountNaira: amountNairaNum });
@@ -1237,8 +1247,39 @@ export const BursaryView: React.FC = () => {
     ? receipts.filter((r) => r.matricNumber === userMatric)
     : receipts;
 
+  const dynamicCategoryFilterOptions = useMemo(() => {
+    const base = [
+      { value: 'ALL', label: 'All Fee Categories' },
+      { value: 'tuition', label: 'Tuition Fees' },
+      { value: 'acceptance', label: 'Acceptance Fees' },
+      { value: 'student_id_card', label: 'Student ID Card' },
+      { value: 'exam', label: 'Examination Fees' },
+      { value: 'hostel', label: 'Hostel / Accommodation' },
+      { value: 'clinical_posting', label: 'Practical / Clinical / SIWES' },
+      { value: 'uniform_kit', label: 'Uniform / Materials' },
+      { value: 'other', label: 'All Custom Fees' },
+    ];
+    const seen = new Set(base.map((o) => o.label.toLowerCase()));
+    const customOpts: Array<{ value: string; label: string }> = [];
+    for (const f of feeItems) {
+      const lbl = (f.customCategoryLabel || (f.category === 'other' ? f.title : '')).trim();
+      if (lbl && !seen.has(lbl.toLowerCase())) {
+        seen.add(lbl.toLowerCase());
+        customOpts.push({ value: `custom:${lbl.toLowerCase()}`, label: lbl });
+      }
+    }
+    return [...base, ...customOpts];
+  }, [feeItems]);
+
   const filteredLedgerEntries = scopedLedgerEntries.filter((l) => {
-    if (ledgerCategoryFilter !== 'ALL' && l.category !== ledgerCategoryFilter) return false;
+    if (ledgerCategoryFilter !== 'ALL') {
+      if (ledgerCategoryFilter.startsWith('custom:')) {
+        const needle = ledgerCategoryFilter.slice('custom:'.length);
+        if (!l.description.toLowerCase().includes(needle)) return false;
+      } else if (l.category !== ledgerCategoryFilter) {
+        return false;
+      }
+    }
     if (ledgerTypeFilter !== 'ALL' && l.entryType !== ledgerTypeFilter) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -1724,12 +1765,25 @@ export const BursaryView: React.FC = () => {
         </div>
       </div>
 
-      {/* ─── Bursary Stat Cards (Spacious, No Squeezing) ─── */}
+      {/* ─── Bursary Stat Cards (100% Live Computed from Ledger, Receipts & Debtors) ─── */}
+      {(() => {
+        const totalCreditsKobo = scopedLedgerEntries
+          .filter((e) => e.entryType === 'credit')
+          .reduce((sum, e) => sum + (Number(e.amountKobo) || 0), 0);
+        const totalDebitsKobo = scopedLedgerEntries
+          .filter((e) => e.entryType === 'debit')
+          .reduce((sum, e) => sum + (Number(e.amountKobo) || 0), 0);
+        const studentBalanceKobo = Math.max(0, totalDebitsKobo - totalCreditsKobo);
+        const totalOverdueKobo = debtors.reduce((sum, d) => sum + (Number(d.overdueKobo) || 0), 0);
+        const recoveryPct = totalDebitsKobo > 0 ? Math.min(100, Math.round((totalCreditsKobo / totalDebitsKobo) * 1000) / 10) : 0;
+        const clearedDebtors = debtors.filter((d) => !d.gateRestricted).length;
+        const clearancePct = debtors.length > 0 ? Math.round((clearedDebtors / debtors.length) * 1000) / 10 : (totalCreditsKobo > 0 ? 100 : 0);
+        return (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] flex flex-col justify-between h-full min-w-0">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
-              {isStudent ? 'Assessed Tuition' : 'Total Revenue'}
+              {isStudent ? 'Assessed Fees' : 'Total Revenue'}
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#13A348] flex items-center justify-center shrink-0">
               <DollarSign className="w-4 h-4" />
@@ -1737,12 +1791,16 @@ export const BursaryView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {isStudent ? '₦140,000' : '₦84.25M'}
+              {isStudent ? formatNaira(totalDebitsKobo) : formatNaira(totalCreditsKobo)}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">{isStudent ? '2026/2027 Session' : '74.0% recovery'}</span>
+              <span className="text-[#13A348] font-semibold">
+                {isStudent ? (schoolProfile?.activeSession || '2026/2027') : `${recoveryPct}% recovery`}
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{isStudent ? 'Standard Tariff' : 'Target ₦114M'}</span>
+              <span className="text-[11px] text-slate-400">
+                {isStudent ? `${scopedLedgerEntries.length} entries` : `${scopedReceipts.length} receipts`}
+              </span>
             </div>
           </div>
         </div>
@@ -1752,20 +1810,22 @@ export const BursaryView: React.FC = () => {
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
               {isStudent ? 'Outstanding Balance' : 'Overdue Receivables'}
             </span>
-            <div className={`w-8 h-8 rounded-[4px] flex items-center justify-center shrink-0 ${isStudent ? 'bg-emerald-50 text-[#13A348]' : 'bg-rose-50 text-[#F83A20]'}`}>
+            <div className={`w-8 h-8 rounded-[4px] flex items-center justify-center shrink-0 ${isStudent && studentBalanceKobo === 0 ? 'bg-emerald-50 text-[#13A348]' : 'bg-rose-50 text-[#F83A20]'}`}>
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <div className={`text-2xl font-bold font-sans tracking-tight ${isStudent ? 'text-[#13A348]' : 'text-[#F83A20]'}`}>
-              {isStudent ? '₦0.00' : '₦18.40M'}
+            <div className={`text-2xl font-bold font-sans tracking-tight ${isStudent && studentBalanceKobo === 0 ? 'text-[#13A348]' : 'text-[#F83A20]'}`}>
+              {isStudent ? formatNaira(studentBalanceKobo) : formatNaira(totalOverdueKobo)}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className={`font-semibold ${isStudent ? 'text-[#13A348]' : 'text-[#F83A20]'}`}>
-                {isStudent ? 'Zero Debt' : '142 debtors'}
+              <span className={`font-semibold ${isStudent && studentBalanceKobo === 0 ? 'text-[#13A348]' : 'text-[#F83A20]'}`}>
+                {isStudent ? (studentBalanceKobo === 0 ? 'Cleared' : 'Balance Due') : `${debtors.length} debtors`}
               </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{isStudent ? 'No liabilities' : 'Overdue plans'}</span>
+              <span className="text-[11px] text-slate-400">
+                {isStudent ? 'Live balance' : 'Installment tracker'}
+              </span>
             </div>
           </div>
         </div>
@@ -1773,7 +1833,7 @@ export const BursaryView: React.FC = () => {
         <div className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] flex flex-col justify-between h-full min-w-0">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
-              {isStudent ? 'Total Remitted' : 'Settlements Reconciled'}
+              {isStudent ? 'Total Paid' : 'Issued Receipts'}
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
@@ -1781,12 +1841,14 @@ export const BursaryView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {isStudent ? '₦140,000' : '384'}
+              {isStudent ? formatNaira(totalCreditsKobo) : scopedReceipts.length}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">{isStudent ? '100% Paid' : '100% matched'}</span>
+              <span className="text-[#13A348] font-semibold">
+                {isStudent ? `${scopedReceipts.length} Receipts` : `${pendingTransfersCount} pending transfers`}
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{isStudent ? 'Remita Confirmed' : 'Zero discrepancy'}</span>
+              <span className="text-[11px] text-slate-400">Verified ledger</span>
             </div>
           </div>
         </div>
@@ -1802,16 +1864,20 @@ export const BursaryView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {isStudent ? 'CLEARED' : '88.6%'}
+              {isStudent ? (studentBalanceKobo === 0 ? 'CLEARED' : 'PENDING') : `${clearancePct}%`}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">{isStudent ? 'Docket Valid' : 'Trainees cleared'}</span>
+              <span className="text-[#13A348] font-semibold">
+                {isStudent ? (studentBalanceKobo === 0 ? 'Fee Cleared' : 'Payment Required') : 'Fee standing'}
+              </span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">{isStudent ? 'Gate Pass Issued' : 'Gate Pass active'}</span>
+              <span className="text-[11px] text-slate-400">{activeFeeItems.length} active fees</span>
             </div>
           </div>
         </div>
       </div>
+        );
+      })()}
 
       {/* ─── Navigation Tabs (Filtered by Persona Role) ─── */}
       <Tabs
@@ -1848,18 +1914,11 @@ export const BursaryView: React.FC = () => {
             searchPlaceholder={isStudent ? "Search transaction description..." : "Search matriculation or description..."}
             toolbarFilters={
               <>
-                <div className="w-44">
+                <div className="w-48">
                   <Select
                     value={ledgerCategoryFilter}
                     onChange={(val) => setLedgerCategoryFilter(val)}
-                    options={[
-                      { value: 'ALL', label: 'All Fee Categories' },
-                      { value: 'tuition', label: 'Tuition Fees' },
-                      { value: 'clinical_posting', label: 'Clinical Levies' },
-                      { value: 'acceptance', label: 'Acceptance Fees' },
-                      { value: 'exam', label: 'Board Exam Levies' },
-                      { value: 'hostel', label: 'Hostel Fees' },
-                    ]}
+                    options={dynamicCategoryFilterOptions}
                   />
                 </div>
                 <div className="w-36">
@@ -1902,7 +1961,7 @@ export const BursaryView: React.FC = () => {
                     { value: 'paystack', label: 'Paystack' },
                     { value: 'remita', label: 'Remita' },
                     { value: 'flutterwave', label: 'Flutterwave' },
-                    { value: 'bank_transfer_direct', label: 'Direct Bank Settlement' },
+                    { value: 'bank_transfer_direct', label: 'Bank Transfer' },
                   ]}
                 />
               </div>
@@ -2224,6 +2283,7 @@ export const BursaryView: React.FC = () => {
                         minInstallmentPercent: '50',
                         maxInstallments: '2',
                         description: '',
+                        customCategoryLabel: '',
                       });
                       setIsFeeItemModalOpen(true);
                     }}
@@ -2303,6 +2363,7 @@ export const BursaryView: React.FC = () => {
                                   minInstallmentPercent: String(item.minInstallmentPercent || 50),
                                   maxInstallments: String(item.maxInstallments || 2),
                                   description: item.description || '',
+                                  customCategoryLabel: item.customCategoryLabel || '',
                                 });
                                 setIsFeeItemModalOpen(true);
                               }}
@@ -2626,7 +2687,7 @@ export const BursaryView: React.FC = () => {
                     { value: 'paystack', label: 'Paystack (Card / USSD)' },
                     { value: 'remita', label: 'Remita (RRR Transfer)' },
                     { value: 'flutterwave', label: 'Flutterwave' },
-                    { value: 'bank_transfer_direct', label: 'Direct Bank Settlement' },
+                    { value: 'bank_transfer_direct', label: 'Bank Transfer' },
                   ]}
                 />
               </div>
@@ -3499,6 +3560,15 @@ export const BursaryView: React.FC = () => {
               ]}
             />
           </div>
+
+          {feeItemForm.category === 'other' && (
+            <Input
+              label="Custom Fee Category Label (Shown in Ledger & Filters)"
+              placeholder="e.g., SUG Dues, PTA Levy, Graduation Fee, Library Fine"
+              value={feeItemForm.customCategoryLabel}
+              onChange={(e) => setFeeItemForm({ ...feeItemForm, customCategoryLabel: e.target.value })}
+            />
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input

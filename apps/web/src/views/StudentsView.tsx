@@ -1915,8 +1915,9 @@ export const StudentsView: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 label="Country"
-                value={editingStudent.country || 'Nigeria'}
-                onChange={(e) => setEditingStudent({ ...editingStudent, country: e.target.value })}
+                value="Nigeria"
+                disabled
+                readOnly
               />
               <Input
                 label="Home / Residential Address"
@@ -2398,9 +2399,9 @@ export const StudentsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Country"
-              placeholder="e.g. Nigeria"
-              value={newStudentForm.country}
-              onChange={(e) => setNewStudentForm({ ...newStudentForm, country: e.target.value })}
+              value="Nigeria"
+              disabled
+              readOnly
             />
             <Input
               label="Home / Residential Address"

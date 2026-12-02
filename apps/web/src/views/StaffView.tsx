@@ -105,7 +105,7 @@ interface LeaveRecord {
 }
 
 export const StaffView: React.FC = () => {
-  const { isDense, recordAudit, schoolProfile, departments, resolveAvatarUrl, registerPersonAvatar } = useApp();
+  const { session, isDense, recordAudit, schoolProfile, departments, resolveAvatarUrl, registerPersonAvatar } = useApp();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -1755,10 +1755,10 @@ export const StaffView: React.FC = () => {
               <label className="font-bold text-slate-900 block">Country:</label>
               <input
                 type="text"
-                value={newStaffCountry}
-                onChange={(e) => setNewStaffCountry(e.target.value)}
-                placeholder="e.g. Nigeria"
-                className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                value="Nigeria"
+                readOnly
+                disabled
+                className="w-full h-9 px-3 text-xs bg-slate-100 text-slate-600 border border-slate-200 rounded-[4px] cursor-not-allowed font-medium"
               />
             </div>
             <div className="space-y-1.5">
@@ -1805,6 +1805,9 @@ export const StaffView: React.FC = () => {
                   value={newStaffRole}
                   onChange={setNewStaffRole}
                   options={[
+                    ...(session.activeRole === 'SADMIN'
+                      ? [{ value: 'SADMIN', label: 'School Super Admin (SADMIN)' }]
+                      : []),
                     { value: 'LECT', label: 'Lecturer / Faculty (LECT)' },
                     { value: 'HOD', label: 'Head of Department (HOD)' },
                     { value: 'BURSAR', label: 'Bursar / Finance (BURSAR)' },

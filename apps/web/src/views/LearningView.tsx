@@ -1013,14 +1013,35 @@ export const LearningView: React.FC = () => {
       align: 'right' as const,
       nowrap: true,
       render: (r: StudentAttempt) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          leftIcon={<Eye className="w-3.5 h-3.5" />}
-          onClick={() => setSelectedAttemptForModal(r)}
-        >
-          View Slip
-        </Button>
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            size="sm"
+            variant="secondary"
+            leftIcon={<Eye className="w-3.5 h-3.5" />}
+            onClick={() => setSelectedAttemptForModal(r)}
+          >
+            View Slip
+          </Button>
+          {isStaff && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setStudentAttempts((prev) => prev.filter((item) => item.id !== r.id));
+                recordAudit('CBT_ATTEMPT_DELETED', 'LMS_RESULT', r.id, { studentName: r.studentName });
+                showToast({
+                  type: 'info',
+                  title: 'Result Deleted',
+                  message: `Removed practice test submission for ${r.studentName}.`,
+                });
+              }}
+              className="text-rose-600 hover:bg-rose-50 px-2"
+              aria-label={`Delete result for ${r.studentName}`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </Button>
+          )}
+        </div>
       ),
     },
   ];
