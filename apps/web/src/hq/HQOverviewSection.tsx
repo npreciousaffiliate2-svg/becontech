@@ -15,6 +15,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import type { HQSnapshot, HQSchool } from './hqApi.ts';
+import { formatSubdomain } from './hqDomain.ts';
 
 interface HQOverviewSectionProps {
   snapshot: HQSnapshot;
@@ -481,7 +482,7 @@ export const HQOverviewSection: React.FC<HQOverviewSectionProps> = ({
                         <span className="font-bold text-slate-900 mt-0.5 block">{formatNaira(s.revenue_kobo)}</span>
                       </div>
                       <div className="col-span-2 pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
-                        <span className="truncate">{s.custom_domain || `${s.subdomain}.onecampusos.com`}</span>
+                        <span className="truncate">{s.custom_domain || formatSubdomain(s.subdomain)}</span>
                         <span className="shrink-0 font-medium text-slate-600">
                           {s.integrations_status?.paystack ? 'Paystack Active' : 'No Gateway'}
                         </span>

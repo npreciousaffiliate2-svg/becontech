@@ -13,6 +13,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { updateSchoolDetails, verifyCustomDomain, type HQSchool } from './hqApi.ts';
+import { getRootDomain, formatSubdomain } from './hqDomain.ts';
 
 export const ALL_PLATFORM_MODULES = [
   { id: 'admissions', label: 'Admissions', category: 'Core' },
@@ -227,7 +228,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                 Subdomain-Only Schools
               </p>
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{kpis.subdomainOnly}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Running on *.onecampusos.com</p>
+              <p className="text-[11px] text-slate-500 mt-1">Running on *.{getRootDomain()}</p>
             </div>
             <div className="w-9 h-9 rounded-[4px] bg-slate-100 text-slate-700 flex items-center justify-center">
               <Globe size={18} />
@@ -342,7 +343,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                   {
                     key: 'subdomain',
                     header: 'Default Subdomain',
-                    render: (s) => <span className="text-slate-600">{s.subdomain}.onecampusos.com</span>,
+                    render: (s) => <span className="text-slate-600">{formatSubdomain(s.subdomain)}</span>,
                   },
                   {
                     key: 'custom_domain',
@@ -461,7 +462,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <h3 className="text-sm font-bold text-slate-900 truncate">{s.institution_name}</h3>
-                            <p className="text-xs text-slate-500 mt-0.5 truncate">{s.subdomain}.onecampusos.com</p>
+                            <p className="text-xs text-slate-500 mt-0.5 truncate">{formatSubdomain(s.subdomain)}</p>
                           </div>
                           {!s.custom_domain ? (
                             <Badge variant="neutral" size="sm">Subdomain Only</Badge>
@@ -515,7 +516,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                               size="sm"
                               variant="ghost"
                               leftIcon={<ExternalLink size={12} />}
-                              onClick={() => window.open(`https://${s.subdomain}.onecampusos.com`, '_blank', 'noopener,noreferrer')}
+                              onClick={() => window.open(`https://${formatSubdomain(s.subdomain)}`, '_blank', 'noopener,noreferrer')}
                             >
                               Visit
                             </Button>
@@ -602,7 +603,7 @@ export const HQDomainsAndFeaturesSection: React.FC<HQDomainsAndFeaturesSectionPr
                             </Badge>
                           </div>
                           <p className="text-xs text-slate-500">
-                            {school.subdomain}.onecampusos.com &bull;{' '}
+                            {formatSubdomain(school.subdomain)} &bull;{' '}
                             <span className="font-semibold text-slate-700">
                               {enabled.length} of {ALL_PLATFORM_MODULES.length} modules enabled
                             </span>{' '}

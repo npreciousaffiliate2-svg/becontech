@@ -93,21 +93,29 @@ async function vercelAddDomain(domain: string): Promise<{ configured: boolean; o
   }
 }
 
-async function vercelVerifyDomain(domain: string): Promise<{ configured: boolean; verified: boolean }> {
+async function vercelVerifyDomain(domain: string): Promise<{ configured: boolean; dnsConfigured: boolean }> {
   const vc = getVercelConfig();
-  if (!vc.configured || !domain) return { configured: false, verified: false };
+  if (!vc.configured || !domain) return { configured: false, dnsConfigured: false };
   try {
-    const res = await fetch(
+    // Trigger Vercel verification AND check real DNS config (misconfigured === false)
+    await fetch(
       `https://api.vercel.com/v9/projects/${encodeURIComponent(vc.projectId)}/domains/${encodeURIComponent(domain)}/verify${vc.teamQuery}`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${vc.token}` },
       }
+    ).catch(() => null);
+
+    const cfgRes = await fetch(
+      `https://api.vercel.com/v6/domains/${encodeURIComponent(domain)}/config${vc.teamQuery}`,
+      {
+        headers: { Authorization: `Bearer ${vc.token}` },
+      }
     );
-    const json = await res.json().catch(() => ({}));
-    return { configured: true, verified: Boolean(res.ok && json?.verified) };
+    const cfg = await cfgRes.json().catch(() => ({}));
+    return { configured: true, dnsConfigured: Boolean(cfgRes.ok && cfg?.misconfigured === false) };
   } catch {
-    return { configured: true, verified: false };
+    return { configured: true, dnsConfigured: false };
   }
 }
 
@@ -1067,14 +1075,19 @@ serve(async (req: Request) => {
         ]);
         const answers = [...(cnameRes?.Answer || []), ...(aRes?.Answer || [])];
         records = answers.map((a: any) => String(a?.data || '').toLowerCase());
-        verified = records.some((val) => val.includes('vercel-dns.com') || val.includes('76.76.21.21'));
+        verified = records.some(
+          (val) => val.includes('vercel-dns') || val.includes('76.76.21.21') || val.includes('216.198.79.1')
+        );
       } catch {
         verified = false;
       }
-      // Also ensure domain is registered & trigger Vercel SSL/domain verification when Vercel API is configured
+      // Also ensure domain is registered & check Vercel's live DNS config (misconfigured === false)
       await vercelAddDomain(domain);
       const vercelCheck = await vercelVerifyDomain(domain);
-      if (vercelCheck.verified) verified = true;
+      if (vercelCheck.configured) {
+        // Require Vercel's own DNS check to confirm misconfigured === false
+        verified = vercelCheck.dnsConfigured;
+      }
 
       await fetch(`${supabaseUrl}/rest/v1/tenant_settings?college_id=eq.${encodeURIComponent(collegeId)}`, {
         method: 'PATCH',

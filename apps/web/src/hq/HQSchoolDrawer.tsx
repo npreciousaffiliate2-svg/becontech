@@ -10,6 +10,7 @@ import type {
   HQAudit,
 } from './hqApi.ts';
 import { ALL_PLATFORM_MODULES } from './HQDomainsAndFeaturesSection.tsx';
+import { formatSubdomain } from './hqDomain.ts';
 
 interface HQSchoolDrawerProps {
   school: HQSchool | null;
@@ -153,7 +154,7 @@ export const HQSchoolDrawer: React.FC<HQSchoolDrawerProps> = ({
               </div>
               <div>
                 <span className="text-[11px] text-slate-400 block">Default Subdomain</span>
-                <span className="font-semibold text-slate-900">{school.subdomain}.onecampusos.com</span>
+                <span className="font-semibold text-slate-900">{formatSubdomain(school.subdomain)}</span>
               </div>
               <div>
                 <span className="text-[11px] text-slate-400 block">Custom Domain</span>

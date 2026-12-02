@@ -12,6 +12,7 @@ import {
   Gauge,
 } from 'lucide-react';
 import type { HQSchool, HQIntegrationEvent } from './hqApi.ts';
+import { formatSubdomain } from './hqDomain.ts';
 
 interface HQHealthAndUsageSectionProps {
   schools: HQSchool[];
@@ -307,7 +308,7 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
                     render: (s) => (
                       <div>
                         <span className="font-semibold text-slate-900 block">{s.institution_name}</span>
-                        <span className="text-[11px] text-slate-400">{s.subdomain}.onecampusos.com</span>
+                        <span className="text-[11px] text-slate-400">{formatSubdomain(s.subdomain)}</span>
                       </div>
                     ),
                   },
@@ -545,7 +546,7 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
                     render: (s) => (
                       <div>
                         <span className="font-semibold text-slate-900 block">{s.institution_name}</span>
-                        <span className="text-[11px] text-slate-400">{s.subdomain}.onecampusos.com</span>
+                        <span className="text-[11px] text-slate-400">{formatSubdomain(s.subdomain)}</span>
                       </div>
                     ),
                   },
@@ -652,7 +653,7 @@ export const HQHealthAndUsageSection: React.FC<HQHealthAndUsageSectionProps> = (
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <h3 className="text-sm font-bold text-slate-900 truncate">{s.institution_name}</h3>
-                            <p className="text-[11px] text-slate-500 mt-0.5">{s.subdomain}.onecampusos.com</p>
+                            <p className="text-[11px] text-slate-500 mt-0.5">{formatSubdomain(s.subdomain)}</p>
                           </div>
                           <Badge variant={s.is_active !== false ? 'success' : 'warning'} size="sm">
                             {s.is_active !== false ? 'Healthy' : 'Paused'}
