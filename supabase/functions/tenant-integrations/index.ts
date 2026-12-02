@@ -915,5 +915,18 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify, school-password-reset, send-school-email, submit-lead, self-onboard-school.' } });
+  // 12. PUBLIC COMMERCIAL PRICING PLANS (live from saas_plans for OneCampusOS marketing website)
+  if (action === 'public-plans') {
+    const { data: plans, error: planErr } = await admin
+      .from('saas_plans')
+      .select('id, code, name, description, price_kobo, billing_cycle, max_students, max_staff, custom_domain_allowed')
+      .eq('is_active', true)
+      .order('price_kobo', { ascending: true });
+    if (planErr) {
+      return json(500, { success: false, error: { code: 'PLANS_FETCH_FAILED', message: planErr.message } });
+    }
+    return json(200, { success: true, data: plans || [] });
+  }
+
+  return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify, school-password-reset, send-school-email, submit-lead, self-onboard-school, public-plans.' } });
 });

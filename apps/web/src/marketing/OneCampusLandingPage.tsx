@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Card, Input, Select, Badge, Tabs, ToastProvider, useToast } from '@campusone/ui';
+import { formatNaira } from '@campusone/contracts';
 import {
   Building2,
   CreditCard,
@@ -28,6 +29,18 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../hq/hqSupabase.ts';
 
 const TENANT_INTEGRATIONS_URL = `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/tenant-integrations`;
 
+interface PublicPlan {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  price_kobo: number;
+  billing_cycle: 'MONTHLY' | 'TERMLY' | 'ANNUAL';
+  max_students: number;
+  max_staff: number;
+  custom_domain_allowed: boolean;
+}
+
 function slugify(val: string): string {
   return val
     .trim()
@@ -37,7 +50,7 @@ function slugify(val: string): string {
     .slice(0, 40);
 }
 
-/** Distinct OneCampusOS Geometric Mark (Royal Indigo & Gold) */
+/** Distinct OneCampusOS Geometric Mark (Inventive Violet-Purple & Warm Gold) */
 const OneCampusLogoMark: React.FC<{ size?: number; inverted?: boolean }> = ({
   size = 36,
   inverted = false,
@@ -51,19 +64,11 @@ const OneCampusLogoMark: React.FC<{ size?: number; inverted?: boolean }> = ({
     className="shrink-0"
     aria-hidden="true"
   >
-    <rect
-      width="40"
-      height="40"
-      rx="4"
-      fill={inverted ? '#FFFFFF' : '#1E40AF'}
-    />
-    <path
-      d="M20 9L8 15.2L20 21.4L32 15.2L20 9Z"
-      fill={inverted ? '#1E40AF' : '#FFFFFF'}
-    />
+    <rect width="40" height="40" rx="4" fill={inverted ? '#FFFFFF' : '#6D28D9'} />
+    <path d="M20 9L8 15.2L20 21.4L32 15.2L20 9Z" fill={inverted ? '#6D28D9' : '#FFFFFF'} />
     <path
       d="M12.5 19.8V26.2C12.5 27.6 15.9 29.8 20 29.8C24.1 29.8 27.5 27.6 27.5 26.2V19.8L20 23.7L12.5 19.8Z"
-      fill={inverted ? '#3B82F6' : '#93C5FD'}
+      fill={inverted ? '#8B5CF6' : '#DDD6FE'}
     />
     <circle cx="31" cy="24.5" r="2.2" fill="#F59E0B" />
     <path d="M31 15.7V22.5" stroke="#F59E0B" strokeWidth="1.8" strokeLinecap="round" />
@@ -81,10 +86,10 @@ const SampleSchoolCrest: React.FC = () => (
     className="shrink-0 rounded-[4px]"
     aria-hidden="true"
   >
-    <rect width="40" height="40" rx="4" fill="#EFF6FF" stroke="#BFDBFE" />
+    <rect width="40" height="40" rx="4" fill="#F5F3FF" stroke="#DDD6FE" />
     <path
       d="M20 7L30 11.5V20.5C30 26.5 25.8 31.2 20 33C14.2 31.2 10 26.5 10 20.5V11.5L20 7Z"
-      fill="#1E40AF"
+      fill="#6D28D9"
     />
     <path
       d="M15.5 19.5L18.5 22.5L25 16"
@@ -217,6 +222,32 @@ const LandingContent: React.FC = () => {
   const [demoStep, setDemoStep] = useState(3);
   const [onboardTab, setOnboardTab] = useState<'self' | 'assisted'>('self');
 
+  // Live dynamic pricing plans fetched from Supabase saas_plans (synced with HQ Billing)
+  const [plans, setPlans] = useState<PublicPlan[]>([]);
+  const [loadingPlans, setLoadingPlans] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${TENANT_INTEGRATIONS_URL}?action=public-plans`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
+      body: JSON.stringify({ action: 'public-plans' }),
+    })
+      .then((r) => r.json())
+      .then((json) => {
+        if (active && json?.success && Array.isArray(json.data)) {
+          setPlans(json.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingPlans(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Self-serve instant onboarding state
   const [selfLoading, setSelfLoading] = useState(false);
   const [provisionedSchool, setProvisionedSchool] = useState<{
@@ -230,7 +261,7 @@ const LandingContent: React.FC = () => {
     institutionAcronym: '',
     institutionType: 'HEALTH_COLLEGE',
     slug: '',
-    primaryColor: '#1E40AF',
+    primaryColor: '#6D28D9',
     adminName: '',
     adminEmail: '',
     contactPhone: '',
@@ -385,6 +416,12 @@ const LandingContent: React.FC = () => {
   const activeWorkflow = WORKFLOW_TABS[workflowTab];
   const activeOutcome = OWNER_OUTCOMES.find((o) => o.id === outcomeId) || OWNER_OUTCOMES[0];
 
+  const cycleLabel = (cycle: string) => {
+    if (cycle === 'MONTHLY') return 'per month';
+    if (cycle === 'ANNUAL') return 'per year';
+    return 'per term / semester';
+  };
+
   const bentoModules = [
     {
       icon: <GraduationCap size={18} />,
@@ -444,12 +481,12 @@ const LandingContent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-white text-slate-950 font-sans antialiased">
-      {/* ─── STICKY HEADER WITH DROPDOWNS (useoneid.com style, Royal Indigo brand, ZERO HQ links) ─── */}
+      {/* ─── STICKY HEADER WITH DROPDOWNS (Inventive Purple brand, wider 1400px, ZERO HQ links) ─── */}
       <header
         ref={navRef}
-        className="sticky top-0 z-50 h-[72px] bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 sm:px-8"
+        className="sticky top-0 z-50 h-[72px] bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-5 sm:px-8 lg:px-10"
       >
-        <div className="max-w-[1280px] mx-auto h-full flex items-center justify-between gap-4">
+        <div className="max-w-[1400px] mx-auto h-full flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -466,17 +503,19 @@ const LandingContent: React.FC = () => {
             </div>
           </button>
 
-          {/* Center Nav with Interactive Dropdowns */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-700">
-            {/* Features Dropdown */}
+          {/* Center Nav with Dropdowns */}
+          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-700">
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setOpenMenu((m) => (m === 'features' ? null : 'features'))}
-                className="inline-flex items-center gap-1 py-2 hover:text-[#1E40AF] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 py-2 hover:text-[#6D28D9] transition-colors cursor-pointer"
               >
                 <span>Features</span>
-                <ChevronDown size={14} className={`transition-transform ${openMenu === 'features' ? 'rotate-180 text-[#1E40AF]' : ''}`} />
+                <ChevronDown
+                  size={14}
+                  className={`transition-transform ${openMenu === 'features' ? 'rotate-180 text-[#6D28D9]' : ''}`}
+                />
               </button>
               {openMenu === 'features' && (
                 <div className="absolute left-0 mt-2 w-72 rounded-[4px] bg-white border border-slate-200 shadow-lg p-2 space-y-1 z-50">
@@ -493,7 +532,7 @@ const LandingContent: React.FC = () => {
                         setWorkflowTab(item.tab);
                         scrollTo('how-it-works');
                       }}
-                      className="w-full text-left px-3 py-2.5 rounded-[4px] hover:bg-blue-50/70 transition-colors cursor-pointer"
+                      className="w-full text-left px-3 py-2.5 rounded-[4px] hover:bg-violet-50/80 transition-colors cursor-pointer"
                     >
                       <p className="text-xs font-bold text-slate-900">{item.title}</p>
                       <p className="text-[11px] text-slate-500 mt-0.5">{item.desc}</p>
@@ -503,15 +542,17 @@ const LandingContent: React.FC = () => {
               )}
             </div>
 
-            {/* Schools Dropdown */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setOpenMenu((m) => (m === 'schools' ? null : 'schools'))}
-                className="inline-flex items-center gap-1 py-2 hover:text-[#1E40AF] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 py-2 hover:text-[#6D28D9] transition-colors cursor-pointer"
               >
                 <span>Schools</span>
-                <ChevronDown size={14} className={`transition-transform ${openMenu === 'schools' ? 'rotate-180 text-[#1E40AF]' : ''}`} />
+                <ChevronDown
+                  size={14}
+                  className={`transition-transform ${openMenu === 'schools' ? 'rotate-180 text-[#6D28D9]' : ''}`}
+                />
               </button>
               {openMenu === 'schools' && (
                 <div className="absolute left-0 mt-2 w-72 rounded-[4px] bg-white border border-slate-200 shadow-lg p-2 space-y-1 z-50">
@@ -525,7 +566,7 @@ const LandingContent: React.FC = () => {
                       key={item.title}
                       type="button"
                       onClick={() => scrollTo('institutions')}
-                      className="w-full text-left px-3 py-2.5 rounded-[4px] hover:bg-blue-50/70 transition-colors cursor-pointer"
+                      className="w-full text-left px-3 py-2.5 rounded-[4px] hover:bg-violet-50/80 transition-colors cursor-pointer"
                     >
                       <p className="text-xs font-bold text-slate-900">{item.title}</p>
                       <p className="text-[11px] text-slate-500 mt-0.5">{item.desc}</p>
@@ -535,15 +576,23 @@ const LandingContent: React.FC = () => {
               )}
             </div>
 
-            <button type="button" onClick={() => scrollTo('why-owners')} className="hover:text-[#1E40AF] transition-colors cursor-pointer">
+            <button
+              type="button"
+              onClick={() => scrollTo('why-owners')}
+              className="hover:text-[#6D28D9] transition-colors cursor-pointer"
+            >
               Why OneCampusOS
             </button>
-            <button type="button" onClick={() => scrollTo('pricing')} className="hover:text-[#1E40AF] transition-colors cursor-pointer">
+            <button
+              type="button"
+              onClick={() => scrollTo('pricing')}
+              className="hover:text-[#6D28D9] transition-colors cursor-pointer"
+            >
               Pricing
             </button>
           </nav>
 
-          {/* Right CTAs (Conversion-only, no HQ links) */}
+          {/* Right CTAs */}
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -551,7 +600,7 @@ const LandingContent: React.FC = () => {
                 setOnboardTab('assisted');
                 scrollTo('onboard');
               }}
-              className="hidden sm:inline-block text-xs font-bold text-slate-700 hover:text-[#1E40AF] px-2.5 py-2 transition-colors cursor-pointer"
+              className="hidden sm:inline-block text-xs font-bold text-slate-700 hover:text-[#6D28D9] px-2.5 py-2 transition-colors cursor-pointer"
             >
               Book a Demo
             </button>
@@ -561,7 +610,7 @@ const LandingContent: React.FC = () => {
                 setOnboardTab('self');
                 scrollTo('onboard');
               }}
-              className="px-4 py-2 text-xs font-bold rounded-[4px] bg-slate-950 hover:bg-[#1E40AF] text-white transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-bold rounded-[4px] bg-slate-950 hover:bg-[#6D28D9] text-white transition-colors cursor-pointer"
             >
               Start Free Trial
             </button>
@@ -569,24 +618,23 @@ const LandingContent: React.FC = () => {
         </div>
       </header>
 
-      {/* ─── SECTION 0: HERO (Conversion-focused for School Owners) ─── */}
-      <section className="bg-white pt-14 pb-16 sm:pt-20 sm:pb-24 px-4 sm:px-8 border-b border-slate-200/80">
-        <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* Left Column */}
+      {/* ─── SECTION 0: HERO (Wider 1400px container, Inventive Purple brand) ─── */}
+      <section className="bg-white pt-14 pb-16 sm:pt-20 sm:pb-24 px-5 sm:px-8 lg:px-10 border-b border-slate-200/80">
+        <div className="max-w-[1400px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           <div className="lg:col-span-7 flex flex-col items-start gap-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[4px] bg-blue-50 border border-[#1E40AF]/20 text-xs font-semibold text-[#1E3A8A]">
-              <span className="px-1.5 py-0.5 rounded-[4px] bg-[#1E40AF] text-white text-[10px] font-bold uppercase">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[4px] bg-violet-50 border border-[#6D28D9]/20 text-xs font-semibold text-[#5B21B6]">
+              <span className="px-1.5 py-0.5 rounded-[4px] bg-[#6D28D9] text-white text-[10px] font-bold uppercase">
                 14-DAY FREE TRIAL
               </span>
               <span>Go live with your school’s own branded portal in minutes</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl xl:text-[58px] font-extrabold tracking-[-0.035em] leading-[1.06] text-slate-950">
+            <h1 className="text-4xl sm:text-5xl xl:text-[60px] font-extrabold tracking-[-0.035em] leading-[1.06] text-slate-950">
               Run your entire school from{' '}
-              <span className="text-[#1E40AF]">one calm, reliable portal.</span>
+              <span className="text-[#6D28D9]">one calm, reliable portal.</span>
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
               Stop losing school fees to paper receipts, WhatsApp confusion, and manual result sheets. Collect tuition directly into your bank account, admit students online, and publish results with zero stress — all under your own school name and logo.
             </p>
 
@@ -597,7 +645,7 @@ const LandingContent: React.FC = () => {
                   setOnboardTab('self');
                   scrollTo('onboard');
                 }}
-                className="h-12 px-7 text-sm font-bold rounded-[4px] bg-[#1E40AF] hover:bg-[#1E3A8A] text-white inline-flex items-center gap-2 transition-colors cursor-pointer"
+                className="h-12 px-7 text-sm font-bold rounded-[4px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white inline-flex items-center gap-2 transition-colors cursor-pointer"
               >
                 <span>Start your free trial</span>
                 <ArrowRight size={16} />
@@ -629,7 +677,7 @@ const LandingContent: React.FC = () => {
                 <p className="text-xs text-slate-500 mt-0.5">School modules included</p>
               </div>
               <div>
-                <p className="text-2xl font-extrabold text-[#1E40AF] tracking-tight">100%</p>
+                <p className="text-2xl font-extrabold text-[#6D28D9] tracking-tight">100%</p>
                 <p className="text-xs text-slate-500 mt-0.5">Fees paid to your bank</p>
               </div>
               <div>
@@ -639,11 +687,11 @@ const LandingContent: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Column: Elevated Interactive School Portal Preview Card (with real crest logo!) */}
+          {/* Right Column: Elevated Interactive School Portal Preview Card */}
           <div className="lg:col-span-5">
             <div className="rounded-[4px] border border-slate-200 shadow-lg bg-white overflow-hidden">
               <div
-                style={{ background: 'linear-gradient(135deg, #0F172A 0%, #1E40AF 100%)' }}
+                style={{ background: 'linear-gradient(135deg, #1E1038 0%, #6D28D9 100%)' }}
                 className="p-5 text-white space-y-4"
               >
                 <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
@@ -676,7 +724,7 @@ const LandingContent: React.FC = () => {
                     type="button"
                     onClick={runHeroDemo}
                     disabled={demoRunning}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border border-[#1E40AF]/25 bg-blue-50 text-[#1E40AF] text-[11px] font-bold hover:bg-blue-100 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] border border-[#6D28D9]/25 bg-violet-50 text-[#6D28D9] text-[11px] font-bold hover:bg-violet-100 transition-colors cursor-pointer"
                   >
                     <Play size={11} />
                     <span>{demoRunning ? 'Previewing...' : 'Replay'}</span>
@@ -694,17 +742,17 @@ const LandingContent: React.FC = () => {
                       <div
                         key={s.idx}
                         className={`p-3 rounded-[4px] border flex items-center justify-between gap-3 transition-all duration-300 ${
-                          done ? 'bg-blue-50/60 border-blue-200' : 'bg-slate-50 border-slate-200 opacity-60'
+                          done ? 'bg-violet-50/70 border-violet-200' : 'bg-slate-50 border-slate-200 opacity-60'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <CheckCircle2
                             size={15}
-                            className={done ? 'text-[#1E40AF] shrink-0' : 'text-slate-300 shrink-0'}
+                            className={done ? 'text-[#6D28D9] shrink-0' : 'text-slate-300 shrink-0'}
                           />
                           <span className="text-xs font-semibold text-slate-800 truncate">{s.title}</span>
                         </div>
-                        <span className="text-[11px] font-semibold text-[#1E40AF] shrink-0">{s.meta}</span>
+                        <span className="text-[11px] font-semibold text-[#6D28D9] shrink-0">{s.meta}</span>
                       </div>
                     );
                   })}
@@ -723,33 +771,34 @@ const LandingContent: React.FC = () => {
         </div>
       </section>
 
-      {/* ─── SECTION 1: HOW IT WORKS ─── */}
-      <section id="how-it-works" className="bg-slate-50/70 py-20 px-4 sm:px-8 border-b border-slate-200/80">
-        <div className="max-w-[1240px] mx-auto space-y-10">
+      {/* ─── SECTION 1: HOW IT WORKS (Single-line non-wrapping 4-tab bar!) ─── */}
+      <section id="how-it-works" className="bg-slate-50/70 py-20 px-5 sm:px-8 lg:px-10 border-b border-slate-200/80">
+        <div className="max-w-[1400px] mx-auto space-y-10">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div>
-              <p className="text-xs font-bold tracking-wider uppercase text-[#1E40AF]">How It Works</p>
+            <div className="min-w-0">
+              <p className="text-xs font-bold tracking-wider uppercase text-[#6D28D9]">How It Works</p>
               <h2 className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-slate-950 mt-2">
                 Designed for how schools actually operate
               </h2>
             </div>
 
-            <div className="inline-flex flex-wrap items-center p-1 bg-white border border-slate-200 rounded-[4px] gap-1 self-start lg:self-auto">
+            {/* Single-line horizontal tab switcher — zero wrapping! */}
+            <div className="inline-flex items-center flex-nowrap overflow-x-auto max-w-full p-1 bg-white border border-slate-200 rounded-[4px] gap-1 shrink-0 self-start lg:self-auto">
               {(
                 [
-                  { id: 'admissions', label: 'Admissions & CBT' },
+                  { id: 'admissions', label: 'Admissions' },
                   { id: 'bursary', label: 'Fees & Bursary' },
-                  { id: 'academics', label: 'Results & Records' },
-                  { id: 'branding', label: 'Your School Brand' },
+                  { id: 'academics', label: 'Results & SIS' },
+                  { id: 'branding', label: 'Your Brand' },
                 ] as const
               ).map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setWorkflowTab(t.id)}
-                  className={`px-3.5 py-2 rounded-[4px] text-xs font-bold transition-colors cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-[4px] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     workflowTab === t.id
-                      ? 'bg-[#1E40AF] text-white'
+                      ? 'bg-[#6D28D9] text-white'
                       : 'text-slate-600 hover:text-slate-950 hover:bg-slate-50'
                   }`}
                 >
@@ -762,13 +811,13 @@ const LandingContent: React.FC = () => {
           <div className="bg-white border border-slate-200 rounded-[4px] p-6 sm:p-8 space-y-8">
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
               <div className="space-y-2 max-w-2xl">
-                <span className="inline-block px-2.5 py-0.5 rounded-[4px] bg-blue-50 border border-[#1E40AF]/20 text-[10px] font-bold uppercase tracking-wider text-[#1E40AF]">
+                <span className="inline-block px-2.5 py-0.5 rounded-[4px] bg-violet-50 border border-[#6D28D9]/20 text-[10px] font-bold uppercase tracking-wider text-[#6D28D9]">
                   {activeWorkflow.badge}
                 </span>
                 <h3 className="text-xl font-extrabold text-slate-950">{activeWorkflow.title}</h3>
                 <p className="text-sm text-slate-600 leading-relaxed">{activeWorkflow.description}</p>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-blue-50 border border-blue-200 text-xs font-bold text-[#1E40AF] shrink-0">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-violet-50 border border-violet-200 text-xs font-bold text-[#6D28D9] shrink-0">
                 <CheckCircle2 size={14} />
                 {activeWorkflow.summary}
               </span>
@@ -781,14 +830,14 @@ const LandingContent: React.FC = () => {
                   className="p-4 rounded-[4px] border border-slate-200 bg-slate-50/60 flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-2.5">
-                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-[4px] bg-[#1E40AF] text-white text-xs font-extrabold">
+                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-[4px] bg-[#6D28D9] text-white text-xs font-extrabold">
                       {st.num}
                     </span>
                     <h4 className="text-sm font-bold text-slate-950">{st.title}</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">{st.desc}</p>
                   </div>
-                  <div className="w-full h-1 bg-blue-100 rounded-[4px] overflow-hidden">
-                    <div className="h-full bg-[#1E40AF] w-full" />
+                  <div className="w-full h-1 bg-violet-100 rounded-[4px] overflow-hidden">
+                    <div className="h-full bg-[#6D28D9] w-full" />
                   </div>
                 </div>
               ))}
@@ -798,10 +847,10 @@ const LandingContent: React.FC = () => {
       </section>
 
       {/* ─── SECTION 2: COMPLETE SCHOOL SUITE (3x3 Hairline Bento Grid) ─── */}
-      <section id="products" className="bg-white py-20 px-4 sm:px-8 border-b border-slate-200/80">
-        <div className="max-w-[1240px] mx-auto space-y-10">
+      <section id="products" className="bg-white py-20 px-5 sm:px-8 lg:px-10 border-b border-slate-200/80">
+        <div className="max-w-[1400px] mx-auto space-y-10">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold tracking-wider uppercase text-[#1E40AF]">Everything In One Place</p>
+            <p className="text-xs font-bold tracking-wider uppercase text-[#6D28D9]">Everything In One Place</p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-slate-950 mt-2">
               Replace spreadsheets, paper files, and scattered apps
             </h2>
@@ -814,7 +863,7 @@ const LandingContent: React.FC = () => {
             {bentoModules.map((mod) => (
               <div key={mod.title} className="bg-white p-6 flex flex-col justify-between gap-5">
                 <div className="space-y-3">
-                  <div className="w-9 h-9 rounded-[4px] bg-blue-50 border border-blue-200/80 text-[#1E40AF] flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-[4px] bg-violet-50 border border-violet-200/80 text-[#6D28D9] flex items-center justify-center">
                     {mod.icon}
                   </div>
                   <h3 className="text-base font-bold text-slate-950">{mod.title}</h3>
@@ -823,7 +872,7 @@ const LandingContent: React.FC = () => {
                 <ul className="space-y-1.5 pt-2 border-t border-slate-100 text-xs text-slate-700">
                   {mod.bullets.map((b) => (
                     <li key={b} className="flex items-center gap-2">
-                      <Check size={13} className="text-[#1E40AF] shrink-0" />
+                      <Check size={13} className="text-[#6D28D9] shrink-0" />
                       <span>{b}</span>
                     </li>
                   ))}
@@ -835,10 +884,10 @@ const LandingContent: React.FC = () => {
       </section>
 
       {/* ─── SECTION 3: SCHOOLS WE SERVE ─── */}
-      <section id="institutions" className="bg-slate-50/70 py-20 px-4 sm:px-8 border-b border-slate-200/80">
-        <div className="max-w-[1240px] mx-auto space-y-10">
+      <section id="institutions" className="bg-slate-50/70 py-20 px-5 sm:px-8 lg:px-10 border-b border-slate-200/80">
+        <div className="max-w-[1400px] mx-auto space-y-10">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold tracking-wider uppercase text-[#1E40AF]">Built For Your School Type</p>
+            <p className="text-xs font-bold tracking-wider uppercase text-[#6D28D9]">Built For Your School Type</p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-slate-950 mt-2">
               Tailored automatically to your academic calendar &amp; grading
             </h2>
@@ -874,14 +923,11 @@ const LandingContent: React.FC = () => {
                 icon: <BookOpen size={20} />,
               },
             ].map((inst) => (
-              <div
-                key={inst.title}
-                className="bg-white border border-slate-200 rounded-[4px] p-6 space-y-3"
-              >
-                <div className="w-10 h-10 rounded-[4px] bg-blue-50 border border-blue-200/70 text-[#1E40AF] flex items-center justify-center">
+              <div key={inst.title} className="bg-white border border-slate-200 rounded-[4px] p-6 space-y-3">
+                <div className="w-10 h-10 rounded-[4px] bg-violet-50 border border-violet-200/70 text-[#6D28D9] flex items-center justify-center">
                   {inst.icon}
                 </div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#1E40AF] pt-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#6D28D9] pt-1">
                   {inst.eyebrow}
                 </p>
                 <h3 className="text-base font-bold text-slate-950">{inst.title}</h3>
@@ -892,20 +938,20 @@ const LandingContent: React.FC = () => {
         </div>
       </section>
 
-      {/* ─── SECTION 4: WHY SCHOOL OWNERS CHOOSE ONECAMPUSOS (Dark Midnight Navy Contrast Break) ─── */}
+      {/* ─── SECTION 4: WHY SCHOOL OWNERS CHOOSE ONECAMPUSOS (Obsidian Violet Dark Break) ─── */}
       <section
         id="why-owners"
         style={{
-          backgroundColor: '#0B1120',
+          backgroundColor: '#0D0A1A',
           backgroundImage:
             'linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)',
           backgroundSize: '56px 56px',
         }}
-        className="py-20 lg:py-24 px-4 sm:px-8 text-white"
+        className="py-20 lg:py-24 px-5 sm:px-8 lg:px-10 text-white"
       >
-        <div className="max-w-[1240px] mx-auto space-y-10">
+        <div className="max-w-[1400px] mx-auto space-y-10">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold tracking-wider uppercase text-[#60A5FA]">
+            <p className="text-xs font-bold tracking-wider uppercase text-[#A78BFA]">
               Built For School Owners &amp; Leaders
             </p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-white mt-2">
@@ -927,14 +973,14 @@ const LandingContent: React.FC = () => {
                     onClick={() => setOutcomeId(item.id)}
                     className={`w-full text-left p-4 rounded-[4px] border transition-colors cursor-pointer ${
                       active
-                        ? 'border-[#3B82F6] bg-[#3B82F6]/12'
+                        ? 'border-[#8B5CF6] bg-[#8B5CF6]/15'
                         : 'border-white/10 bg-white/[0.02] hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
                       <span
                         className={`px-2 py-0.5 rounded-[4px] text-[10px] font-bold uppercase ${
-                          active ? 'bg-[#2563EB] text-white' : 'bg-white/10 text-slate-300'
+                          active ? 'bg-[#7C3AED] text-white' : 'bg-white/10 text-slate-300'
                         }`}
                       >
                         {item.tag}
@@ -947,7 +993,7 @@ const LandingContent: React.FC = () => {
               })}
             </div>
 
-            <div className="lg:col-span-7 rounded-[4px] border border-white/15 bg-[#111827] overflow-hidden">
+            <div className="lg:col-span-7 rounded-[4px] border border-white/15 bg-[#140F26] overflow-hidden">
               <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-2 bg-white/[0.02]">
                 <span className="text-xs font-bold text-white">{activeOutcome.label}</span>
                 <span className="px-2 py-0.5 rounded-[4px] bg-amber-400/15 text-amber-300 text-[11px] font-bold">
@@ -962,7 +1008,7 @@ const LandingContent: React.FC = () => {
                       key={pt}
                       className="p-3.5 rounded-[4px] bg-white/[0.03] border border-white/10 flex items-start gap-3 text-xs text-slate-200"
                     >
-                      <CheckCircle2 size={15} className="text-[#60A5FA] shrink-0 mt-0.5" />
+                      <CheckCircle2 size={15} className="text-[#A78BFA] shrink-0 mt-0.5" />
                       <span>{pt}</span>
                     </div>
                   ))}
@@ -973,11 +1019,11 @@ const LandingContent: React.FC = () => {
         </div>
       </section>
 
-      {/* ─── SECTION 5: RELIABILITY & PEACE OF MIND (2-tier divided card) ─── */}
-      <section className="bg-white py-20 px-4 sm:px-8 border-b border-slate-200/80">
-        <div className="max-w-[1280px] mx-auto space-y-12">
+      {/* ─── SECTION 5: PEACE OF MIND (2-tier divided card) ─── */}
+      <section className="bg-white py-20 px-5 sm:px-8 lg:px-10 border-b border-slate-200/80">
+        <div className="max-w-[1400px] mx-auto space-y-12">
           <div className="text-center max-w-2xl mx-auto">
-            <p className="text-xs font-bold tracking-wider uppercase text-[#1E40AF]">Peace Of Mind</p>
+            <p className="text-xs font-bold tracking-wider uppercase text-[#6D28D9]">Peace Of Mind</p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-slate-950 mt-2">
               Dependable when admissions and exam seasons peak
             </h2>
@@ -995,7 +1041,7 @@ const LandingContent: React.FC = () => {
                 { icon: <FileCheck size={18} />, title: 'Complete Accountability', desc: 'Every payment posted and grade updated is recorded so nothing ever disappears.' },
               ].map((p) => (
                 <div key={p.title} className="p-6 space-y-3">
-                  <div className="w-9 h-9 rounded-[4px] bg-blue-50 border border-blue-200/80 text-[#1E40AF] flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-[4px] bg-violet-50 border border-violet-200/80 text-[#6D28D9] flex items-center justify-center">
                     {p.icon}
                   </div>
                   <h3 className="text-sm font-bold text-slate-950">{p.title}</h3>
@@ -1005,7 +1051,7 @@ const LandingContent: React.FC = () => {
             </div>
             <div className="border-t border-slate-200 bg-slate-50/70 grid grid-cols-2 lg:grid-cols-4 divide-x divide-slate-200 text-center py-6">
               <div className="px-4">
-                <p className="text-2xl sm:text-3xl font-extrabold text-[#1E40AF]">14 Days</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#6D28D9]">14 Days</p>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mt-1">Free Trial</p>
               </div>
               <div className="px-4">
@@ -1013,7 +1059,7 @@ const LandingContent: React.FC = () => {
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mt-1">Always Online</p>
               </div>
               <div className="px-4">
-                <p className="text-2xl sm:text-3xl font-extrabold text-[#1E40AF]">100%</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-[#6D28D9]">100%</p>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mt-1">Your School Brand</p>
               </div>
               <div className="px-4">
@@ -1025,11 +1071,11 @@ const LandingContent: React.FC = () => {
         </div>
       </section>
 
-      {/* ─── SECTION 6: PRICING ─── */}
-      <section id="pricing" className="bg-[#FAFAFA] py-20 lg:py-24 px-4 sm:px-8 border-b border-slate-200/80">
-        <div className="max-w-[1280px] mx-auto space-y-10">
+      {/* ─── SECTION 6: 100% LIVE DYNAMIC PRICING (Synced directly from HQ saas_plans!) ─── */}
+      <section id="pricing" className="bg-[#FAFAFA] py-20 lg:py-24 px-5 sm:px-8 lg:px-10 border-b border-slate-200/80">
+        <div className="max-w-[1400px] mx-auto space-y-10">
           <div className="text-center max-w-2xl mx-auto">
-            <p className="text-xs font-bold tracking-wider uppercase text-[#1E40AF]">Transparent Pricing</p>
+            <p className="text-xs font-bold tracking-wider uppercase text-[#6D28D9]">Transparent Pricing</p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-slate-950 mt-2">
               Affordable plans built for every school size
             </h2>
@@ -1038,118 +1084,102 @@ const LandingContent: React.FC = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-            {[
-              {
-                name: 'Starter School',
-                price: '₦150,000',
-                cycle: 'per term / semester',
-                desc: 'Everything a growing school needs to digitize admissions, fees, attendance, and student records.',
-                popular: false,
-                features: [
-                  'Up to 500 students',
-                  'Up to 40 staff accounts',
-                  'Instant school web address',
-                  'Online fee collection & receipts',
-                  'Branded school email templates',
-                ],
-              },
-              {
-                name: 'Growth Institution',
-                price: '₦350,000',
-                cycle: 'per term / semester',
-                desc: 'Complete academic & bursary platform with CBT exams, timetables, staff payroll, and your own custom domain.',
-                popular: true,
-                features: [
-                  'Up to 2,500 students',
-                  'Up to 150 staff accounts',
-                  'Your own custom school domain',
-                  'E-Learning, CBT exams & transcripts',
-                  'Priority onboarding & staff training',
-                ],
-              },
-              {
-                name: 'Enterprise Campus',
-                price: '₦750,000',
-                cycle: 'per term / semester',
-                desc: 'Full multi-faculty campus suite with hostels, clinical/SIWES postings, fast KYC, and white-glove migration.',
-                popular: false,
-                features: [
-                  'Up to 15,000 students',
-                  'Up to 1,000 staff accounts',
-                  'Custom domain & branded emails',
-                  'Hostels, Clinicals & SIWES postings',
-                  'Dedicated account & migration team',
-                ],
-              },
-            ].map((plan) => (
-              <div
-                key={plan.name}
-                className={`bg-white rounded-[4px] p-6 sm:p-7 flex flex-col justify-between gap-6 ${
-                  plan.popular
-                    ? 'border-2 border-slate-950 shadow-xl'
-                    : 'border border-slate-200 shadow-xs'
-                }`}
-              >
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`px-2.5 py-1 rounded-[4px] text-[10px] font-bold uppercase tracking-wider ${
-                        plan.popular ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-700'
+          {loadingPlans ? (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-96 rounded-[4px] bg-slate-200/70 animate-pulse" />
+              ))}
+            </div>
+          ) : plans.length === 0 ? (
+            <Card className="p-8 text-center border border-slate-200 rounded-[4px] text-sm text-slate-600">
+              Contact our onboarding team below for tailored institutional pricing.
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+              {plans.map((plan, idx) => {
+                const isPopular = plans.length >= 3 ? idx === 1 : idx === 0;
+                const isTopTier = idx === plans.length - 1 && plans.length >= 3;
+                const features = [
+                  `Up to ${Number(plan.max_students || 500).toLocaleString()} students`,
+                  `Up to ${Number(plan.max_staff || 40).toLocaleString()} staff accounts`,
+                  plan.custom_domain_allowed ? 'Your own custom school domain' : 'Instant school web address',
+                  'Online fee collection & instant receipts',
+                  'Branded school emails & announcements',
+                ];
+                return (
+                  <div
+                    key={plan.id}
+                    className={`bg-white rounded-[4px] p-6 sm:p-7 flex flex-col justify-between gap-6 ${
+                      isPopular
+                        ? 'border-2 border-slate-950 shadow-xl'
+                        : 'border border-slate-200 shadow-xs'
+                    }`}
+                  >
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-2.5 py-1 rounded-[4px] text-[10px] font-bold uppercase tracking-wider ${
+                            isPopular ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {plan.name}
+                        </span>
+                        {isPopular && (
+                          <span className="px-2.5 py-1 rounded-[4px] bg-violet-50 border border-violet-200 text-[10px] font-bold uppercase tracking-wider text-[#6D28D9]">
+                            Most Popular
+                          </span>
+                        )}
+                      </div>
+
+                      <div>
+                        <p className="text-3xl font-extrabold text-slate-950 tracking-tight">
+                          {formatNaira(plan.price_kobo)}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-1">{cycleLabel(plan.billing_cycle)}</p>
+                      </div>
+
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {plan.description || 'Complete institutional portal tailored for your school.'}
+                      </p>
+
+                      <ul className="space-y-2.5 pt-4 border-t border-slate-100 text-xs text-slate-700">
+                        {features.map((f) => (
+                          <li key={f} className="flex items-center gap-2">
+                            <CheckCircle2 size={14} className="text-[#6D28D9] shrink-0" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOnboardTab(isTopTier ? 'assisted' : 'self');
+                        scrollTo('onboard');
+                      }}
+                      className={`w-full h-11 rounded-[4px] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                        isPopular
+                          ? 'bg-slate-950 hover:bg-[#6D28D9] text-white'
+                          : 'bg-white hover:bg-slate-50 border border-slate-300 text-slate-900'
                       }`}
                     >
-                      {plan.name}
-                    </span>
-                    {plan.popular && (
-                      <span className="px-2.5 py-1 rounded-[4px] bg-blue-50 border border-blue-200 text-[10px] font-bold uppercase tracking-wider text-[#1E40AF]">
-                        Most Popular
-                      </span>
-                    )}
+                      <span>{isTopTier ? 'Talk to Our Team' : 'Start Free Trial'}</span>
+                      <ArrowRight size={14} />
+                    </button>
                   </div>
-
-                  <div>
-                    <p className="text-3xl font-extrabold text-slate-950 tracking-tight">{plan.price}</p>
-                    <p className="text-xs text-slate-500 mt-1">{plan.cycle}</p>
-                  </div>
-
-                  <p className="text-xs text-slate-600 leading-relaxed">{plan.desc}</p>
-
-                  <ul className="space-y-2.5 pt-4 border-t border-slate-100 text-xs text-slate-700">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-center gap-2">
-                        <CheckCircle2 size={14} className="text-[#1E40AF] shrink-0" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOnboardTab(plan.name === 'Enterprise Campus' ? 'assisted' : 'self');
-                    scrollTo('onboard');
-                  }}
-                  className={`w-full h-11 rounded-[4px] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                    plan.popular
-                      ? 'bg-slate-950 hover:bg-[#1E40AF] text-white'
-                      : 'bg-white hover:bg-slate-50 border border-slate-300 text-slate-900'
-                  }`}
-                >
-                  <span>{plan.name === 'Enterprise Campus' ? 'Talk to Our Team' : `Start Free Trial`}</span>
-                  <ArrowRight size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* ─── SECTION 7: DUAL ONBOARDING (Self-Serve OR Assisted Onboarding) ─── */}
-      <section id="onboard" className="bg-white py-20 lg:py-24 px-4 sm:px-8">
+      {/* ─── SECTION 7: DUAL ONBOARDING ─── */}
+      <section id="onboard" className="bg-white py-20 lg:py-24 px-5 sm:px-8 lg:px-10">
         <div className="max-w-3xl mx-auto space-y-6">
           <div className="text-center space-y-2">
-            <p className="text-xs font-bold tracking-wider uppercase text-[#1E40AF]">Get Started Today</p>
+            <p className="text-xs font-bold tracking-wider uppercase text-[#6D28D9]">Get Started Today</p>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-slate-950">
               Launch your school portal now or let us set it up for you
             </h2>
@@ -1173,7 +1203,7 @@ const LandingContent: React.FC = () => {
             <Card className="p-6 sm:p-8 border border-slate-200 rounded-[4px] shadow-sm">
               {provisionedSchool ? (
                 <div className="space-y-5 text-center py-4">
-                  <div className="w-12 h-12 mx-auto rounded-[4px] bg-blue-50 border border-blue-200 text-[#1E40AF] flex items-center justify-center">
+                  <div className="w-12 h-12 mx-auto rounded-[4px] bg-violet-50 border border-violet-200 text-[#6D28D9] flex items-center justify-center">
                     <CheckCircle2 size={24} />
                   </div>
                   <div className="space-y-1.5">
@@ -1191,7 +1221,7 @@ const LandingContent: React.FC = () => {
                   <div className="flex items-center justify-center gap-3 pt-2">
                     <Button
                       variant="primary"
-                      className="bg-[#1E40AF] hover:bg-[#1E3A8A]"
+                      className="bg-[#6D28D9] hover:bg-[#5B21B6]"
                       rightIcon={<ExternalLink size={14} />}
                       onClick={() => window.open(provisionedSchool.portalUrl, '_self')}
                     >
@@ -1238,12 +1268,11 @@ const LandingContent: React.FC = () => {
                       ]}
                     />
 
-                    {/* Clean Inline Subdomain Field — Zero Label Line-Break! */}
                     <div className="space-y-1">
                       <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
                         School Web Address
                       </label>
-                      <div className="flex items-center h-9 bg-white border border-slate-300 rounded-[4px] overflow-hidden focus-within:ring-1 focus-within:ring-[#1E40AF] focus-within:border-[#1E40AF]">
+                      <div className="flex items-center h-9 bg-white border border-slate-300 rounded-[4px] overflow-hidden focus-within:ring-1 focus-within:ring-[#6D28D9] focus-within:border-[#6D28D9]">
                         <input
                           type="text"
                           required
@@ -1305,7 +1334,7 @@ const LandingContent: React.FC = () => {
                     <Button
                       type="submit"
                       variant="primary"
-                      className="bg-[#1E40AF] hover:bg-[#1E3A8A]"
+                      className="bg-[#6D28D9] hover:bg-[#5B21B6]"
                       rightIcon={<ArrowRight size={14} />}
                       isLoading={selfLoading}
                     >
@@ -1318,8 +1347,8 @@ const LandingContent: React.FC = () => {
           ) : (
             <Card className="p-6 sm:p-8 border border-slate-200 rounded-[4px] shadow-sm">
               {leadSubmitted ? (
-                <div className="p-5 rounded-[4px] bg-blue-50 border border-blue-200 text-slate-900 space-y-2">
-                  <div className="flex items-center gap-2 font-bold text-sm text-[#1E40AF]">
+                <div className="p-5 rounded-[4px] bg-violet-50 border border-violet-200 text-slate-900 space-y-2">
+                  <div className="flex items-center gap-2 font-bold text-sm text-[#6D28D9]">
                     <CheckCircle2 size={18} />
                     <span>Onboarding Request Received</span>
                   </div>
@@ -1384,7 +1413,7 @@ const LandingContent: React.FC = () => {
                     <Button
                       type="submit"
                       variant="primary"
-                      className="bg-[#1E40AF] hover:bg-[#1E3A8A]"
+                      className="bg-[#6D28D9] hover:bg-[#5B21B6]"
                       rightIcon={<ArrowRight size={14} />}
                       isLoading={leadLoading}
                     >
@@ -1398,15 +1427,15 @@ const LandingContent: React.FC = () => {
         </div>
       </section>
 
-      {/* ─── SECTION 8: FINAL DARK CTA BANNER (Royal Midnight Navy Gradient) ─── */}
+      {/* ─── SECTION 8: FINAL DARK CTA BANNER (Obsidian Violet Gradient) ─── */}
       <section
         style={{
-          background: 'linear-gradient(180deg, #0B1120 0%, #172554 60%, #0F172A 100%)',
+          background: 'linear-gradient(180deg, #0D0A1A 0%, #2E1065 55%, #110A22 100%)',
         }}
-        className="py-24 px-4 sm:px-8 text-center text-white border-t border-slate-800"
+        className="py-24 px-5 sm:px-8 lg:px-10 text-center text-white border-t border-violet-950"
       >
         <div className="max-w-3xl mx-auto space-y-6">
-          <p className="text-xs font-bold tracking-wider uppercase text-[#60A5FA]">
+          <p className="text-xs font-bold tracking-wider uppercase text-[#C4B5FD]">
             Launch In Minutes &middot; Built For Growing Schools
           </p>
           <h2 className="text-3xl sm:text-5xl font-extrabold tracking-[-0.03em] leading-tight">
@@ -1422,7 +1451,7 @@ const LandingContent: React.FC = () => {
                 setOnboardTab('self');
                 scrollTo('onboard');
               }}
-              className="h-12 px-8 rounded-[4px] bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
+              className="h-12 px-8 rounded-[4px] bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
               <span>Start free trial</span>
               <ArrowRight size={16} />
@@ -1441,9 +1470,9 @@ const LandingContent: React.FC = () => {
         </div>
       </section>
 
-      {/* ─── FOOTER (Deep Midnight Navy, ZERO technical jargon, ZERO HQ links) ─── */}
-      <footer className="bg-[#080D1A] text-slate-300 pt-16 pb-10 px-4 sm:px-8 border-t border-slate-800/80">
-        <div className="max-w-[1280px] mx-auto space-y-12">
+      {/* ─── FOOTER (Deep Obsidian Purple) ─── */}
+      <footer className="bg-[#0A0714] text-slate-300 pt-16 pb-10 px-5 sm:px-8 lg:px-10 border-t border-violet-950/70">
+        <div className="max-w-[1400px] mx-auto space-y-12">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10">
             <div className="lg:col-span-4 space-y-4">
               <div className="flex items-center gap-2.5 text-white">
