@@ -26,6 +26,8 @@ export interface ResolvedTenantInfo {
 }
 
 const TENANT_STORAGE_KEY = 'campusone_active_college_id';
+const HOST_SLUG_PREFIX = 'campusone_host_slug_';
+const TENANT_CACHE_PREFIX = 'campusone_tenant_cache_';
 let activeCollegeIdCache: string | null = null;
 
 function readQuerySchoolSlug(): string | null {
@@ -40,6 +42,53 @@ function readQuerySchoolSlug(): string | null {
   return null;
 }
 
+function inferSlugFromHost(): string | null {
+  if (typeof window === 'undefined') return null;
+  const host = (window.location.hostname || '').toLowerCase();
+  if (!host) return null;
+  if (host.includes('becohtech') || host.includes('bethsaida')) return 'bethsaida';
+  // Subdomain pattern: <slug>.onecampusos.com or <slug>.onecampusos.useoneid.com
+  const subMatch = /^([a-z0-9-]+)\.onecampusos\./i.exec(host);
+  if (subMatch && subMatch[1] && subMatch[1] !== 'hq' && subMatch[1] !== 'www') {
+    return subMatch[1].toLowerCase();
+  }
+  try {
+    const cachedForHost = localStorage.getItem(`${HOST_SLUG_PREFIX}${host}`);
+    if (cachedForHost && /^[a-z0-9-]+$/i.test(cachedForHost)) {
+      return cachedForHost.toLowerCase();
+    }
+  } catch {}
+  return null;
+}
+
+export function getCachedTenantInfo(collegeId?: string): Partial<ResolvedTenantInfo> | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const host = (window.location.hostname || '').toLowerCase();
+    const cid = collegeId || inferSlugFromHost();
+    const raw =
+      (cid ? localStorage.getItem(`${TENANT_CACHE_PREFIX}${cid}`) : null) ||
+      (host ? localStorage.getItem(`${TENANT_CACHE_PREFIX}host_${host}`) : null);
+    if (!raw) return null;
+    return JSON.parse(raw) as Partial<ResolvedTenantInfo>;
+  } catch {
+    return null;
+  }
+}
+
+export function cacheTenantInfo(info: Partial<ResolvedTenantInfo>) {
+  if (typeof window === 'undefined' || !info?.collegeId) return;
+  try {
+    const host = (window.location.hostname || '').toLowerCase();
+    const payload = JSON.stringify(info);
+    localStorage.setItem(`${TENANT_CACHE_PREFIX}${info.collegeId}`, payload);
+    if (host && host !== 'localhost' && host !== '127.0.0.1' && !host.endsWith('.vercel.app')) {
+      localStorage.setItem(`${HOST_SLUG_PREFIX}${host}`, info.collegeId);
+      localStorage.setItem(`${TENANT_CACHE_PREFIX}host_${host}`, payload);
+    }
+  } catch {}
+}
+
 export function getActiveCollegeId(): string {
   if (activeCollegeIdCache) return activeCollegeIdCache;
   const fromQuery = readQuerySchoolSlug();
@@ -49,6 +98,25 @@ export function getActiveCollegeId(): string {
       sessionStorage.setItem(TENANT_STORAGE_KEY, fromQuery);
     } catch {}
     return fromQuery;
+  }
+  const fromHost = inferSlugFromHost();
+  if (fromHost) {
+    activeCollegeIdCache = fromHost;
+    return fromHost;
+  }
+  if (typeof window !== 'undefined') {
+    const host = (window.location.hostname || '').toLowerCase();
+    const isCustomNonBethsaidaHost =
+      host &&
+      host !== 'localhost' &&
+      host !== '127.0.0.1' &&
+      !host.endsWith('.vercel.app') &&
+      !host.includes('becohtech') &&
+      !host.includes('bethsaida');
+    if (isCustomNonBethsaidaHost) {
+      // Never flash Bethsaida on an unknown custom school domain while resolving
+      return '__resolving__';
+    }
   }
   try {
     const stored = sessionStorage.getItem(TENANT_STORAGE_KEY) || localStorage.getItem(TENANT_STORAGE_KEY);
@@ -102,6 +170,7 @@ export async function resolveTenantFromHost(): Promise<ResolvedTenantInfo | null
     if (!error && data && typeof data === 'object' && (data as any).collegeId) {
       const resolved = data as ResolvedTenantInfo;
       setActiveCollegeId(resolved.collegeId);
+      cacheTenantInfo(resolved);
       applyTenantBrandColors(resolved.primaryColor, resolved.sidebarColor);
       return resolved;
     }

@@ -684,11 +684,11 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
   const trendMax = useMemo(() => Math.max(1, ...trendValues), [trendValues]);
   const trendTotal = useMemo(() => trendValues.reduce((a, b) => a + b, 0), [trendValues]);
 
-  const chartW = 760;
-  const chartH = 190;
-  const padX = 16;
-  const padTop = 18;
-  const padBottom = 14;
+  const chartW = 1200;
+  const chartH = 220;
+  const padX = chartW / 24;
+  const padTop = 20;
+  const padBottom = 10;
   const plotW = chartW - padX * 2;
   const plotH = chartH - padTop - padBottom;
 
@@ -938,179 +938,174 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
       {activeTab === 'overview' && (
         <div className="space-y-6">
           {/* HERO STRIPE-STYLE INTERACTIVE AREA CHART */}
-          <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  {activeTrendPoint ? activeTrendPoint.fullLabel : 'Trailing 12 Months'}
-                </p>
-                <div className="flex items-baseline gap-3 mt-1">
-                  <span className="text-3xl font-extrabold text-slate-900 tracking-tight font-tabular">
-                    {formatTrendValue(activeTrendValue)}
-                  </span>
-                  <span className="text-xs font-medium text-slate-500">
-                    {trendMetric === 'saas'
-                      ? activeTrendPoint
-                        ? 'invoiced / collected this month'
-                        : 'total SaaS invoice volume'
-                      : trendMetric === 'users'
-                      ? activeTrendPoint
-                        ? 'new portal accounts'
-                        : 'total portal accounts created'
-                      : activeTrendPoint
-                      ? 'recorded platform events'
-                      : 'total platform & audit events'}
-                  </span>
+          <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    {activeTrendPoint ? activeTrendPoint.fullLabel : 'Trailing 12 Months'}
+                  </p>
+                  <div className="flex items-baseline gap-3 mt-1.5">
+                    <span className="text-3xl font-extrabold text-slate-900 tracking-tight font-tabular">
+                      {formatTrendValue(activeTrendValue)}
+                    </span>
+                    <span className="text-xs font-medium text-slate-500">
+                      {trendMetric === 'saas'
+                        ? activeTrendPoint
+                          ? 'invoiced / collected this month'
+                          : 'total SaaS invoice volume'
+                        : trendMetric === 'users'
+                        ? activeTrendPoint
+                          ? 'new portal accounts'
+                          : 'total portal accounts created'
+                        : activeTrendPoint
+                        ? 'recorded platform events'
+                        : 'total platform & audit events'}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              {/* Metric Switcher Pills */}
-              <div className="inline-flex items-center p-1 bg-slate-100 rounded-[4px] border border-slate-200/80 self-start">
-                {(
-                  [
-                    { id: 'activity', label: 'Platform Activity' },
-                    { id: 'saas', label: 'SaaS Revenue' },
-                    { id: 'users', label: 'Account Growth' },
-                  ] as { id: TrendMetric; label: string }[]
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      setTrendMetric(m.id);
-                      setHoveredTrendIdx(null);
-                    }}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-[4px] transition-all cursor-pointer ${
-                      trendMetric === m.id
-                        ? 'bg-white text-[#6D28D9] shadow-sm'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Interactive SVG Area Chart with Stripe Vertical Crosshair */}
-            <div className="w-full overflow-x-auto">
-              <div className="min-w-[540px]">
-                <svg
-                  viewBox={`0 0 ${chartW} ${chartH}`}
-                  className="w-full h-52 overflow-visible select-none"
-                  onMouseLeave={() => setHoveredTrendIdx(null)}
-                >
-                  <defs>
-                    <linearGradient id="hqStripeAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#6D28D9" stopOpacity="0.22" />
-                      <stop offset="100%" stopColor="#6D28D9" stopOpacity="0.01" />
-                    </linearGradient>
-                  </defs>
-
-                  {/* Hairline Horizontal Gridlines */}
-                  {[0, 0.25, 0.5, 0.75, 1].map((t) => {
-                    const y = padTop + plotH * (1 - t);
-                    return (
-                      <line
-                        key={t}
-                        x1={padX}
-                        x2={chartW - padX}
-                        y1={y}
-                        y2={y}
-                        stroke="#E2E8F0"
-                        strokeWidth="1"
-                        strokeDasharray={t === 0 ? undefined : '3 3'}
-                      />
-                    );
-                  })}
-
-                  {/* Gradient Area Fill */}
-                  <path
-                    d={areaPath}
-                    fill="url(#hqStripeAreaGrad)"
-                    className="transition-all duration-500"
-                    style={{ opacity: mounted ? 1 : 0 }}
-                  />
-
-                  {/* Crisp Stripe Line Stroke */}
-                  <path
-                    d={linePath}
-                    fill="none"
-                    stroke="#6D28D9"
-                    strokeWidth="2.5"
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                    className="transition-all duration-500"
-                  />
-
-                  {/* Hover Vertical Crosshair + Active Node */}
-                  {hoveredTrendIdx !== null && trendPoints[hoveredTrendIdx] && (
-                    <g>
-                      <line
-                        x1={trendPoints[hoveredTrendIdx].x}
-                        x2={trendPoints[hoveredTrendIdx].x}
-                        y1={padTop}
-                        y2={padTop + plotH}
-                        stroke="#6D28D9"
-                        strokeWidth="1.25"
-                        strokeDasharray="3 3"
-                        opacity="0.65"
-                      />
-                      <circle
-                        cx={trendPoints[hoveredTrendIdx].x}
-                        cy={trendPoints[hoveredTrendIdx].y}
-                        r="8"
-                        fill="#6D28D9"
-                        opacity="0.16"
-                      />
-                      <circle
-                        cx={trendPoints[hoveredTrendIdx].x}
-                        cy={trendPoints[hoveredTrendIdx].y}
-                        r="4.5"
-                        fill="#6D28D9"
-                        stroke="#FFFFFF"
-                        strokeWidth="2"
-                      />
-                    </g>
-                  )}
-
-                  {/* Subtle Data Points + Full-Height Interactive Hover Columns */}
-                  {trendPoints.map((pt, idx) => {
-                    const sliceW = plotW / Math.max(1, trendPoints.length - 1);
-                    return (
-                      <g key={monthlySeries[idx].key}>
-                        {pt.val > 0 && hoveredTrendIdx !== idx && (
-                          <circle cx={pt.x} cy={pt.y} r="3" fill="#6D28D9" opacity="0.7" />
-                        )}
-                        <rect
-                          x={pt.x - sliceW / 2}
-                          y={0}
-                          width={sliceW}
-                          height={chartH}
-                          fill="transparent"
-                          className="cursor-crosshair"
-                          onMouseEnter={() => setHoveredTrendIdx(idx)}
-                        />
-                      </g>
-                    );
-                  })}
-                </svg>
-
-                {/* X-Axis Month Labels */}
-                <div className="flex items-center justify-between px-3 mt-1">
-                  {monthlySeries.map((m, idx) => (
+                {/* Metric Switcher Pills */}
+                <div className="inline-flex items-center p-1 bg-slate-100 rounded-[4px] border border-slate-200/80 self-start">
+                  {(
+                    [
+                      { id: 'activity', label: 'Platform Activity' },
+                      { id: 'saas', label: 'SaaS Revenue' },
+                      { id: 'users', label: 'Account Growth' },
+                    ] as { id: TrendMetric; label: string }[]
+                  ).map((m) => (
                     <button
-                      key={m.key}
+                      key={m.id}
                       type="button"
-                      onMouseEnter={() => setHoveredTrendIdx(idx)}
-                      onMouseLeave={() => setHoveredTrendIdx(null)}
-                      className={`text-[11px] font-medium transition-colors cursor-pointer ${
-                        hoveredTrendIdx === idx ? 'text-[#6D28D9] font-bold' : 'text-slate-400 hover:text-slate-700'
+                      onClick={() => {
+                        setTrendMetric(m.id);
+                        setHoveredTrendIdx(null);
+                      }}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-[4px] transition-all cursor-pointer ${
+                        trendMetric === m.id
+                          ? 'bg-white text-[#6D28D9] shadow-sm'
+                          : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
                       {m.label}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* Full-Bleed Edge-to-Edge Stripe Area Chart with Interactive Crosshair */}
+              <div className="w-full overflow-x-auto pt-2">
+                <div className="min-w-[560px]">
+                  <div
+                    className="relative w-full h-56 select-none"
+                    onMouseLeave={() => setHoveredTrendIdx(null)}
+                  >
+                    {/* Stretched Full-Width SVG Plot (edge-to-edge aligned with Jan–Dec) */}
+                    <svg
+                      viewBox={`0 0 ${chartW} ${chartH}`}
+                      preserveAspectRatio="none"
+                      className="w-full h-full block"
+                    >
+                      <defs>
+                        <linearGradient id="hqStripeAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#6D28D9" stopOpacity="0.22" />
+                          <stop offset="100%" stopColor="#6D28D9" stopOpacity="0.01" />
+                        </linearGradient>
+                      </defs>
+
+                      {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                        const y = padTop + plotH * (1 - t);
+                        return (
+                          <line
+                            key={t}
+                            x1={0}
+                            x2={chartW}
+                            y1={y}
+                            y2={y}
+                            stroke="#E2E8F0"
+                            strokeWidth="1"
+                            vectorEffect="non-scaling-stroke"
+                            strokeDasharray={t === 0 ? undefined : '3 3'}
+                          />
+                        );
+                      })}
+
+                      <path
+                        d={areaPath}
+                        fill="url(#hqStripeAreaGrad)"
+                        className="transition-all duration-500"
+                        style={{ opacity: mounted ? 1 : 0 }}
+                      />
+
+                      <path
+                        d={linePath}
+                        fill="none"
+                        stroke="#6D28D9"
+                        strokeWidth="2.5"
+                        vectorEffect="non-scaling-stroke"
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                        className="transition-all duration-500"
+                      />
+                    </svg>
+
+                    {/* Crisp Non-Distorted HTML Hover Crosshair, Active Node & Floating Tooltip */}
+                    {hoveredTrendIdx !== null && trendPoints[hoveredTrendIdx] && (() => {
+                      const pt = trendPoints[hoveredTrendIdx];
+                      const leftPct = (pt.x / chartW) * 100;
+                      const topPct = (pt.y / chartH) * 100;
+                      return (
+                        <>
+                          <div
+                            className="absolute top-3 bottom-3 w-px border-l border-dashed border-[#6D28D9]/60 pointer-events-none"
+                            style={{ left: `${leftPct}%` }}
+                          />
+                          <div
+                            className="absolute w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full bg-[#6D28D9] border-2 border-white shadow-sm pointer-events-none"
+                            style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                          />
+                          <div
+                            className="absolute z-10 -translate-x-1/2 -top-2 px-2.5 py-1 rounded-[4px] bg-slate-900 text-white text-[11px] font-semibold shadow-md whitespace-nowrap pointer-events-none"
+                            style={{
+                              left: `${Math.min(90, Math.max(10, leftPct))}%`,
+                            }}
+                          >
+                            {monthlySeries[hoveredTrendIdx].fullLabel}: {formatTrendValue(pt.val)}
+                          </div>
+                        </>
+                      );
+                    })()}
+
+                    {/* Invisible Full-Height Interactive Hover Hit Zones */}
+                    <div className="absolute inset-0 flex">
+                      {monthlySeries.map((m, idx) => (
+                        <div
+                          key={m.key}
+                          className="flex-1 h-full cursor-crosshair"
+                          onMouseEnter={() => setHoveredTrendIdx(idx)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* X-Axis Month Labels (100% Aligned with the 12 Hit Zones) */}
+                  <div className="grid grid-cols-12 mt-3">
+                    {monthlySeries.map((m, idx) => (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onMouseEnter={() => setHoveredTrendIdx(idx)}
+                        onMouseLeave={() => setHoveredTrendIdx(null)}
+                        className={`text-[11px] font-medium text-center transition-colors cursor-pointer ${
+                          hoveredTrendIdx === idx
+                            ? 'text-[#6D28D9] font-bold'
+                            : 'text-slate-400 hover:text-slate-700'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1119,183 +1114,184 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
           {/* 2-COLUMN INTERACTIVE VISUALS: APPLE DONUT + STRIPE VERTICAL BAR CHART */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* APPLE-STYLE INTERACTIVE DONUT: Institutions by Category */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm flex flex-col justify-between gap-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">Institutions by Category</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Hover a ring segment or category to inspect distribution
-                  </p>
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+              <div className="flex flex-col justify-between h-full space-y-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">Institutions by Category</h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Hover a ring segment or category to inspect distribution
+                    </p>
+                  </div>
+                  <Badge variant="neutral" size="sm">
+                    {scopedSchools.length} total
+                  </Badge>
                 </div>
-                <Badge variant="neutral" size="sm">
-                  {scopedSchools.length} total
-                </Badge>
-              </div>
 
-              {schoolsByType.length === 0 ? (
-                <div className="py-12 text-center text-xs text-slate-400">
-                  No institutions in the selected scope.
-                </div>
-              ) : (
-                <div className="flex flex-col sm:flex-row items-center gap-8 py-2">
-                  {/* Interactive Donut Ring */}
-                  <div className="relative w-44 h-44 shrink-0 flex items-center justify-center">
-                    <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90">
-                      <circle
-                        cx="80"
-                        cy="80"
-                        r={donutRadius}
-                        fill="none"
-                        stroke="#F1F5F9"
-                        strokeWidth="18"
-                      />
+                {schoolsByType.length === 0 ? (
+                  <div className="py-14 text-center text-xs text-slate-400">
+                    No institutions in the selected scope.
+                  </div>
+                ) : (
+                  <div className="flex flex-col sm:flex-row items-center gap-8 pt-4 pb-3 my-auto">
+                    {/* Interactive Donut Ring */}
+                    <div className="relative w-44 h-44 shrink-0 flex items-center justify-center">
+                      <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90">
+                        <circle
+                          cx="80"
+                          cy="80"
+                          r={donutRadius}
+                          fill="none"
+                          stroke="#F1F5F9"
+                          strokeWidth="18"
+                        />
+                        {donutSlices.map((slice) => {
+                          const isActive = hoveredCategory === slice.label;
+                          const isDimmed = hoveredCategory !== null && !isActive;
+                          return (
+                            <circle
+                              key={slice.label}
+                              cx="80"
+                              cy="80"
+                              r={donutRadius}
+                              fill="none"
+                              stroke={slice.color}
+                              strokeWidth={isActive ? 22 : 18}
+                              strokeDasharray={`${mounted ? slice.dash : 0} ${donutCirc}`}
+                              strokeDashoffset={-slice.offset}
+                              strokeLinecap="butt"
+                              opacity={isDimmed ? 0.28 : 1}
+                              className="transition-all duration-300 cursor-pointer"
+                              onMouseEnter={() => setHoveredCategory(slice.label)}
+                              onMouseLeave={() => setHoveredCategory(null)}
+                            />
+                          );
+                        })}
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
+                        <span className="text-2xl font-extrabold text-slate-900 font-tabular leading-none">
+                          {activeCategorySlice ? `${activeCategorySlice.share}%` : scopedSchools.length}
+                        </span>
+                        <span className="text-[11px] font-medium text-slate-500 mt-1 line-clamp-2">
+                          {activeCategorySlice ? activeCategorySlice.label : 'Institutions'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Interactive Legend Rows */}
+                    <div className="flex-1 w-full space-y-3">
                       {donutSlices.map((slice) => {
                         const isActive = hoveredCategory === slice.label;
-                        const isDimmed = hoveredCategory !== null && !isActive;
                         return (
-                          <circle
+                          <div
                             key={slice.label}
-                            cx="80"
-                            cy="80"
-                            r={donutRadius}
-                            fill="none"
-                            stroke={slice.color}
-                            strokeWidth={isActive ? 22 : 18}
-                            strokeDasharray={`${mounted ? slice.dash : 0} ${donutCirc}`}
-                            strokeDashoffset={-slice.offset}
-                            strokeLinecap="butt"
-                            opacity={isDimmed ? 0.28 : 1}
-                            className="transition-all duration-300 cursor-pointer"
                             onMouseEnter={() => setHoveredCategory(slice.label)}
                             onMouseLeave={() => setHoveredCategory(null)}
-                          />
+                            className={`flex items-center justify-between gap-3 px-4 py-3 rounded-[4px] border transition-all cursor-pointer ${
+                              isActive
+                                ? 'bg-violet-50/70 border-violet-200 shadow-xs'
+                                : 'bg-slate-50/60 border-transparent hover:border-slate-200'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-[2px] shrink-0"
+                                style={{ backgroundColor: slice.color }}
+                              />
+                              <span className="text-xs font-semibold text-slate-800 truncate">
+                                {slice.label}
+                              </span>
+                            </div>
+                            <div className="text-xs font-tabular shrink-0">
+                              <span className="font-bold text-slate-900">{slice.count}</span>
+                              <span className="text-slate-400 ml-1.5">({slice.share}%)</span>
+                            </div>
+                          </div>
                         );
                       })}
-                    </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-                      <span className="text-2xl font-extrabold text-slate-900 font-tabular leading-none">
-                        {activeCategorySlice ? `${activeCategorySlice.share}%` : scopedSchools.length}
-                      </span>
-                      <span className="text-[11px] font-medium text-slate-500 mt-1 line-clamp-2">
-                        {activeCategorySlice ? activeCategorySlice.label : 'Institutions'}
-                      </span>
                     </div>
                   </div>
+                )}
+              </div>
+            </Card>
 
-                  {/* Interactive Legend Rows */}
-                  <div className="flex-1 w-full space-y-2.5">
-                    {donutSlices.map((slice) => {
-                      const isActive = hoveredCategory === slice.label;
+            {/* STRIPE-STYLE VERTICAL COLUMN CHART: Gateway & Feature Adoption */}
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+              <div className="flex flex-col justify-between h-full space-y-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">Gateway &amp; Feature Adoption</h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {hoveredAdoptionIdx !== null
+                        ? `${adoptionStats[hoveredAdoptionIdx].label}: ${adoptionStats[hoveredAdoptionIdx].count} of ${scopedSchools.length} schools (${adoptionStats[hoveredAdoptionIdx].share}%)`
+                        : 'Hover any column to inspect connected school coverage'}
+                    </p>
+                  </div>
+                  <div className="w-8 h-8 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center shrink-0">
+                    <Globe size={15} />
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <div className="relative h-48 flex items-end justify-between gap-3 sm:gap-5 px-2 pb-1 border-b border-slate-200">
+                    <div className="absolute inset-x-0 top-0 border-t border-dashed border-slate-100 pointer-events-none" />
+                    <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-slate-100 pointer-events-none" />
+
+                    {adoptionStats.map((item, idx) => {
+                      const isHovered = hoveredAdoptionIdx === idx;
+                      const isDimmed = hoveredAdoptionIdx !== null && !isHovered;
+                      const barHeightPct = mounted ? Math.max(item.count > 0 ? 12 : 4, item.share) : 0;
                       return (
                         <div
-                          key={slice.label}
-                          onMouseEnter={() => setHoveredCategory(slice.label)}
-                          onMouseLeave={() => setHoveredCategory(null)}
-                          className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[4px] border transition-all cursor-pointer ${
-                            isActive
-                              ? 'bg-violet-50/70 border-violet-200 shadow-xs'
-                              : 'bg-slate-50/60 border-transparent hover:border-slate-200'
-                          }`}
+                          key={item.short}
+                          onMouseEnter={() => setHoveredAdoptionIdx(idx)}
+                          onMouseLeave={() => setHoveredAdoptionIdx(null)}
+                          className="flex-1 h-full flex flex-col items-center justify-end gap-2 cursor-pointer group"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                              className="w-2.5 h-2.5 rounded-[2px] shrink-0"
-                              style={{ backgroundColor: slice.color }}
+                          <span
+                            className={`text-[11px] font-bold font-tabular transition-all ${
+                              isHovered ? 'text-slate-900 scale-105' : 'text-slate-500'
+                            }`}
+                          >
+                            {item.share}%
+                          </span>
+                          <div className="w-full max-w-[44px] flex-1 flex items-end">
+                            <div
+                              className="w-full rounded-t-[4px] transition-all duration-300"
+                              style={{
+                                height: `${barHeightPct}%`,
+                                backgroundColor: item.count > 0 ? item.color : '#E2E8F0',
+                                opacity: isDimmed ? 0.35 : 1,
+                                transform: isHovered ? 'translateY(-2px)' : 'none',
+                              }}
                             />
-                            <span className="text-xs font-semibold text-slate-800 truncate">
-                              {slice.label}
-                            </span>
-                          </div>
-                          <div className="text-xs font-tabular shrink-0">
-                            <span className="font-bold text-slate-900">{slice.count}</span>
-                            <span className="text-slate-400 ml-1.5">({slice.share}%)</span>
                           </div>
                         </div>
                       );
                     })}
                   </div>
-                </div>
-              )}
-            </Card>
 
-            {/* STRIPE-STYLE VERTICAL COLUMN CHART: Gateway & Feature Adoption */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm flex flex-col justify-between gap-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">Gateway &amp; Feature Adoption</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {hoveredAdoptionIdx !== null
-                      ? `${adoptionStats[hoveredAdoptionIdx].label}: ${adoptionStats[hoveredAdoptionIdx].count} of ${scopedSchools.length} schools (${adoptionStats[hoveredAdoptionIdx].share}%)`
-                      : 'Hover any column to inspect connected school coverage'}
-                  </p>
-                </div>
-                <div className="w-8 h-8 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center shrink-0">
-                  <Globe size={15} />
-                </div>
-              </div>
-
-              <div className="pt-2">
-                {/* Vertical Column Plot Area */}
-                <div className="relative h-48 flex items-end justify-between gap-3 sm:gap-5 px-2 pb-1 border-b border-slate-200">
-                  {/* Subtle background gridlines */}
-                  <div className="absolute inset-x-0 top-0 border-t border-dashed border-slate-100 pointer-events-none" />
-                  <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-slate-100 pointer-events-none" />
-
-                  {adoptionStats.map((item, idx) => {
-                    const isHovered = hoveredAdoptionIdx === idx;
-                    const isDimmed = hoveredAdoptionIdx !== null && !isHovered;
-                    const barHeightPct = mounted ? Math.max(item.count > 0 ? 12 : 4, item.share) : 0;
-                    return (
+                  <div className="flex items-center justify-between gap-3 sm:gap-5 px-2 mt-3">
+                    {adoptionStats.map((item, idx) => (
                       <div
                         key={item.short}
                         onMouseEnter={() => setHoveredAdoptionIdx(idx)}
                         onMouseLeave={() => setHoveredAdoptionIdx(null)}
-                        className="flex-1 h-full flex flex-col items-center justify-end gap-2 cursor-pointer group"
+                        className="flex-1 text-center cursor-pointer"
                       >
-                        <span
-                          className={`text-[11px] font-bold font-tabular transition-all ${
-                            isHovered ? 'text-slate-900 scale-105' : 'text-slate-500'
+                        <p
+                          className={`text-xs font-semibold truncate ${
+                            hoveredAdoptionIdx === idx ? 'text-[#6D28D9]' : 'text-slate-700'
                           }`}
                         >
-                          {item.share}%
-                        </span>
-                        <div className="w-full max-w-[44px] flex-1 flex items-end">
-                          <div
-                            className="w-full rounded-t-[4px] transition-all duration-300"
-                            style={{
-                              height: `${barHeightPct}%`,
-                              backgroundColor: item.count > 0 ? item.color : '#E2E8F0',
-                              opacity: isDimmed ? 0.35 : 1,
-                              transform: isHovered ? 'translateY(-2px)' : 'none',
-                            }}
-                          />
-                        </div>
+                          {item.short}
+                        </p>
+                        <p className="text-[11px] text-slate-400 font-tabular">
+                          {item.count}/{scopedSchools.length}
+                        </p>
                       </div>
-                    );
-                  })}
-                </div>
-
-                {/* Column Labels */}
-                <div className="flex items-center justify-between gap-3 sm:gap-5 px-2 mt-3">
-                  {adoptionStats.map((item, idx) => (
-                    <div
-                      key={item.short}
-                      onMouseEnter={() => setHoveredAdoptionIdx(idx)}
-                      onMouseLeave={() => setHoveredAdoptionIdx(null)}
-                      className="flex-1 text-center cursor-pointer"
-                    >
-                      <p
-                        className={`text-xs font-semibold truncate ${
-                          hoveredAdoptionIdx === idx ? 'text-[#6D28D9]' : 'text-slate-700'
-                        }`}
-                      >
-                        {item.short}
-                      </p>
-                      <p className="text-[11px] text-slate-400 font-tabular">
-                        {item.count}/{scopedSchools.length}
-                      </p>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
             </Card>
@@ -1304,130 +1300,134 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
           {/* 2-COLUMN SECONDARY VISUALS: ONBOARDING FUNNEL + ROLE DISTRIBUTION */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* ONBOARDING PIPELINE FUNNEL */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm space-y-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">Onboarding Pipeline Funnel</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Lead progression from first inquiry to live school tenant
-                  </p>
-                </div>
-                <Badge variant="primary" size="sm">
-                  {scopedLeads.length} leads
-                </Badge>
-              </div>
-
-              {scopedLeads.length === 0 ? (
-                <div className="py-10 px-4 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px] space-y-2">
-                  <div className="w-10 h-10 mx-auto rounded-[4px] bg-white border border-slate-200 flex items-center justify-center text-slate-400">
-                    <Layers size={18} />
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+              <div className="space-y-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">Onboarding Pipeline Funnel</h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Lead progression from first inquiry to live school tenant
+                    </p>
                   </div>
-                  <p className="text-xs font-semibold text-slate-700">No onboarding leads yet</p>
-                  <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
-                    As prospective schools request demos or trials, conversion stages will populate here automatically.
-                  </p>
+                  <Badge variant="primary" size="sm">
+                    {scopedLeads.length} leads
+                  </Badge>
                 </div>
-              ) : (
-                <div className="space-y-3.5">
-                  {onboardingFunnel.map((stage) => (
-                    <div key={stage.key} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-800">{stage.label}</span>
-                        <span className="text-slate-500 font-tabular">
-                          <strong className="text-slate-900">{stage.count}</strong> ({stage.share}%)
-                        </span>
-                      </div>
-                      <div className="h-3 w-full bg-slate-100 rounded-[4px] overflow-hidden">
-                        <div
-                          className="h-full rounded-[4px] transition-all duration-500"
-                          style={{
-                            width: `${stage.count > 0 ? Math.max(6, stage.share) : 0}%`,
-                            backgroundColor: stage.color,
-                          }}
-                        />
-                      </div>
+
+                {scopedLeads.length === 0 ? (
+                  <div className="py-12 px-6 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px] space-y-2.5">
+                    <div className="w-10 h-10 mx-auto rounded-[4px] bg-white border border-slate-200 flex items-center justify-center text-slate-400">
+                      <Layers size={18} />
                     </div>
-                  ))}
-                </div>
-              )}
+                    <p className="text-xs font-semibold text-slate-700">No onboarding leads yet</p>
+                    <p className="text-[11px] text-slate-500 max-w-xs mx-auto leading-relaxed">
+                      As prospective schools request demos or trials, conversion stages will populate here automatically.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4 pt-1">
+                    {onboardingFunnel.map((stage) => (
+                      <div key={stage.key} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-slate-800">{stage.label}</span>
+                          <span className="text-slate-500 font-tabular">
+                            <strong className="text-slate-900">{stage.count}</strong> ({stage.share}%)
+                          </span>
+                        </div>
+                        <div className="h-3 w-full bg-slate-100 rounded-[4px] overflow-hidden">
+                          <div
+                            className="h-full rounded-[4px] transition-all duration-500"
+                            style={{
+                              width: `${stage.count > 0 ? Math.max(6, stage.share) : 0}%`,
+                              backgroundColor: stage.color,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </Card>
 
             {/* STRIPE-STYLE PROPORTION BAR: Portal Accounts by Role */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm space-y-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">Portal Accounts by Role</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Active role composition across all scoped institutions
-                  </p>
-                </div>
-                <Badge variant="neutral" size="sm">
-                  {scopedUsers.length} accounts
-                </Badge>
-              </div>
-
-              {roleDistribution.length === 0 ? (
-                <div className="py-10 px-4 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px]">
-                  <p className="text-xs text-slate-500">No portal user accounts recorded in this scope.</p>
-                </div>
-              ) : (
-                <div className="space-y-5">
-                  {/* Segmented Multi-Color Bar */}
-                  <div className="h-3.5 w-full bg-slate-100 rounded-[4px] overflow-hidden flex gap-0.5">
-                    {roleDistribution.map((r) => {
-                      const isDimmed = hoveredRole !== null && hoveredRole !== r.role;
-                      return (
-                        <div
-                          key={r.role}
-                          onMouseEnter={() => setHoveredRole(r.role)}
-                          onMouseLeave={() => setHoveredRole(null)}
-                          className="h-full transition-all duration-300 cursor-pointer first:rounded-l-[4px] last:rounded-r-[4px]"
-                          style={{
-                            width: `${Math.max(4, r.share)}%`,
-                            backgroundColor: r.color,
-                            opacity: isDimmed ? 0.3 : 1,
-                          }}
-                          title={`${r.label}: ${r.count} (${r.share}%)`}
-                        />
-                      );
-                    })}
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+              <div className="space-y-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">Portal Accounts by Role</h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Active role composition across all scoped institutions
+                    </p>
                   </div>
+                  <Badge variant="neutral" size="sm">
+                    {scopedUsers.length} accounts
+                  </Badge>
+                </div>
 
-                  {/* Breathable Role Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {roleDistribution.map((r) => {
-                      const isActive = hoveredRole === r.role;
-                      return (
-                        <div
-                          key={r.role}
-                          onMouseEnter={() => setHoveredRole(r.role)}
-                          onMouseLeave={() => setHoveredRole(null)}
-                          className={`flex items-center justify-between gap-3 px-3.5 py-3 rounded-[4px] border transition-all cursor-pointer ${
-                            isActive
-                              ? 'bg-violet-50/70 border-violet-200 shadow-xs'
-                              : 'bg-slate-50/70 border-slate-200/70 hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                              className="w-2.5 h-2.5 rounded-[2px] shrink-0"
-                              style={{ backgroundColor: r.color }}
-                            />
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-900 truncate">{r.label}</p>
-                              <p className="text-[10px] text-slate-400">{r.role}</p>
+                {roleDistribution.length === 0 ? (
+                  <div className="py-12 px-6 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px]">
+                    <p className="text-xs text-slate-500">No portal user accounts recorded in this scope.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-6 pt-1">
+                    {/* Segmented Multi-Color Bar */}
+                    <div className="h-3.5 w-full bg-slate-100 rounded-[4px] overflow-hidden flex gap-0.5">
+                      {roleDistribution.map((r) => {
+                        const isDimmed = hoveredRole !== null && hoveredRole !== r.role;
+                        return (
+                          <div
+                            key={r.role}
+                            onMouseEnter={() => setHoveredRole(r.role)}
+                            onMouseLeave={() => setHoveredRole(null)}
+                            className="h-full transition-all duration-300 cursor-pointer first:rounded-l-[4px] last:rounded-r-[4px]"
+                            style={{
+                              width: `${Math.max(4, r.share)}%`,
+                              backgroundColor: r.color,
+                              opacity: isDimmed ? 0.3 : 1,
+                            }}
+                            title={`${r.label}: ${r.count} (${r.share}%)`}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    {/* Breathable Role Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      {roleDistribution.map((r) => {
+                        const isActive = hoveredRole === r.role;
+                        return (
+                          <div
+                            key={r.role}
+                            onMouseEnter={() => setHoveredRole(r.role)}
+                            onMouseLeave={() => setHoveredRole(null)}
+                            className={`flex items-center justify-between gap-3 px-4 py-3.5 rounded-[4px] border transition-all cursor-pointer ${
+                              isActive
+                                ? 'bg-violet-50/70 border-violet-200 shadow-xs'
+                                : 'bg-slate-50/70 border-slate-200/70 hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-[2px] shrink-0"
+                                style={{ backgroundColor: r.color }}
+                              />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-slate-900 truncate">{r.label}</p>
+                                <p className="text-[10px] text-slate-400">{r.role}</p>
+                              </div>
+                            </div>
+                            <div className="text-right font-tabular shrink-0">
+                              <p className="text-xs font-bold text-slate-900">{r.count}</p>
+                              <p className="text-[10px] text-slate-500">{r.share}%</p>
                             </div>
                           </div>
-                          <div className="text-right font-tabular shrink-0">
-                            <p className="text-xs font-bold text-slate-900">{r.count}</p>
-                            <p className="text-[10px] text-slate-500">{r.share}%</p>
-                          </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </Card>
           </div>
         </div>
@@ -1766,114 +1766,118 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Gateway Health Breakdown */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm space-y-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">Integration Delivery by Gateway</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Live success vs failure volume across Paystack, Resend, Termii, and UseOneID
-                  </p>
-                </div>
-                <div className="w-8 h-8 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center shrink-0">
-                  <ShieldCheck size={15} />
-                </div>
-              </div>
-              {gatewayBreakdown.length === 0 ? (
-                <div className="py-10 px-4 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px] space-y-2">
-                  <div className="w-10 h-10 mx-auto rounded-[4px] bg-white border border-slate-200 flex items-center justify-center text-slate-400">
-                    <Activity size={18} />
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+              <div className="space-y-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">Integration Delivery by Gateway</h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Live success vs failure volume across Paystack, Resend, Termii, and UseOneID
+                    </p>
                   </div>
-                  <p className="text-xs font-semibold text-slate-700">No gateway events yet</p>
-                  <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
-                    Webhook verifications, emails, and SMS deliveries will chart here in real time.
-                  </p>
+                  <div className="w-8 h-8 rounded-[4px] bg-violet-50 text-[#6D28D9] flex items-center justify-center shrink-0">
+                    <ShieldCheck size={15} />
+                  </div>
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  {gatewayBreakdown.map((g) => {
-                    const rate = pct(g.success, g.total);
-                    return (
-                      <div key={g.gateway} className="space-y-2">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-slate-800">{g.gateway}</span>
-                          <span className="text-slate-600 font-tabular">
-                            <strong className="text-emerald-700">{g.success} ok</strong> &middot;{' '}
-                            <span className={g.failed > 0 ? 'text-rose-600 font-semibold' : ''}>
-                              {g.failed} failed
-                            </span>{' '}
-                            ({rate}%)
-                          </span>
+                {gatewayBreakdown.length === 0 ? (
+                  <div className="py-12 px-6 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px] space-y-2.5">
+                    <div className="w-10 h-10 mx-auto rounded-[4px] bg-white border border-slate-200 flex items-center justify-center text-slate-400">
+                      <Activity size={18} />
+                    </div>
+                    <p className="text-xs font-semibold text-slate-700">No gateway events yet</p>
+                    <p className="text-[11px] text-slate-500 max-w-xs mx-auto leading-relaxed">
+                      Webhook verifications, emails, and SMS deliveries will chart here in real time.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4 pt-1">
+                    {gatewayBreakdown.map((g) => {
+                      const rate = pct(g.success, g.total);
+                      return (
+                        <div key={g.gateway} className="space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-slate-800">{g.gateway}</span>
+                            <span className="text-slate-600 font-tabular">
+                              <strong className="text-emerald-700">{g.success} ok</strong> &middot;{' '}
+                              <span className={g.failed > 0 ? 'text-rose-600 font-semibold' : ''}>
+                                {g.failed} failed
+                              </span>{' '}
+                              ({rate}%)
+                            </span>
+                          </div>
+                          <div className="h-3 w-full bg-slate-100 rounded-[4px] overflow-hidden">
+                            <div
+                              className={`h-full rounded-[4px] transition-all duration-300 ${
+                                rate >= 95 ? 'bg-emerald-600' : rate >= 80 ? 'bg-amber-500' : 'bg-rose-600'
+                              }`}
+                              style={{ width: `${Math.max(5, rate)}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="h-3 w-full bg-slate-100 rounded-[4px] overflow-hidden">
-                          <div
-                            className={`h-full rounded-[4px] transition-all duration-300 ${
-                              rate >= 95 ? 'bg-emerald-600' : rate >= 80 ? 'bg-amber-500' : 'bg-rose-600'
-                            }`}
-                            style={{ width: `${Math.max(5, rate)}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </Card>
 
             {/* Interactive Breathable Audit Actions Chart */}
-            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm space-y-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">Top System Audit Actions</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Most frequent administrative and security events recorded
-                  </p>
+            <Card className="p-6 sm:p-7 border border-slate-200/90 rounded-[4px] shadow-sm">
+              <div className="space-y-6">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900">Top System Audit Actions</h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Most frequent administrative and security events recorded
+                    </p>
+                  </div>
+                  <Badge variant="neutral" size="sm">
+                    {scopedAudits.length} events
+                  </Badge>
                 </div>
-                <Badge variant="neutral" size="sm">
-                  {scopedAudits.length} events
-                </Badge>
+                {auditActionBreakdown.length === 0 ? (
+                  <div className="py-12 px-6 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px]">
+                    <p className="text-xs text-slate-500">No audit events recorded in this scope.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3.5 pt-1">
+                    {auditActionBreakdown.map((a, idx) => {
+                      const isHovered = hoveredAuditIdx === idx;
+                      const isDimmed = hoveredAuditIdx !== null && !isHovered;
+                      return (
+                        <div
+                          key={a.action}
+                          onMouseEnter={() => setHoveredAuditIdx(idx)}
+                          onMouseLeave={() => setHoveredAuditIdx(null)}
+                          className={`p-3.5 rounded-[4px] border transition-all cursor-pointer space-y-2 ${
+                            isHovered
+                              ? 'bg-violet-50/70 border-violet-200 shadow-xs'
+                              : 'bg-slate-50/50 border-slate-200/60 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-3 text-xs">
+                            <span className="font-semibold text-slate-900 truncate">{a.label}</span>
+                            <span className="text-slate-600 font-tabular shrink-0">
+                              <strong className="text-slate-900">{a.count}</strong>{' '}
+                              <span className="text-slate-400">({a.share}%)</span>
+                            </span>
+                          </div>
+                          <div className="h-2.5 w-full bg-white rounded-[4px] overflow-hidden border border-slate-200/60">
+                            <div
+                              className="h-full rounded-[4px] transition-all duration-300"
+                              style={{
+                                width: `${Math.max(6, a.share)}%`,
+                                backgroundColor: a.color,
+                                opacity: isDimmed ? 0.35 : 1,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-              {auditActionBreakdown.length === 0 ? (
-                <div className="py-10 px-4 text-center bg-slate-50/70 border border-dashed border-slate-200 rounded-[4px]">
-                  <p className="text-xs text-slate-500">No audit events recorded in this scope.</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {auditActionBreakdown.map((a, idx) => {
-                    const isHovered = hoveredAuditIdx === idx;
-                    const isDimmed = hoveredAuditIdx !== null && !isHovered;
-                    return (
-                      <div
-                        key={a.action}
-                        onMouseEnter={() => setHoveredAuditIdx(idx)}
-                        onMouseLeave={() => setHoveredAuditIdx(null)}
-                        className={`p-3 rounded-[4px] border transition-all cursor-pointer space-y-2 ${
-                          isHovered
-                            ? 'bg-violet-50/70 border-violet-200 shadow-xs'
-                            : 'bg-slate-50/50 border-slate-200/60 hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-3 text-xs">
-                          <span className="font-semibold text-slate-900 truncate">{a.label}</span>
-                          <span className="text-slate-600 font-tabular shrink-0">
-                            <strong className="text-slate-900">{a.count}</strong>{' '}
-                            <span className="text-slate-400">({a.share}%)</span>
-                          </span>
-                        </div>
-                        <div className="h-2.5 w-full bg-white rounded-[4px] overflow-hidden border border-slate-200/60">
-                          <div
-                            className="h-full rounded-[4px] transition-all duration-300"
-                            style={{
-                              width: `${Math.max(6, a.share)}%`,
-                              backgroundColor: a.color,
-                              opacity: isDimmed ? 0.35 : 1,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </Card>
           </div>
 

@@ -18,6 +18,8 @@ import {
   setActiveCollegeId,
   resolveTenantFromHost,
   applyTenantBrandColors,
+  getCachedTenantInfo,
+  cacheTenantInfo,
 } from '../lib/tenant.ts';
 import { setTenantUseOneIdConfig } from '../lib/useOneIdService.ts';
 
@@ -999,9 +1001,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     cid === 'bethsaida' ? base : `${base}_${cid}`;
 
   const [activeCollegeId, setActiveCollegeIdState] = useState<string>(() => getActiveCollegeId());
-  const [schoolProfile, setSchoolProfileState] = useState<SchoolProfile>(() =>
-    getActiveCollegeId() === 'bethsaida' ? DEFAULT_SCHOOL_PROFILE : NEUTRAL_SCHOOL_PROFILE
-  );
+  const [schoolProfile, setSchoolProfileState] = useState<SchoolProfile>(() => {
+    const cid = getActiveCollegeId();
+    const cached = getCachedTenantInfo(cid === '__resolving__' ? undefined : cid);
+    if (cached && cached.institutionName) {
+      applyTenantBrandColors(cached.primaryColor, cached.sidebarColor);
+      return {
+        ...NEUTRAL_SCHOOL_PROFILE,
+        institutionName: cached.institutionName,
+        institutionAcronym: cached.institutionAcronym || '',
+        institutionType: (cached.institutionType as InstitutionType) || NEUTRAL_SCHOOL_PROFILE.institutionType,
+        subdomain: cached.subdomain || (cid !== '__resolving__' ? cid : ''),
+        customDomain: cached.customDomain ?? null,
+        primaryColor: cached.primaryColor || '#0F7640',
+        sidebarColor: cached.sidebarColor || '#093322',
+        logoUrl: cached.logoUrl || '',
+        activeSession: cached.activeSession || NEUTRAL_SCHOOL_PROFILE.activeSession,
+        activeSemester: cached.activeSemester || NEUTRAL_SCHOOL_PROFILE.activeSemester,
+      };
+    }
+    return cid === 'bethsaida' ? DEFAULT_SCHOOL_PROFILE : NEUTRAL_SCHOOL_PROFILE;
+  });
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const cleanName = (schoolProfile?.institutionName || '').replace(' Ltd', '').trim();
@@ -1270,6 +1290,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       const isBethsaidaTenant = t.college_id === 'bethsaida';
       applyTenantBrandColors(t.primary_color, t.sidebar_color);
+      cacheTenantInfo({
+        collegeId: t.college_id || activeCollegeId,
+        institutionName: t.institution_name,
+        institutionAcronym: t.institution_acronym,
+        institutionType: t.institution_type,
+        subdomain: t.subdomain,
+        customDomain: t.custom_domain,
+        primaryColor: t.primary_color,
+        sidebarColor: t.sidebar_color,
+        logoUrl: t.logo_url,
+        activeSession: t.active_session,
+        activeSemester: t.active_semester,
+      });
       const normalizedType = normalizeInstitutionType(t.institution_type);
       setSchoolProfile((prev) => {
         const base = isBethsaidaTenant ? prev : { ...NEUTRAL_SCHOOL_PROFILE };
