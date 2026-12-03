@@ -26,11 +26,13 @@ import {
   Printer,
   Lock,
 } from 'lucide-react';
-import { Button, Badge, Card, Table } from '@campusone/ui';
+import { Button, Badge, Card, Table, useToast } from '@campusone/ui';
 import { useNavigate } from 'react-router-dom';
 import { PersonAvatar } from '../components/common/PersonAvatar.tsx';
 import { printInstitutionalDocument } from '../utils/documentExport.ts';
 import { OnlineEntranceCbtModal } from '../components/admissions/OnlineEntranceCbtModal.tsx';
+import { UseOneIDButton } from '../components/ui/index.ts';
+import { useOneIdService } from '../lib/useOneIdService.ts';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -45,6 +47,8 @@ export const DashboardView: React.FC = () => {
     recordAudit,
   } = useApp();
   const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [linkedOneIdSession, setLinkedOneIdSession] = useState<{ idNumber?: string } | null>(null);
 
   const [timeframe, setTimeframe] = useState<'30D' | '90D' | 'Session'>('30D');
   const [hoveredBarIndex, setHoveredBarIndex] = useState<number | null>(null);
@@ -249,6 +253,58 @@ export const DashboardView: React.FC = () => {
               </p>
             </Card>
           </div>
+
+          {/* Early UseOneID Identity Linking Banner for Walk-In Applicants */}
+          {useOneIdService.isEnabled() &&
+            !candidateData.oneIdVerified &&
+            !linkedOneIdSession && (
+              <div className="p-4 bg-white border border-emerald-200 rounded-[4px] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-[4px] bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5 text-[var(--brand-primary,#0F7640)]" />
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <span className="text-xs font-bold text-slate-900 block">
+                      Verify &amp; Link Your UseOneID Wallet
+                    </span>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      Link your UseOneID digital identity now for entrance CBT verification and fast admission clearance. Don&apos;t have a wallet yet? Create one in 60 seconds.
+                    </p>
+                  </div>
+                </div>
+                <div className="shrink-0">
+                  <UseOneIDButton
+                    lookupEmail={candidateData.email}
+                    lookupPhone={candidateData.phone}
+                    reuseText="Authorize with 1-Click ID"
+                    firstTimeText="Verify with UseOneID"
+                    onSuccess={(payload) => {
+                      const idNum = payload?.user?.oneIdNumber || payload?.user?.id || 'VERIFIED';
+                      setLinkedOneIdSession({ idNumber: idNum });
+                      updateCandidate(candidateData.id, {
+                        oneIdVerified: true,
+                        oneIdNumber: idNum,
+                      });
+                      recordAudit('APPLICANT_USEONEID_LINKED', 'ADM_CANDIDATE', candidateData.applicationNumber, {
+                        oneIdNumber: idNum,
+                      });
+                      showToast({
+                        type: 'success',
+                        title: 'UseOneID Wallet Linked',
+                        message: 'Your UseOneID digital identity is now verified and linked to your application.',
+                      });
+                    }}
+                    onError={(err) =>
+                      showToast({
+                        type: 'danger',
+                        title: 'UseOneID Verification Failed',
+                        message: err,
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            )}
 
           {/* Real-Time UseOneID Security Freeze Notice (triggered by identity.frozen webhook) */}
           {isIdentityFrozen && (
@@ -579,6 +635,54 @@ export const DashboardView: React.FC = () => {
             </Button>
           </div>
         </div>
+
+        {/* Early UseOneID Identity Linking Banner for Manually Added Students (before exam day) */}
+        {useOneIdService.isEnabled() &&
+          !linkedOneIdSession &&
+          !(persona as any)?.oneIdVerified && (
+            <div className="p-4 bg-white border border-emerald-200 rounded-[4px] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-[4px] bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5 text-[var(--brand-primary,#0F7640)]" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <span className="text-xs font-bold text-slate-900 block">
+                    Verify &amp; Link Your UseOneID Wallet
+                  </span>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Complete your one-time UseOneID verification now so your identity is ready for online exams and official clearances. Don&apos;t have a wallet yet? You&apos;ll create one in 60 seconds.
+                  </p>
+                </div>
+              </div>
+              <div className="shrink-0">
+                <UseOneIDButton
+                  lookupEmail={persona?.email}
+                  lookupPhone={persona?.phone}
+                  reuseText="Authorize with 1-Click ID"
+                  firstTimeText="Verify with UseOneID"
+                  onSuccess={(payload) => {
+                    const idNum = payload?.user?.oneIdNumber || payload?.user?.id || 'VERIFIED';
+                    setLinkedOneIdSession({ idNumber: idNum });
+                    recordAudit('STUDENT_USEONEID_LINKED', 'USER_IDENTITY', studentData.matricNumber, {
+                      oneIdNumber: idNum,
+                    });
+                    showToast({
+                      type: 'success',
+                      title: 'UseOneID Wallet Linked',
+                      message: 'Your UseOneID digital identity is now verified and linked for exams and clearances.',
+                    });
+                  }}
+                  onError={(err) =>
+                    showToast({
+                      type: 'danger',
+                      title: 'UseOneID Verification Failed',
+                      message: err,
+                    })
+                  }
+                />
+              </div>
+            </div>
+          )}
 
         {/* 4 Core Scoped Student Stat Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -470,7 +470,9 @@ export const StudentsView: React.FC = () => {
     email: '',
     phone: '',
     gender: 'Female',
-    programmeCode: 'CHEW',
+    departmentCode: '',
+    programmeCode: '',
+    programmeName: '',
     level: '100 Level',
     country: 'Nigeria',
     stateOfOrigin: 'Oyo',
@@ -478,7 +480,7 @@ export const StudentsView: React.FC = () => {
     homeAddress: '',
     bloodGroup: 'O+',
     genotype: 'AA',
-    hepatitisBStatus: 'VACCINATED',
+    hepatitisBStatus: 'PENDING',
     avatarUrl: '',
   });
 
@@ -717,27 +719,28 @@ export const StudentsView: React.FC = () => {
       return;
     }
 
+    const activeDepts = (departments || []).filter((d) => !d.isArchived);
+    const matchedDept =
+      activeDepts.find((d) => d.code === newStudentForm.departmentCode) ||
+      activeDepts[0];
+    if (!matchedDept) {
+      showToast({
+        type: 'warning',
+        title: 'No Department Selected',
+        message: 'Create a department in Departments first, then select a department and programme.',
+      });
+      return;
+    }
+
     const activeSessionYear = (schoolProfile?.activeSession || '2026/2027').split('/')[0].replace(/\D/g, '') || '2026';
     const nextSerial = Math.floor(100 + Math.random() * 899);
-    const matricNumber = `${newStudentForm.programmeCode}/${activeSessionYear}/0${nextSerial}`;
-
-    const deptMap: Record<string, { dept: string; name: string }> = {
-      CHE: { dept: 'CHE', name: 'Community Health Extension Worker (CHEW)' },
-      CHEW: { dept: 'CHE', name: 'Community Health Extension Worker (CHEW)' },
-      JCHEW: { dept: 'CHE', name: 'Junior Community Health Extension Worker (JCHEW)' },
-      MLT: { dept: 'MLT', name: 'Medical Laboratory Technician (MLT)' },
-      MLA: { dept: 'MLT', name: 'Medical Laboratory Assistant (MLA)' },
-      PHT: { dept: 'PHT', name: 'Pharmacy Technician' },
-      HIM: { dept: 'HIM', name: 'Health Information Management (HIM)' },
-      EHT: { dept: 'EHT', name: 'Environmental Health Technology (EHT)' },
-    };
-
-    const matchedDept = departments.find((d) => d.code === newStudentForm.programmeCode);
-    const progInfo = deptMap[newStudentForm.programmeCode] || (
-      matchedDept
-        ? { dept: matchedDept.code, name: matchedDept.name }
-        : deptMap.CHEW
-    );
+    const deptCode = matchedDept.code;
+    const chosenProgName =
+      newStudentForm.programmeName ||
+      matchedDept.programmes?.[0]?.name ||
+      matchedDept.name;
+    const chosenProgCode = newStudentForm.programmeCode || deptCode;
+    const matricNumber = `${deptCode}/${activeSessionYear}/0${nextSerial}`;
 
     const newStudent: Student = {
       id: `stu-${Date.now().toString().slice(-6)}`,
@@ -750,19 +753,19 @@ export const StudentsView: React.FC = () => {
       stateOfOrigin: newStudentForm.stateOfOrigin,
       lga: newStudentForm.lga || 'Ibadan North',
       homeAddress: newStudentForm.homeAddress.trim() || undefined,
-      departmentCode: progInfo.dept,
-      department: matchedDept?.name || `Department of ${progInfo.name}`,
-      programmeCode: newStudentForm.programmeCode,
-      programme: progInfo.name,
+      departmentCode: deptCode,
+      department: matchedDept.name,
+      programmeCode: chosenProgCode,
+      programme: chosenProgName,
       level: newStudentForm.level as any,
       session: (schoolProfile?.activeSession || '2026/2027').replace(/\s*Academic Session\s*/i, '').trim(),
       bloodGroup: newStudentForm.bloodGroup as any,
       genotype: newStudentForm.genotype as any,
       hepatitisBStatus: newStudentForm.hepatitisBStatus as any,
       clinicalClearance: newStudentForm.hepatitisBStatus === 'VACCINATED' ? 'CLEARED' : 'PENDING',
-      cgpa: 3.50,
+      cgpa: 0,
       academicStanding: 'Good Standing',
-      feesStatus: 'CLEARED',
+      feesStatus: 'OVERDUE',
       status: 'ACTIVE',
       dateEnrolled: new Date().toISOString().split('T')[0],
       avatarUrl: newStudentForm.avatarUrl || undefined,
@@ -2539,8 +2542,8 @@ export const StudentsView: React.FC = () => {
       <Modal
         isOpen={isNewStudentOpen}
         onClose={() => setIsNewStudentOpen(false)}
-        title="Enroll Health Trainee"
-        description="Register an admitted or matriculated student into the college student records."
+        title="Enroll New Student"
+        description="Register an admitted or existing student into your school's student directory."
         size="md"
         footer={
           <div className="flex items-center justify-end gap-2 w-full">
@@ -2585,7 +2588,7 @@ export const StudentsView: React.FC = () => {
             />
           )}
           <PhotoUploadControl
-            label="Trainee Passport Photograph"
+            label="Student Passport Photograph"
             name={newStudentForm.fullName}
             value={newStudentForm.avatarUrl}
             onChange={(url) => setNewStudentForm({ ...newStudentForm, avatarUrl: url })}
@@ -2600,7 +2603,7 @@ export const StudentsView: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="College Email"
+              label="Student Email"
               type="email"
               placeholder="student@school.edu.ng"
               value={newStudentForm.email}
@@ -2651,30 +2654,72 @@ export const StudentsView: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Select
-              label="Academic Programme"
-              options={
-                departments && departments.length > 0
-                  ? departments.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` }))
-                  : [
-                      { value: 'CHEW', label: 'Community Health (CHEW)' },
-                      { value: 'MLT', label: 'Medical Laboratory (MLT)' },
-                    ]
-              }
-              value={newStudentForm.programmeCode}
-              onChange={(val) => setNewStudentForm({ ...newStudentForm, programmeCode: val })}
-            />
-            <Select
-              label="Level"
-              options={(schoolProfile?.academicLevels || ['100 Level', '200 Level', '300 Level']).map((lvl) => ({
-                value: lvl,
-                label: lvl,
-              }))}
-              value={newStudentForm.level}
-              onChange={(val) => setNewStudentForm({ ...newStudentForm, level: val })}
-            />
-          </div>
+          {/* Cascading Academic Department -> Programme -> Level */}
+          {(() => {
+            const activeDepts = (departments || []).filter((d) => !d.isArchived);
+            const selectedDept = activeDepts.find((d) => d.code === newStudentForm.departmentCode);
+            const deptProgrammes = selectedDept
+              ? (selectedDept.programmes && selectedDept.programmes.length > 0
+                  ? selectedDept.programmes
+                  : [{ name: selectedDept.name, duration: 'Full-Time', students: 0 }]
+                ).map((p, idx) => ({
+                  value: `${selectedDept.code}-${idx + 1}`,
+                  label: p.name,
+                }))
+              : [];
+
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Select
+                  label="Academic Department"
+                  placeholder={activeDepts.length > 0 ? 'Select department...' : 'No departments yet'}
+                  options={activeDepts.map((d) => ({
+                    value: d.code,
+                    label: `${d.name} (${d.code})`,
+                  }))}
+                  value={newStudentForm.departmentCode}
+                  onChange={(deptCode) => {
+                    const dept = activeDepts.find((d) => d.code === deptCode);
+                    const firstProg = dept?.programmes?.[0]?.name || dept?.name || '';
+                    setNewStudentForm((prev) => ({
+                      ...prev,
+                      departmentCode: deptCode,
+                      programmeCode: dept ? `${dept.code}-1` : '',
+                      programmeName: firstProg,
+                    }));
+                  }}
+                />
+                <Select
+                  label="Academic Programme"
+                  placeholder={
+                    selectedDept
+                      ? 'Select programme...'
+                      : 'Select department first'
+                  }
+                  disabled={!selectedDept}
+                  options={deptProgrammes}
+                  value={newStudentForm.programmeCode}
+                  onChange={(progCode) => {
+                    const match = deptProgrammes.find((p) => p.value === progCode);
+                    setNewStudentForm((prev) => ({
+                      ...prev,
+                      programmeCode: progCode,
+                      programmeName: match?.label || '',
+                    }));
+                  }}
+                />
+                <Select
+                  label="Level"
+                  options={(schoolProfile?.academicLevels || ['100 Level', '200 Level', '300 Level']).map((lvl) => ({
+                    value: lvl,
+                    label: lvl,
+                  }))}
+                  value={newStudentForm.level}
+                  onChange={(val) => setNewStudentForm({ ...newStudentForm, level: val })}
+                />
+              </div>
+            );
+          })()}
 
           {isHealthCollege && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
