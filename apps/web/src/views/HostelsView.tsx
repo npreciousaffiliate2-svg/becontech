@@ -713,30 +713,39 @@ export const HostelsView: React.FC = () => {
       return;
     }
 
-    const newRef = `HST-2026-00${allocations.length + 15}`;
+    const selectedStudent = sisStudents.find((s: any) => (s.matricNumber || s.id) === newAllocMatric);
+    const activeSession = schoolProfile?.activeSession || `${new Date().getFullYear()}/${new Date().getFullYear() + 1}`;
+    const yearSlug = activeSession.split('/')[0] || String(new Date().getFullYear());
+    const newRef = `HST-${yearSlug}-${String(allocations.length + 1).padStart(4, '0')}`;
     const targetRoom = rooms.find((r) => r.roomCode === newAllocRoomCode);
-    const hallName = targetRoom ? targetRoom.blockName : 'Florence Nightingale Hall';
+    const hallName = targetRoom ? targetRoom.blockName : 'Hostel Hall';
     const blockCode = targetRoom ? targetRoom.blockCode : 'FNH';
+    const isCleared = selectedStudent?.feeStatus === 'PAID' || selectedStudent?.bursaryStatus === 'CLEARED';
+    const studentLevel = selectedStudent?.level || '100L';
+    const studentDept = selectedStudent?.departmentName || selectedStudent?.programme || newAllocProgramme || 'General';
+    const studentPhone = selectedStudent?.phone || '';
 
     const newAlc: BedAllocation = {
-      id: `alc-0${allocations.length + 1}`,
+      id: `alc-${Date.now()}`,
       allocationRef: newRef,
       studentName: newAllocStudentName,
       matricNo: newAllocMatric,
       gender: newAllocGender,
-      department: newAllocProgramme.includes('CHEW') ? 'Community Health' : 'Medical Laboratory Tech',
-      level: '100L',
+      department: studentDept,
+      level: studentLevel,
       blockCode,
       blockName: hallName,
       roomCode: newAllocRoomCode,
       bedSlot: newAllocBedSlot,
       keyTag: newAllocKeyTag,
-      session: '2026/2027 Session',
-      bursaryClearance: 'CLEARED',
-      feeAmountKobo: 4500000,
+      session: `${activeSession} Session`,
+      bursaryClearance: isCleared ? 'CLEARED' : 'PENDING_PAYMENT',
+      feeAmountKobo: targetRoom ? Number((targetRoom as any).feeAmountKobo || 0) : 0,
       allocationDate: new Date().toISOString().split('T')[0],
       status: 'ACTIVE',
-      wardenNotes: 'Bursary hostel levy verified. Official bed space booked.',
+      wardenNotes: isCleared
+        ? 'Bursary hostel levy verified. Official bed space booked.'
+        : 'Bed space allocated; pending bursary fee clearance.',
     };
 
     setAllocations((prev) => [newAlc, ...prev]);
@@ -756,9 +765,9 @@ export const HostelsView: React.FC = () => {
                 bedSlot: newAllocBedSlot,
                 studentName: newAllocStudentName,
                 matricNo: newAllocMatric,
-                programme: newAllocProgramme,
-                level: '100L',
-                phone: '+234 812 000 0000',
+                programme: newAllocProgramme || studentDept,
+                level: studentLevel,
+                phone: studentPhone,
               },
             ],
           };
