@@ -40,9 +40,24 @@ export const Modal: React.FC<ModalProps> = ({
       document.body.style.overflow = 'hidden';
       window.addEventListener('keydown', handleKeyDown);
 
+      // Protect users from accidentally losing unsaved form work inside an open modal on refresh
+      const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+        const modalEl = modalRef.current;
+        if (!modalEl) return;
+        const hasInteractiveForm = Boolean(
+          modalEl.querySelector('form, input:not([type="hidden"]), textarea')
+        );
+        if (hasInteractiveForm) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      };
+      window.addEventListener('beforeunload', handleBeforeUnload);
+
       return () => {
         document.body.style.overflow = prevOverflow === 'hidden' ? '' : prevOverflow;
         window.removeEventListener('keydown', handleKeyDown);
+        window.removeEventListener('beforeunload', handleBeforeUnload);
       };
     } else {
       document.body.style.overflow = '';

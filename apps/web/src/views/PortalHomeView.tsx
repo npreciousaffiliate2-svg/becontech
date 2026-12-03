@@ -62,6 +62,10 @@ export const PortalHomeView: React.FC = () => {
   const heroTitle = (schoolProfile?.portalHeroTitle || '').trim() || `Welcome to ${institutionName} Portal`;
   const heroSubtitle = (schoolProfile?.portalHeroSubtitle || '').trim() || defaultHeroSubtitle;
   const heroBgUrl = (schoolProfile?.portalHeroImageUrl || '').trim() || '/portal-hero.jpg';
+  const isAdmissionsClosed = schoolProfile?.admissionsOpen === false;
+  const contactParts = [schoolProfile?.officialPhone, schoolProfile?.officialEmail].filter(
+    (v) => v && v.trim().length > 0
+  );
   const bannerNoticeText =
     (schoolProfile?.portalBannerText || '').trim() ||
     'Online applications and screening registration are now open.';
@@ -72,33 +76,55 @@ export const PortalHomeView: React.FC = () => {
 
   return (
     <PortalShell onOpenNotices={() => setIsNoticeModalOpen(true)}>
-      {/* Subtle Top Notice Bar */}
-      {showBanner && (
-        <div className="bg-slate-800 text-slate-100 text-xs">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
-            <p className="truncate">
-              <span className="font-semibold text-white mr-2">{sessionYear} Admissions:</span>
-              {bannerNoticeText}
+      {/* Per-School Admissions Closed Banner OR Subtle Top Notice Bar */}
+      {isAdmissionsClosed ? (
+        <div className="bg-amber-950 text-amber-50 border-b border-amber-800/70 text-xs">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p className="leading-relaxed">
+              <span className="font-bold text-amber-200 mr-2">
+                {sessionYear} Admissions Closed:
+              </span>
+              Online admission applications for the {sessionYear} session have been closed.
+              {contactParts.length > 0
+                ? ` You can still reach ${institutionName} on ${contactParts.join(' · ')}.`
+                : ` Please contact ${institutionName} Admissions Office for assistance.`}
             </p>
-            <div className="flex items-center gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsNoticeModalOpen(true)}
-                className="px-2.5 py-1 border border-slate-500 rounded-[4px] text-[11px] font-medium text-white hover:bg-slate-700 transition-colors"
-              >
-                Read more
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowBanner(false)}
-                aria-label="Dismiss notice"
-                className="text-slate-400 hover:text-white transition-colors"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <Link
+              to="/check-admission"
+              className="px-2.5 py-1 border border-amber-400/50 rounded-[4px] text-[11px] font-semibold text-amber-100 hover:bg-amber-900/70 transition-colors shrink-0 self-start sm:self-auto"
+            >
+              Check Admission Status
+            </Link>
           </div>
         </div>
+      ) : (
+        showBanner && (
+          <div className="bg-slate-800 text-slate-100 text-xs">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
+              <p className="truncate">
+                <span className="font-semibold text-white mr-2">{sessionYear} Admissions:</span>
+                {bannerNoticeText}
+              </p>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsNoticeModalOpen(true)}
+                  className="px-2.5 py-1 border border-slate-500 rounded-[4px] text-[11px] font-medium text-white hover:bg-slate-700 transition-colors"
+                >
+                  Read more
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBanner(false)}
+                  aria-label="Dismiss notice"
+                  className="text-slate-400 hover:text-white transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )
       )}
 
       {/* Clean Institutional Hero with School Theme & Editable Background */}

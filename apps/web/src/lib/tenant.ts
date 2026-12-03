@@ -26,6 +26,7 @@ export interface ResolvedTenantInfo {
   activeSession: string;
   activeSemester: string;
   isActive?: boolean;
+  admissionsOpen?: boolean;
   maintenanceMode?: boolean;
   maintenanceTitle?: string | null;
   maintenanceMessage?: string | null;

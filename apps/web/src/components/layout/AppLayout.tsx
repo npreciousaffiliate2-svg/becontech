@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar.tsx';
 import { Topbar } from './Topbar.tsx';
@@ -6,6 +6,7 @@ import { PortalHomeView } from '../../views/PortalHomeView.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { useToast } from '@campusone/ui';
 import { SAVE_ERROR_EVENT } from '../../lib/sharedRecords.ts';
+import { RouteSkeleton } from '../../lib/lazyChunk.tsx';
 import { supabase } from '../../lib/supabase.ts';
 import { ShieldAlert, LogOut, Wrench, RefreshCw, Clock, Phone, Mail, Megaphone, X } from 'lucide-react';
 
@@ -84,7 +85,10 @@ export const AppLayout: React.FC = () => {
 
   // Dynamic Browser Title Bar & Favicon Synchronization
   useEffect(() => {
-    const logoUrl = schoolProfile?.logoUrl || '/BeonTech-Logo.png';
+    const logoUrl =
+      schoolProfile?.faviconUrl ||
+      schoolProfile?.logoUrl ||
+      '/school-logo-placeholder.png';
     // Update all icon link tags in document head
     const iconLinks = document.querySelectorAll("link[rel*='icon']");
     if (iconLinks.length > 0) {
@@ -473,7 +477,9 @@ export const AppLayout: React.FC = () => {
               )}
             </div>
           ) : (
-            <Outlet />
+            <Suspense fallback={<RouteSkeleton />}>
+              <Outlet />
+            </Suspense>
           )}
         </div>
       </main>

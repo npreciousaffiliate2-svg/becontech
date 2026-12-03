@@ -1435,6 +1435,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               websiteUrl: (hostTenant.websiteUrl || '').trim() || (isBethsaidaTenant ? base.websiteUrl : ''),
               activeSession: hostTenant.activeSession || base.activeSession,
               activeSemester: hostTenant.activeSemester || base.activeSemester,
+              admissionsOpen: hostTenant.admissionsOpen ?? base.admissionsOpen,
               maintenanceMode: hostTenant.maintenanceMode ?? false,
               maintenanceTitle: hostTenant.maintenanceTitle || base.maintenanceTitle,
               maintenanceMessage: hostTenant.maintenanceMessage || base.maintenanceMessage,

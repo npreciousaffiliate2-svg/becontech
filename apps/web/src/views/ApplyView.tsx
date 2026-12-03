@@ -549,6 +549,92 @@ export const ApplyView: React.FC = () => {
       </section>
 
       <main className="flex-1 bg-slate-50 py-10 px-4 sm:px-6">
+        {schoolProfile?.admissionsOpen === false ? (
+          <div className="max-w-2xl mx-auto space-y-5">
+            <div className="bg-amber-50 border border-amber-200 rounded-[4px] p-4 text-xs text-amber-950 flex items-start gap-3">
+              <ShieldCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold text-amber-950">
+                  {sessionYear} Admissions Currently Closed
+                </p>
+                <p className="text-amber-900 leading-relaxed">
+                  Online admission applications for the {sessionYear} academic session at{' '}
+                  <strong>{institutionName}</strong> have been closed. Already applied or enrolled? You can still check your admission status or sign in below.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-[4px] p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-slate-900">
+                  Need Assistance? Contact {institutionName}
+                </h2>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Reach out directly to our Admissions Office for late inquiries, next-session dates, or documentation support.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {schoolProfile?.officialPhone && (
+                  <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Admissions Phone
+                    </span>
+                    <a
+                      href={`tel:${schoolProfile.officialPhone}`}
+                      className="font-bold text-slate-900 hover:underline mt-0.5 block"
+                    >
+                      {schoolProfile.officialPhone}
+                    </a>
+                  </div>
+                )}
+                {schoolProfile?.officialEmail && (
+                  <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Official Email
+                    </span>
+                    <a
+                      href={`mailto:${schoolProfile.officialEmail}`}
+                      className="font-bold text-slate-900 hover:underline mt-0.5 block break-all"
+                    >
+                      {schoolProfile.officialEmail}
+                    </a>
+                  </div>
+                )}
+                {schoolProfile?.campusAddress && (
+                  <div className="sm:col-span-2 p-3 rounded-[4px] bg-slate-50 border border-slate-200">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Campus Address
+                    </span>
+                    <span className="font-medium text-slate-800 mt-0.5 block">
+                      {schoolProfile.campusAddress}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
+                <Button
+                  type="button"
+                  size="sm"
+                  style={{ backgroundColor: primaryColor, borderColor: primaryColor }}
+                  className="text-white rounded-[4px]"
+                  onClick={() => navigate('/check-admission')}
+                >
+                  Check Admission Status
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => navigate('/login')}
+                >
+                  Returning Student &amp; Staff Login
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="max-w-3xl mx-auto space-y-5">
           {/* Mandatory UseOneID Identity Verification (hides cleanly once verified) */}
           {!verifiedOneId ? (
@@ -923,6 +1009,7 @@ export const ApplyView: React.FC = () => {
             </div>
           </section>
         </form>
+        )}
 
         {/* Post-Submission Application Slip Modal */}
         <Modal

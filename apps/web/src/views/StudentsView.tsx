@@ -99,13 +99,19 @@ const Barcode: React.FC<{ value: string; className?: string }> = ({ className = 
 export const StudentsView: React.FC = () => {
   const { isDense, recordAudit, schoolProfile, departments, candidates, receipts, session, persona, resolveAvatarUrl, registerPersonAvatar } = useApp();
   const isStudent = session.activeRole === 'STU' || session.activeRole === 'SPON';
+  const isHealthCollege = schoolProfile?.institutionType === 'HEALTH_COLLEGE';
   const studentMatric = persona?.matricNumber || 'CHE/2026/0014';
   const { showToast } = useToast();
   const { tab: routeTab } = useParams();
   const navigate = useNavigate();
 
   // Industry-standard page routing
-  const activeTab = routeTab === 'id-cards' ? 'id_cards' : (routeTab || 'directory');
+  const activeTab =
+    routeTab === 'id-cards'
+      ? 'id_cards'
+      : routeTab === 'clinical' && !isHealthCollege
+      ? 'directory'
+      : routeTab || 'directory';
 
   const handleTabChange = (id: string) => {
     if (id === 'directory') {
@@ -888,24 +894,28 @@ export const StudentsView: React.FC = () => {
         </div>
       ),
     },
-    {
-      key: 'clinicalHealth',
-      header: 'Clinical Health / Serology',
-      render: (s: Student) => (
-        <div className="whitespace-nowrap text-xs">
-          <span className="font-bold text-slate-900">{s.bloodGroup}</span>
-          <span className="text-slate-400 mx-1">•</span>
-          <span className="font-bold text-slate-800">{s.genotype}</span>
-          <Badge
-            size="sm"
-            variant={s.hepatitisBStatus === 'VACCINATED' ? 'success' : 'warning'}
-            className="ml-2"
-          >
-            HepB: {s.hepatitisBStatus === 'VACCINATED' ? 'Vaccinated' : 'Pending'}
-          </Badge>
-        </div>
-      ),
-    },
+    ...(isHealthCollege
+      ? [
+          {
+            key: 'clinicalHealth',
+            header: 'Clinical Health / Serology',
+            render: (s: Student) => (
+              <div className="whitespace-nowrap text-xs">
+                <span className="font-bold text-slate-900">{s.bloodGroup}</span>
+                <span className="text-slate-400 mx-1">•</span>
+                <span className="font-bold text-slate-800">{s.genotype}</span>
+                <Badge
+                  size="sm"
+                  variant={s.hepatitisBStatus === 'VACCINATED' ? 'success' : 'warning'}
+                  className="ml-2"
+                >
+                  HepB: {s.hepatitisBStatus === 'VACCINATED' ? 'Vaccinated' : 'Pending'}
+                </Badge>
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'cgpa',
       header: 'CGPA',
@@ -1194,7 +1204,7 @@ export const StudentsView: React.FC = () => {
                 { id: 'directory', label: 'Student Directory' },
                 { id: 'lifecycle', label: 'Status Lifecycle' },
                 { id: 'id_cards', label: 'Student ID Cards' },
-                { id: 'clinical', label: 'Clinical Clearance' },
+                ...(isHealthCollege ? [{ id: 'clinical', label: 'Clinical Clearance' }] : []),
               ]
         }
         activeTab={activeTab}
@@ -1965,34 +1975,36 @@ export const StudentsView: React.FC = () => {
               </div>
             </div>
 
-            {/* Clinical Health & Serology */}
-            <div className="space-y-2">
-              <span className="font-bold text-slate-900 text-xs uppercase tracking-wider block">
-                Clinical Health & Serology Profile
-              </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 bg-white border border-slate-200 rounded-[4px]">
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Blood Group</span>
-                  <span className="font-bold text-slate-900">{selectedStudent.bloodGroup}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Genotype</span>
-                  <span className="font-bold text-slate-900">{selectedStudent.genotype}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Hepatitis B</span>
-                  <Badge variant={selectedStudent.hepatitisBStatus === 'VACCINATED' ? 'success' : 'warning'} size="sm">
-                    {selectedStudent.hepatitisBStatus}
-                  </Badge>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Clinical Clearance</span>
-                  <Badge variant={selectedStudent.clinicalClearance === 'CLEARED' ? 'success' : 'danger'} size="sm">
-                    {selectedStudent.clinicalClearance}
-                  </Badge>
+            {/* Clinical Health & Serology (Health Colleges only) */}
+            {isHealthCollege && (
+              <div className="space-y-2">
+                <span className="font-bold text-slate-900 text-xs uppercase tracking-wider block">
+                  Clinical Health & Serology Profile
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 bg-white border border-slate-200 rounded-[4px]">
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Blood Group</span>
+                    <span className="font-bold text-slate-900">{selectedStudent.bloodGroup}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Genotype</span>
+                    <span className="font-bold text-slate-900">{selectedStudent.genotype}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Hepatitis B</span>
+                    <Badge variant={selectedStudent.hepatitisBStatus === 'VACCINATED' ? 'success' : 'warning'} size="sm">
+                      {selectedStudent.hepatitisBStatus}
+                    </Badge>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Clinical Clearance</span>
+                    <Badge variant={selectedStudent.clinicalClearance === 'CLEARED' ? 'success' : 'danger'} size="sm">
+                      {selectedStudent.clinicalClearance}
+                    </Badge>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Academic Journey & Progression Tracker */}
             <div className="space-y-2">
@@ -2173,57 +2185,61 @@ export const StudentsView: React.FC = () => {
                 onChange={(val) => setEditingStudent({ ...editingStudent, feesStatus: val as any })}
               />
 
-              <Select
-                label="Clinical Clearance"
-                options={[
-                  { value: 'CLEARED', label: 'Cleared for Hospital Rotation' },
-                  { value: 'PENDING', label: 'Pending Serology Screening' },
-                  { value: 'DEFERRED', label: 'Deferred / Retest Required' },
-                ]}
-                value={editingStudent.clinicalClearance}
-                onChange={(val) => setEditingStudent({ ...editingStudent, clinicalClearance: val as any })}
-              />
+              {isHealthCollege && (
+                <Select
+                  label="Clinical Clearance"
+                  options={[
+                    { value: 'CLEARED', label: 'Cleared for Hospital Rotation' },
+                    { value: 'PENDING', label: 'Pending Serology Screening' },
+                    { value: 'DEFERRED', label: 'Deferred / Retest Required' },
+                  ]}
+                  value={editingStudent.clinicalClearance}
+                  onChange={(val) => setEditingStudent({ ...editingStudent, clinicalClearance: val as any })}
+                />
+              )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Select
-                label="Blood Group"
-                options={[
-                  { value: 'O+', label: 'O+' },
-                  { value: 'A+', label: 'A+' },
-                  { value: 'B+', label: 'B+' },
-                  { value: 'AB+', label: 'AB+' },
-                  { value: 'O-', label: 'O-' },
-                  { value: 'A-', label: 'A-' },
-                  { value: 'B-', label: 'B-' },
-                  { value: 'AB-', label: 'AB-' },
-                ]}
-                value={editingStudent.bloodGroup}
-                onChange={(val) => setEditingStudent({ ...editingStudent, bloodGroup: val as any })}
-              />
+            {isHealthCollege && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Select
+                  label="Blood Group"
+                  options={[
+                    { value: 'O+', label: 'O+' },
+                    { value: 'A+', label: 'A+' },
+                    { value: 'B+', label: 'B+' },
+                    { value: 'AB+', label: 'AB+' },
+                    { value: 'O-', label: 'O-' },
+                    { value: 'A-', label: 'A-' },
+                    { value: 'B-', label: 'B-' },
+                    { value: 'AB-', label: 'AB-' },
+                  ]}
+                  value={editingStudent.bloodGroup}
+                  onChange={(val) => setEditingStudent({ ...editingStudent, bloodGroup: val as any })}
+                />
 
-              <Select
-                label="Genotype"
-                options={[
-                  { value: 'AA', label: 'AA' },
-                  { value: 'AS', label: 'AS' },
-                  { value: 'SS', label: 'SS' },
-                  { value: 'AC', label: 'AC' },
-                ]}
-                value={editingStudent.genotype}
-                onChange={(val) => setEditingStudent({ ...editingStudent, genotype: val as any })}
-              />
+                <Select
+                  label="Genotype"
+                  options={[
+                    { value: 'AA', label: 'AA' },
+                    { value: 'AS', label: 'AS' },
+                    { value: 'SS', label: 'SS' },
+                    { value: 'AC', label: 'AC' },
+                  ]}
+                  value={editingStudent.genotype}
+                  onChange={(val) => setEditingStudent({ ...editingStudent, genotype: val as any })}
+                />
 
-              <Select
-                label="Hepatitis B Vaccination"
-                options={[
-                  { value: 'VACCINATED', label: 'Vaccinated (HBsAg Negative)' },
-                  { value: 'PENDING', label: 'Pending Vaccination' },
-                ]}
-                value={editingStudent.hepatitisBStatus}
-                onChange={(val) => setEditingStudent({ ...editingStudent, hepatitisBStatus: val as any })}
-              />
-            </div>
+                <Select
+                  label="Hepatitis B Vaccination"
+                  options={[
+                    { value: 'VACCINATED', label: 'Vaccinated (HBsAg Negative)' },
+                    { value: 'PENDING', label: 'Pending Vaccination' },
+                  ]}
+                  value={editingStudent.hepatitisBStatus}
+                  onChange={(val) => setEditingStudent({ ...editingStudent, hepatitisBStatus: val as any })}
+                />
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
               <Button
@@ -2660,40 +2676,42 @@ export const StudentsView: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Select
-              label="Blood Group"
-              options={[
-                { value: 'O+', label: 'O+' },
-                { value: 'A+', label: 'A+' },
-                { value: 'B+', label: 'B+' },
-                { value: 'AB+', label: 'AB+' },
-                { value: 'O-', label: 'O-' },
-                { value: 'A-', label: 'A-' },
-              ]}
-              value={newStudentForm.bloodGroup}
-              onChange={(val) => setNewStudentForm({ ...newStudentForm, bloodGroup: val })}
-            />
-            <Select
-              label="Genotype"
-              options={[
-                { value: 'AA', label: 'AA' },
-                { value: 'AS', label: 'AS' },
-                { value: 'AC', label: 'AC' },
-              ]}
-              value={newStudentForm.genotype}
-              onChange={(val) => setNewStudentForm({ ...newStudentForm, genotype: val })}
-            />
-            <Select
-              label="Hepatitis B"
-              options={[
-                { value: 'VACCINATED', label: 'Vaccinated' },
-                { value: 'PENDING', label: 'Pending' },
-              ]}
-              value={newStudentForm.hepatitisBStatus}
-              onChange={(val) => setNewStudentForm({ ...newStudentForm, hepatitisBStatus: val })}
-            />
-          </div>
+          {isHealthCollege && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Select
+                label="Blood Group"
+                options={[
+                  { value: 'O+', label: 'O+' },
+                  { value: 'A+', label: 'A+' },
+                  { value: 'B+', label: 'B+' },
+                  { value: 'AB+', label: 'AB+' },
+                  { value: 'O-', label: 'O-' },
+                  { value: 'A-', label: 'A-' },
+                ]}
+                value={newStudentForm.bloodGroup}
+                onChange={(val) => setNewStudentForm({ ...newStudentForm, bloodGroup: val })}
+              />
+              <Select
+                label="Genotype"
+                options={[
+                  { value: 'AA', label: 'AA' },
+                  { value: 'AS', label: 'AS' },
+                  { value: 'AC', label: 'AC' },
+                ]}
+                value={newStudentForm.genotype}
+                onChange={(val) => setNewStudentForm({ ...newStudentForm, genotype: val })}
+              />
+              <Select
+                label="Hepatitis B"
+                options={[
+                  { value: 'VACCINATED', label: 'Vaccinated' },
+                  { value: 'PENDING', label: 'Pending' },
+                ]}
+                value={newStudentForm.hepatitisBStatus}
+                onChange={(val) => setNewStudentForm({ ...newStudentForm, hepatitisBStatus: val })}
+              />
+            </div>
+          )}
 
           {/* 1-Step Student Portal Login Provisioning */}
           <div className="p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-[4px] space-y-3">
