@@ -140,13 +140,14 @@ export const ClinicalPostingsView: React.FC = () => {
 
   // New Placement Allocation Modal
   const [isAddAllocationOpen, setIsAddAllocationOpen] = useState(false);
-  const [newAllocMatric, setNewAllocMatric] = useState('CHE/2026/0014');
-  const [newAllocStudentName, setNewAllocStudentName] = useState('Blessing Adeyemi');
-  const [newAllocDept, setNewAllocDept] = useState('Community Health');
-  const [newAllocSiteId, setNewAllocSiteId] = useState('site-01');
-  const [newAllocUnit, setNewAllocUnit] = useState('Community Ward & Outpatient Clinic');
-  const [newAllocStart, setNewAllocStart] = useState('2026-11-20');
-  const [newAllocEnd, setNewAllocEnd] = useState('2027-01-20');
+  const [sisStudents] = useSharedRecords<any>('sis.students', []);
+  const [newAllocMatric, setNewAllocMatric] = useState('');
+  const [newAllocStudentName, setNewAllocStudentName] = useState('');
+  const [newAllocDept, setNewAllocDept] = useState('');
+  const [newAllocSiteId, setNewAllocSiteId] = useState('');
+  const [newAllocUnit, setNewAllocUnit] = useState('');
+  const [newAllocStart, setNewAllocStart] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newAllocEnd, setNewAllocEnd] = useState('');
 
   /* ─── NEW SITE FORM STATE ─── */
   const [newSiteName, setNewSiteName] = useState('');
@@ -1744,22 +1745,21 @@ export const ClinicalPostingsView: React.FC = () => {
       >
         <form onSubmit={handleCreateAllocation} className="space-y-4 text-xs font-sans">
           <Select
-            label="Select Trainee from Roster (Search by Name or Matric)"
-            placeholder="Search & select trainee to auto-fill..."
+            label="Select Enrolled Student from SIS (Search by Name or Matric)"
+            placeholder={sisStudents.length > 0 ? 'Search & select student to auto-fill...' : 'No enrolled students yet'}
             options={Array.from(
               new Map(
                 [
+                  ...sisStudents.map((s: any) => ({
+                    matric: s.matricNumber || s.id,
+                    name: s.fullName || s.name || 'Student',
+                    dept: s.departmentName || s.programme || '',
+                  })),
                   ...allocations.map((a) => ({
                     matric: a.matricNumber,
                     name: a.studentName,
                     dept: a.departmentName,
                   })),
-                  { matric: 'CHE/2026/0014', name: 'Blessing Adeyemi', dept: 'Community Health Department' },
-                  { matric: 'DHT/2026/0029', name: 'Emmanuel Chukwuma', dept: 'Dental Health Department' },
-                  { matric: 'PHT/2026/0009', name: 'Khadijat Sani', dept: 'Pharmacy Technician Department' },
-                  { matric: 'HIM/2026/0004', name: 'David Adeleke', dept: 'Health Information Management Department' },
-                  { matric: 'EHT/2026/0002', name: 'Fatima Ibrahim', dept: 'Environmental Health Department' },
-                  { matric: 'HTD/2026/0061', name: 'Zainab Bello', dept: 'Health Technician Department' },
                 ].map((item) => [item.matric, item])
               ).values()
             ).map((item) => ({
@@ -1769,24 +1769,18 @@ export const ClinicalPostingsView: React.FC = () => {
             }))}
             value={newAllocMatric}
             onChange={(matricVal) => {
-              const allKnown = [
-                ...allocations.map((a) => ({
-                  matric: a.matricNumber,
-                  name: a.studentName,
-                  dept: a.departmentName,
-                })),
-                { matric: 'CHE/2026/0014', name: 'Blessing Adeyemi', dept: 'Community Health Department' },
-                { matric: 'DHT/2026/0029', name: 'Emmanuel Chukwuma', dept: 'Dental Health Department' },
-                { matric: 'PHT/2026/0009', name: 'Khadijat Sani', dept: 'Pharmacy Technician Department' },
-                { matric: 'HIM/2026/0004', name: 'David Adeleke', dept: 'Health Information Management Department' },
-                { matric: 'EHT/2026/0002', name: 'Fatima Ibrahim', dept: 'Environmental Health Department' },
-                { matric: 'HTD/2026/0061', name: 'Zainab Bello', dept: 'Health Technician Department' },
-              ];
-              const found = allKnown.find((x) => x.matric === matricVal);
-              if (found) {
-                setNewAllocMatric(found.matric);
-                setNewAllocStudentName(found.name);
-                setNewAllocDept(found.dept);
+              const fromSis = sisStudents.find((s: any) => (s.matricNumber || s.id) === matricVal);
+              if (fromSis) {
+                setNewAllocMatric(fromSis.matricNumber || fromSis.id);
+                setNewAllocStudentName(fromSis.fullName || fromSis.name || '');
+                setNewAllocDept(fromSis.departmentName || fromSis.programme || '');
+                return;
+              }
+              const fromAlloc = allocations.find((a) => a.matricNumber === matricVal);
+              if (fromAlloc) {
+                setNewAllocMatric(fromAlloc.matricNumber);
+                setNewAllocStudentName(fromAlloc.studentName);
+                setNewAllocDept(fromAlloc.departmentName);
               }
             }}
           />

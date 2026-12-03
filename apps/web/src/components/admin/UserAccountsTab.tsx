@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { UserPlus, ShieldOff, RefreshCw, CheckCircle2, Search, LogIn } from 'lucide-react';
+import { UserPlus, ShieldOff, RefreshCw, CheckCircle2, Search, LogIn, KeyRound } from 'lucide-react';
 import { Card, Button, Table, Badge, Modal, Input, Select, useToast } from '@campusone/ui';
 import { supabase } from '../../lib/supabase.ts';
 import { useApp } from '../../context/AppContext.tsx';
@@ -61,6 +61,56 @@ export const UserAccountsTab: React.FC = () => {
   const [offboardTarget, setOffboardTarget] = useState<ManagedUserRow | null>(null);
   const [offboardStatus, setOffboardStatus] = useState<'EXITED' | 'SUSPENDED'>('EXITED');
   const [offboardReason, setOffboardReason] = useState('');
+  const [resettingEmail, setResettingEmail] = useState<string | null>(null);
+
+  const handleTriggerPasswordReset = async (target: ManagedUserRow) => {
+    const email = (target.email || '').trim().toLowerCase();
+    if (!email) return;
+    setResettingEmail(email);
+    try {
+      const redirectTo = `${window.location.origin}/login`;
+      const supabaseUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || 'https://fkurdkmokuvifgzrdlvm.supabase.co').replace(/\/$/, '');
+      const anonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
+      const fnRes = await fetch(`${supabaseUrl}/functions/v1/tenant-integrations?action=school-password-reset`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(anonKey ? { apikey: anonKey, Authorization: `Bearer ${anonKey}` } : {}),
+        },
+        body: JSON.stringify({
+          action: 'school-password-reset',
+          email,
+          collegeId: activeCollegeId,
+          redirectTo,
+        }),
+      });
+      const fnJson = await fnRes.json().catch(() => null);
+      if (fnRes.ok && fnJson?.data?.sentViaSchoolEmail) {
+        showToast({
+          type: 'success',
+          title: 'Password Reset Email Sent',
+          message: `A branded password reset link has been emailed to ${target.full_name || email} (${email}).`,
+        });
+        return;
+      }
+      // Fallback to Supabase built-in recovery email if school Resend is not yet configured
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw error;
+      showToast({
+        type: 'success',
+        title: 'Password Reset Email Sent',
+        message: `A password recovery link has been dispatched to ${email}.`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Reset Dispatch Failed',
+        message: err?.message || 'Could not send password reset email. Ensure the user has an active login account.',
+      });
+    } finally {
+      setResettingEmail(null);
+    }
+  };
 
   const getBearerHeader = async () => {
     const { data } = await supabase.auth.getSession();
@@ -363,6 +413,18 @@ export const UserAccountsTab: React.FC = () => {
                   const st = String(u.status || 'ACTIVE').toUpperCase();
                   return (
                     <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      {st === 'ACTIVE' && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={<KeyRound className="w-3.5 h-3.5" />}
+                          isLoading={resettingEmail === u.email.toLowerCase()}
+                          onClick={() => void handleTriggerPasswordReset(u)}
+                          title="Send Password Reset Email"
+                        >
+                          Reset Password
+                        </Button>
+                      )}
                       {st === 'ACTIVE' &&
                         canImpersonate &&
                         u.role !== 'SADMIN' &&

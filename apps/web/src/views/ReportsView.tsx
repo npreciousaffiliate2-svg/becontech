@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
@@ -110,116 +110,55 @@ export const ReportsView: React.FC = () => {
   const [builderFormat, setBuilderFormat] = useState('EXCEL');
   const [isCustomReportGenerated, setIsCustomReportGenerated] = useState(false);
 
-  /* ─── DATA: STATUTORY ACCREDITATION DOSSIERS ─── */
-  const [accreditations] = useSharedRecords<CouncilAccreditationItem>('reports.accreditation', []);
+  /* ─── DATA: STATUTORY ACCREDITATION DOSSIERS (ONE BRAIN — DERIVED FROM REGISTRY PROGRAMMES) ─── */
+  const [savedAccreditations] = useSharedRecords<CouncilAccreditationItem>('reports.accreditation', []);
+  const [registryProgrammes] = useSharedRecords<any>('registry.programmes', []);
+  const [sisStudents] = useSharedRecords<any>('sis.students', []);
 
-  /* ─── DATA: CANDIDATE NOMINAL ROSTER ─── */
-  const [rosterCandidates] = useSharedRecords<CandidateRosterItem>('reports.rosters', [
-    {
-      id: 'cnd-01',
-      matricNo: 'CHE/2026/0014',
-      fullName: 'Blessing Adeyemi',
-      departmentCode: 'CHE',
-      departmentName: 'Community Health (CHEW)',
-      level: '200L',
-      cgpa: '3.84',
-      feeClearanceStatus: 'CLEARED',
-      logbookStatus: 'VERIFIED',
-      councilIndexNo: 'CHPRBN/IND/2026/0891',
-      boardEligibility: 'QUALIFIED',
-    },
-    {
-      id: 'cnd-02',
-      matricNo: 'CHE/2026/0015',
-      fullName: 'Oluwaseun Bakare',
-      departmentCode: 'CHE',
-      departmentName: 'Community Health (CHEW)',
-      level: '200L',
-      cgpa: '3.42',
-      feeClearanceStatus: 'CLEARED',
-      logbookStatus: 'VERIFIED',
-      councilIndexNo: 'CHPRBN/IND/2026/0892',
-      boardEligibility: 'QUALIFIED',
-    },
-    {
-      id: 'cnd-03',
-      matricNo: 'CHE/2026/0016',
-      fullName: 'Fatima Ibrahim',
-      departmentCode: 'CHE',
-      departmentName: 'Community Health (CHEW)',
-      level: '200L',
-      cgpa: '3.91',
-      feeClearanceStatus: 'CLEARED',
-      logbookStatus: 'VERIFIED',
-      councilIndexNo: 'CHPRBN/IND/2026/0893',
-      boardEligibility: 'QUALIFIED',
-    },
-    {
-      id: 'cnd-04',
-      matricNo: 'CHE/2026/0017',
-      fullName: 'Chinedu Eze',
-      departmentCode: 'CHE',
-      departmentName: 'Community Health (CHEW)',
-      level: '200L',
-      cgpa: '2.15',
-      feeClearanceStatus: 'PENDING',
-      logbookStatus: 'VERIFIED',
-      councilIndexNo: 'CHPRBN/IND/2026/0894',
-      boardEligibility: 'BARRED',
-    },
-    {
-      id: 'cnd-05',
-      matricNo: 'MLT/2026/0009',
-      fullName: 'Tunde Olatunji',
-      departmentCode: 'MLT',
-      departmentName: 'Medical Laboratory Tech',
-      level: '200L',
-      cgpa: '3.75',
-      feeClearanceStatus: 'CLEARED',
-      logbookStatus: 'VERIFIED',
-      councilIndexNo: 'MLSCN/IND/2026/0412',
-      boardEligibility: 'QUALIFIED',
-    },
-    {
-      id: 'cnd-06',
-      matricNo: 'MLT/2026/0010',
-      fullName: 'Halima Yusuf',
-      departmentCode: 'MLT',
-      departmentName: 'Medical Laboratory Tech',
-      level: '200L',
-      cgpa: '3.60',
-      feeClearanceStatus: 'CLEARED',
-      logbookStatus: 'VERIFIED',
-      councilIndexNo: 'MLSCN/IND/2026/0413',
-      boardEligibility: 'QUALIFIED',
-    },
-    {
-      id: 'cnd-07',
-      matricNo: 'PHT/2026/0022',
-      fullName: 'Ifeanyi Okoro',
-      departmentCode: 'PHT',
-      departmentName: 'Pharmacy Technician',
-      level: '200L',
-      cgpa: '3.20',
-      feeClearanceStatus: 'CLEARED',
-      logbookStatus: 'VERIFIED',
-      councilIndexNo: 'PCN/IND/2026/0188',
-      boardEligibility: 'QUALIFIED',
-    },
-    {
-      id: 'cnd-08',
-      matricNo: 'HIM/2026/0005',
-      fullName: 'Rukayat Sanusi',
-      departmentCode: 'HIM',
-      departmentName: 'Health Information Mgmt',
-      level: '200L',
-      cgpa: '3.68',
-      feeClearanceStatus: 'CLEARED',
-      logbookStatus: 'VERIFIED',
-      councilIndexNo: 'HRORBN/IND/2026/0091',
-      boardEligibility: 'QUALIFIED',
-    },
-  ]);
+  const accreditations: CouncilAccreditationItem[] = useMemo(() => {
+    if (savedAccreditations.length > 0) return savedAccreditations;
+    const validCouncils = new Set(['NBTE', 'CHPRBN', 'MLSCN', 'PCN', 'HRORBN', 'EHORECON']);
+    return (registryProgrammes || []).map((p: any, idx: number) => {
+      const rawCouncil = String(p.regulatoryBody || 'NBTE').toUpperCase();
+      const councilCode = (validCouncils.has(rawCouncil) ? rawCouncil : 'NBTE') as CouncilAccreditationItem['councilCode'];
+      const status: AccreditationStatus =
+        p.status === 'Provisional' || p.status === 'Interim / Pending'
+          ? 'INTERIM_ACCREDITATION'
+          : 'FULL_ACCREDITATION';
+      return {
+        id: p.id || `acc-${idx + 1}`,
+        councilCode,
+        councilName: p.regulatoryBody || 'Institutional Academic Board',
+        programmesCovered: p.name || 'Programme',
+        status,
+        inspectionScore: 100,
+        accreditedDate: '—',
+        expiryDate: '—',
+        statutoryQuota: Number(p.boardQuota || 100),
+        approvedLabs: [],
+        chiefInspector: 'Academic Registry',
+      };
+    });
+  }, [savedAccreditations, registryProgrammes]);
+
+  /* ─── DATA: CANDIDATE NOMINAL ROSTER (ONE BRAIN — DERIVED FROM SIS STUDENTS) ─── */
+  const [savedRosterCandidates] = useSharedRecords<CandidateRosterItem>('reports.rosters', []);
+  const rosterCandidates: CandidateRosterItem[] = useMemo(() => {
+    if (savedRosterCandidates.length > 0) return savedRosterCandidates;
+    return (sisStudents || []).map((s: any, idx: number) => ({
+      id: s.id || `cnd-${idx + 1}`,
+      matricNo: s.matricNumber || s.id || '—',
+      fullName: s.fullName || s.name || 'Student',
+      departmentCode: (s.departmentCode || 'CHE') as CandidateRosterItem['departmentCode'],
+      departmentName: s.programme || s.departmentName || 'General',
+      level: s.level || '100L',
+      cgpa: s.cgpa ? String(s.cgpa) : '0.00',
+      feeClearanceStatus: s.feeStatus === 'PAID' ? 'CLEARED' : 'PENDING',
+      logbookStatus: s.clinicalClearance === 'CLEARED' ? 'VERIFIED' : 'PENDING',
+      councilIndexNo: s.councilIndexNo || 'Pending',
+      boardEligibility: s.feeStatus === 'PAID' ? 'QUALIFIED' : 'BARRED',
+    }));
+  }, [savedRosterCandidates, sisStudents]);
 
   /* ─── DATA: STANDARD REPORTS REPOSITORY ─── */
   const [standardReports] = useSharedRecords<StandardReportItem>('reports.standard', [

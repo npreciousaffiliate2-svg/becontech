@@ -146,6 +146,8 @@ export const HostelsView: React.FC = () => {
   };
 
   /* ─── INITIAL STATE DATA ─── */
+  /* ─── DATA: HOSTEL ROOMS & SIS STUDENTS (ONE BRAIN) ─── */
+  const [sisStudents] = useSharedRecords<any>('sis.students', []);
   const [rooms, setRooms] = useSharedRecords<HostelRoom>('hostels.rooms', [
     {
       id: 'rm-01',
@@ -1839,62 +1841,67 @@ export const HostelsView: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <label className="font-bold text-slate-900 block">Candidate Trainee (Matric & Name):</label>
+            <label className="font-bold text-slate-900 block">Enrolled Student (Matric & Name):</label>
             <Select
               value={newAllocMatric}
+              placeholder={sisStudents.length > 0 ? 'Select an enrolled student...' : 'No enrolled students found in SIS'}
               onChange={(val) => {
                 setNewAllocMatric(val);
-                if (val === 'CHE/2026/0142') {
-                  setNewAllocStudentName('Amina Yusuf');
-                  setNewAllocGender('FEMALE');
-                  setNewAllocProgramme('Community Health Extension Worker (CHEW)');
-                  setNewAllocRoomCode('FNH-102');
-                  setNewAllocBedSlot('Bed D');
-                  setNewAllocKeyTag('KEY-FNH-102-D');
-                } else if (val === 'MLT/2026/0143') {
-                  setNewAllocStudentName('David Adeleke');
-                  setNewAllocGender('MALE');
-                  setNewAllocProgramme('Medical Laboratory Technician (MLT)');
-                  setNewAllocRoomCode('SAF-102');
-                  setNewAllocBedSlot('Bed B');
-                  setNewAllocKeyTag('KEY-SAF-102-B');
-                } else {
-                  setNewAllocStudentName('Zainab Bello');
-                  setNewAllocGender('FEMALE');
-                  setNewAllocProgramme('Pharmacy Technician');
-                  setNewAllocRoomCode('MSH-201');
-                  setNewAllocBedSlot('Bed C');
-                  setNewAllocKeyTag('KEY-MSH-201-C');
+                const st = sisStudents.find((s: any) => (s.matricNumber || s.id) === val);
+                if (st) {
+                  setNewAllocStudentName(st.fullName || st.name || '');
+                  setNewAllocGender(String(st.gender || 'FEMALE').toUpperCase() === 'MALE' ? 'MALE' : 'FEMALE');
+                  setNewAllocProgramme(st.programme || st.departmentName || '');
                 }
               }}
-              options={[
-                { value: 'CHE/2026/0142', label: 'CHE/2026/0142 — Amina Yusuf (Community Health)' },
-                { value: 'MLT/2026/0143', label: 'MLT/2026/0143 — David Adeleke (Medical Laboratory)' },
-                { value: 'PHT/2026/0018', label: 'PHT/2026/0018 — Zainab Bello (Pharmacy Tech)' },
-              ]}
+              options={sisStudents.map((s: any) => ({
+                value: s.matricNumber || s.id,
+                label: `${s.matricNumber || s.id} — ${s.fullName || s.name || 'Student'}${s.programme ? ` (${s.programme})` : ''}`,
+              }))}
             />
           </div>
 
-          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-[4px] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#13A348]" />
-              <span className="font-semibold text-emerald-800">Hostel Fee Clearance Status:</span>
-            </div>
-            <span className="font-bold text-[#13A348]">CLEARED (₦45,000 Verified)</span>
-          </div>
+          {(() => {
+            const selectedSt = sisStudents.find((s: any) => (s.matricNumber || s.id) === newAllocMatric);
+            const isCleared = selectedSt?.feeStatus === 'PAID' || selectedSt?.bursaryStatus === 'CLEARED';
+            return (
+              <div
+                className={`p-3 rounded-[4px] border flex items-center justify-between ${
+                  isCleared
+                    ? 'bg-emerald-50 border-emerald-200'
+                    : 'bg-amber-50 border-amber-200'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className={`w-4 h-4 ${isCleared ? 'text-[#13A348]' : 'text-amber-600'}`} />
+                  <span className={`font-semibold ${isCleared ? 'text-emerald-800' : 'text-amber-800'}`}>
+                    Bursary Clearance Status:
+                  </span>
+                </div>
+                <span className={`font-bold ${isCleared ? 'text-[#13A348]' : 'text-amber-700'}`}>
+                  {!selectedSt ? 'Select a student' : isCleared ? 'CLEARED' : 'PENDING BURSARY CHECK'}
+                </span>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="font-bold text-slate-900 block">Target Room Code:</label>
               <Select
                 value={newAllocRoomCode}
-                onChange={(val) => setNewAllocRoomCode(val)}
-                options={[
-                  { value: 'FNH-102', label: 'FNH-102 — Florence Nightingale (1 Available)' },
-                  { value: 'MSH-201', label: 'MSH-201 — Mary Seacole (2 Available)' },
-                  { value: 'SAF-102', label: 'SAF-102 — Sir Alex Fleming (3 Available)' },
-                  { value: 'AKH-201', label: 'AKH-201 — Aminu Kano (1 Available)' },
-                ]}
+                placeholder={rooms.length > 0 ? 'Select room...' : 'Add a hostel room first'}
+                onChange={(val) => {
+                  setNewAllocRoomCode(val);
+                  setNewAllocKeyTag(`KEY-${val}-${(newAllocBedSlot || 'A').replace(/\s+/g, '')}`);
+                }}
+                options={rooms.map((r) => {
+                  const avail = Math.max(0, (r.capacity || 0) - (r.occupied || 0));
+                  return {
+                    value: r.roomCode,
+                    label: `${r.roomCode} — ${r.blockName} (${avail} Available)`,
+                  };
+                })}
               />
             </div>
             <div className="space-y-1.5">

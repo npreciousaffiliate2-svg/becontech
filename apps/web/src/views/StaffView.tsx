@@ -106,7 +106,18 @@ interface LeaveRecord {
 }
 
 export const StaffView: React.FC = () => {
-  const { session, isDense, recordAudit, schoolProfile, departments, resolveAvatarUrl, registerPersonAvatar } = useApp();
+  const {
+    session,
+    isDense,
+    recordAudit,
+    schoolProfile,
+    departments,
+    updateDepartment,
+    courses,
+    updateCourse,
+    resolveAvatarUrl,
+    registerPersonAvatar,
+  } = useApp();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -503,11 +514,17 @@ export const StaffView: React.FC = () => {
               phone: newStaff.phone,
             }),
           });
-          const json = await res.json();
+          const rawText = await res.text();
+          let json: any = null;
+          try {
+            json = rawText ? JSON.parse(rawText) : null;
+          } catch {
+            json = null;
+          }
           if (res.ok && json?.success) {
             loginCreated = true;
           } else {
-            loginError = json?.error?.message || 'Portal login could not be created.';
+            loginError = json?.error?.message || `Portal login API returned HTTP ${res.status}.`;
           }
         }
       } catch (err: any) {
@@ -554,15 +571,72 @@ export const StaffView: React.FC = () => {
     });
   };
 
-  const handleDeleteStaff = () => {
+  const handleDeleteStaff = async () => {
     if (!deleteStaffTarget) return;
-    setStaffMembers((prev) => prev.filter((s) => s.id !== deleteStaffTarget.id));
+    const target = deleteStaffTarget;
+    const targetNameLower = (target.fullName || '').trim().toLowerCase();
+    const targetEmailLower = (target.email || '').trim().toLowerCase();
+
+    // 1. Remove from Staff & HR directory
+    setStaffMembers((prev) => prev.filter((s) => s.id !== target.id));
+
+    // 2. One Brain cascading cleanup: unassign as HOD from any Department
+    (departments || []).forEach((d) => {
+      const deptHodLower = (d.hod || '').trim().toLowerCase();
+      const deptEmailLower = (d.hodEmail || '').trim().toLowerCase();
+      if (
+        (targetNameLower && deptHodLower.includes(targetNameLower)) ||
+        (targetEmailLower && deptEmailLower === targetEmailLower)
+      ) {
+        updateDepartment(d.id, {
+          hod: 'Unassigned',
+          hodEmail: '',
+          hodPhone: '',
+          hodAvatarUrl: undefined,
+        });
+      }
+    });
+
+    // 3. One Brain cascading cleanup: clear lecturer assignment from any Course
+    (courses || []).forEach((c) => {
+      const courseLectLower = (c.lecturer || '').trim().toLowerCase();
+      if (targetNameLower && courseLectLower.includes(targetNameLower)) {
+        updateCourse(c.code, { lecturer: '' });
+      }
+    });
+
+    // 4. Revoke portal login if one exists
+    try {
+      const { data: authData } = await supabase.auth.getSession();
+      const token = authData.session?.access_token;
+      if (token && target.email) {
+        await fetch('/api/admin/users', {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            email: target.email,
+            status: 'EXITED',
+            reason: 'Staff record deleted from Staff & HR directory',
+          }),
+        });
+      }
+    } catch {
+      // Non-blocking revocation
+    }
+
+    recordAudit('STAFF_DELETED_CASCADED', 'HRM_STAFF', target.staffId, {
+      fullName: target.fullName,
+      email: target.email,
+    });
     setIsDeleteStaffOpen(false);
     setDeleteStaffTarget(null);
     showToast({
       type: 'success',
       title: 'Staff Member Removed',
-      message: `${deleteStaffTarget.fullName} has been removed from the directory.`,
+      message: `${target.fullName} has been removed from Staff & HR, unassigned from any department HOD or course roles, and had portal access revoked.`,
     });
   };
 

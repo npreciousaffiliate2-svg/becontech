@@ -1270,6 +1270,28 @@ export const DepartmentsView: React.FC = () => {
                   >
                     Reassign HOD
                   </Button>
+                  {d.hod && d.hod !== 'Unassigned' && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-red-600 hover:bg-red-50"
+                      onClick={() => {
+                        updateDepartment(d.id, {
+                          hod: 'Unassigned',
+                          hodEmail: '',
+                          hodPhone: '',
+                          hodAvatarUrl: undefined,
+                        });
+                        showToast({
+                          type: 'success',
+                          title: 'HOD Unassigned',
+                          message: `${d.hod} has been removed as Head of ${d.name}.`,
+                        });
+                      }}
+                    >
+                      Unassign
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
