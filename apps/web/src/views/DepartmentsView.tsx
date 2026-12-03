@@ -9,6 +9,7 @@ import {
   Modal,
   Input,
   Select,
+  Checkbox,
   DatePicker,
   useToast,
 } from '@campusone/ui';
@@ -139,6 +140,7 @@ export const DepartmentsView: React.FC = () => {
   const [hodFormDeptCode, setHodFormDeptCode] = useState('CHE');
 
   // Add Department Form State
+  const [assignHodNow, setAssignHodNow] = useState(false);
   const [newDeptForm, setNewDeptForm] = useState({
     name: '',
     code: '',
@@ -421,46 +423,49 @@ export const DepartmentsView: React.FC = () => {
    * ────────────────────────────────────────────────────────────────────────── */
   const handleAddDepartment = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newDeptForm.name || !newDeptForm.code || !newDeptForm.hodName) {
+    if (!newDeptForm.name.trim() || !newDeptForm.code.trim()) {
       showToast({
         type: 'danger',
         title: 'Missing Required Fields',
-        message: 'Please provide Department Name, Code, and appointed Head of Department.',
+        message: 'Please provide Department Name and Department Code.',
       });
       return;
     }
 
-    const fullHod = newDeptForm.hodName.startsWith(newDeptForm.hodTitle)
-      ? newDeptForm.hodName
-      : `${newDeptForm.hodTitle} ${newDeptForm.hodName}`;
+    const hasHod = assignHodNow && newDeptForm.hodName.trim().length > 0;
+    const fullHod = hasHod
+      ? newDeptForm.hodName.trim().startsWith(newDeptForm.hodTitle)
+        ? newDeptForm.hodName.trim()
+        : `${newDeptForm.hodTitle} ${newDeptForm.hodName.trim()}`
+      : 'Unassigned';
     const created: any = {
       id: `dept-${Date.now().toString().slice(-4)}`,
-      name: newDeptForm.name,
-      code: newDeptForm.code.toUpperCase(),
+      name: newDeptForm.name.trim(),
+      code: newDeptForm.code.trim().toUpperCase(),
       hod: fullHod,
       hodTitle: 'Head of Department',
-      hodEmail: newDeptForm.hodEmail || `hod.${newDeptForm.code.toLowerCase()}@school.edu.ng`,
-      hodPhone: newDeptForm.hodPhone || '+234 800 000 0000',
-      hodAvatarUrl: newDeptForm.hodAvatarUrl || undefined,
-      office: newDeptForm.office || 'Main Academic Wing',
+      hodEmail: hasHod ? newDeptForm.hodEmail.trim() : '',
+      hodPhone: hasHod ? newDeptForm.hodPhone.trim() : '',
+      hodAvatarUrl: hasHod ? newDeptForm.hodAvatarUrl || undefined : undefined,
+      office: newDeptForm.office.trim() || 'Main Academic Block',
       approvedQuota: parseInt(newDeptForm.approvedQuota) || 100,
       programmesCount: 1,
       studentsCount: 0,
-      facultyCount: 1,
+      facultyCount: hasHod ? 1 : 0,
       accreditationStatus: 'FULL',
       accreditationValidUntil: 'November 2029',
-      regulatoryBody: newDeptForm.regulatoryBody,
-      regulatoryBodyFull: newDeptForm.regulatoryBody,
+      regulatoryBody: newDeptForm.regulatoryBody || '',
+      regulatoryBodyFull: newDeptForm.regulatoryBody || '',
       isArchived: false,
-      programmes: [{ name: `${newDeptForm.name} Diploma`, duration: '3-Year Diploma', students: 0 }],
+      programmes: [{ name: `${newDeptForm.name.trim()}`, duration: 'Full-Time', students: 0 }],
       courses: [
         {
-          code: `${newDeptForm.code.toUpperCase()} 101`,
-          title: `Introduction to ${newDeptForm.name}`,
+          code: `${newDeptForm.code.trim().toUpperCase()} 101`,
+          title: `Introduction to ${newDeptForm.name.trim()}`,
           units: 3,
           semester: schoolProfile?.activeSemester || 'First Semester',
           level: '100 Level',
-          lecturer: `${newDeptForm.hodTitle} ${newDeptForm.hodName}`,
+          lecturer: hasHod ? fullHod : 'TBD',
         },
       ],
     };
@@ -469,11 +474,24 @@ export const DepartmentsView: React.FC = () => {
       registerPersonAvatar([created.hod, created.hodEmail], created.hodAvatarUrl);
     }
     addDepartment(created);
+    setAssignHodNow(false);
+    setNewDeptForm((prev) => ({
+      ...prev,
+      name: '',
+      code: '',
+      hodName: '',
+      hodEmail: '',
+      hodPhone: '',
+      hodAvatarUrl: '',
+      office: '',
+    }));
     setIsAddDeptOpen(false);
     showToast({
       type: 'success',
       title: 'Department Created',
-      message: `${created.name} (${created.code}) successfully added to college registry.`,
+      message: hasHod
+        ? `${created.name} (${created.code}) registered with HOD ${fullHod}.`
+        : `${created.name} (${created.code}) registered. You can assign a Head of Department anytime later.`,
     });
   };
 
@@ -1837,13 +1855,13 @@ export const DepartmentsView: React.FC = () => {
         isOpen={isAddDeptOpen}
         onClose={() => setIsAddDeptOpen(false)}
         title="Register Department"
-        description="Establish a new academic department in the college registry."
+        description="Create an academic department first. You can assign a Head of Department (HOD) now or anytime later after adding staff."
         size="md"
       >
         <form onSubmit={handleAddDepartment} className="space-y-3.5 text-xs">
           <Input
             label="Department Name"
-            placeholder="e.g. Department of Dental Health Sciences"
+            placeholder="e.g. Department of Computer Science"
             value={newDeptForm.name}
             onChange={(e) => setNewDeptForm({ ...newDeptForm, name: e.target.value })}
             required
@@ -1852,13 +1870,13 @@ export const DepartmentsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Department Code"
-              placeholder="e.g. DHS"
+              placeholder="e.g. CSC"
               value={newDeptForm.code}
               onChange={(e) => setNewDeptForm({ ...newDeptForm, code: e.target.value.toUpperCase() })}
               required
             />
             <Select
-              label="Regulatory Council"
+              label="Regulatory Council / Board (Optional)"
               options={schoolProfile.regulatoryCouncils.map((c) => {
                 const match = c.match(/\(([^)]+)\)/);
                 const code = match ? match[1] : c;
@@ -1869,62 +1887,6 @@ export const DepartmentsView: React.FC = () => {
             />
           </div>
 
-          <Select
-            label="Select HOD from Existing Academic Faculty (Optional)"
-            placeholder="Search & select lecturer to auto-fill..."
-            options={facultyList.map((f) => ({
-              value: f.id,
-              label: f.name,
-              description: `${f.title} • ${f.departmentCode} • ${f.qualification}`,
-              avatarUrl: resolveAvatarUrl({ avatarUrl: f.avatarUrl, email: f.email, name: f.name }) || '',
-            }))}
-            value=""
-            onChange={(facId) => {
-              const fac = facultyList.find((f) => f.id === facId);
-              if (fac) {
-                setNewDeptForm((prev) => ({
-                  ...prev,
-                  hodName: fac.name,
-                  hodEmail: fac.email,
-                  hodPhone: fac.phone,
-                  hodAvatarUrl: resolveAvatarUrl({ avatarUrl: fac.avatarUrl, email: fac.email, name: fac.name }) || '',
-                }));
-              }
-            }}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Select
-              label="Title"
-              options={[
-                { value: 'Dr.', label: 'Dr.' },
-                { value: 'Pharm.', label: 'Pharm.' },
-                { value: 'Sanitarian', label: 'Sanitarian' },
-                { value: 'Nurse', label: 'Nurse' },
-                { value: 'Mr.', label: 'Mr.' },
-                { value: 'Mrs.', label: 'Mrs.' },
-              ]}
-              value={newDeptForm.hodTitle}
-              onChange={(val) => setNewDeptForm({ ...newDeptForm, hodTitle: val })}
-            />
-            <div className="sm:col-span-2">
-              <Input
-                label="Appointed HOD Name"
-                placeholder="e.g. Samuel Adeleke"
-                value={newDeptForm.hodName}
-                onChange={(e) => setNewDeptForm({ ...newDeptForm, hodName: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-
-          <PhotoUploadControl
-            label="HOD Profile Photograph"
-            name={newDeptForm.hodName}
-            value={newDeptForm.hodAvatarUrl}
-            onChange={(url) => setNewDeptForm({ ...newDeptForm, hodAvatarUrl: url })}
-          />
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Approved Student Quota"
@@ -1934,20 +1896,91 @@ export const DepartmentsView: React.FC = () => {
               onChange={(e) => setNewDeptForm({ ...newDeptForm, approvedQuota: e.target.value })}
             />
             <Input
-              label="Office Location"
+              label="Office Location (Optional)"
               placeholder="e.g. Block C, Room 102"
               value={newDeptForm.office}
               onChange={(e) => setNewDeptForm({ ...newDeptForm, office: e.target.value })}
             />
           </div>
 
-          <Input
-            label="Official HOD Email"
-            type="email"
-            placeholder="hod@school.edu.ng"
-            value={newDeptForm.hodEmail}
-            onChange={(e) => setNewDeptForm({ ...newDeptForm, hodEmail: e.target.value })}
-          />
+          {/* Optional HOD Assignment (collapsed by default so schools create departments first!) */}
+          <div className="p-3 rounded-[4px] border border-slate-200 bg-slate-50/70 space-y-3">
+            <Checkbox
+              checked={assignHodNow}
+              onChange={(checked) => setAssignHodNow(checked)}
+              label="Assign Head of Department (HOD) now (optional — you can assign later after adding staff)"
+            />
+
+            {assignHodNow && (
+              <div className="space-y-3 pt-2 border-t border-slate-200">
+                {facultyList.length > 0 && (
+                  <Select
+                    label="Select HOD from Existing Staff"
+                    placeholder="Search & select staff member to auto-fill..."
+                    options={facultyList.map((f) => ({
+                      value: f.id,
+                      label: f.name,
+                      description: `${f.title} • ${f.departmentCode} • ${f.qualification}`,
+                      avatarUrl: resolveAvatarUrl({ avatarUrl: f.avatarUrl, email: f.email, name: f.name }) || '',
+                    }))}
+                    value=""
+                    onChange={(facId) => {
+                      const fac = facultyList.find((f) => f.id === facId);
+                      if (fac) {
+                        setNewDeptForm((prev) => ({
+                          ...prev,
+                          hodName: fac.name,
+                          hodEmail: fac.email,
+                          hodPhone: fac.phone,
+                          hodAvatarUrl: resolveAvatarUrl({ avatarUrl: fac.avatarUrl, email: fac.email, name: fac.name }) || '',
+                        }));
+                      }
+                    }}
+                  />
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <Select
+                    label="Title"
+                    options={[
+                      { value: 'Prof.', label: 'Prof.' },
+                      { value: 'Dr.', label: 'Dr.' },
+                      { value: 'Engr.', label: 'Engr.' },
+                      { value: 'Pharm.', label: 'Pharm.' },
+                      { value: 'Mr.', label: 'Mr.' },
+                      { value: 'Mrs.', label: 'Mrs.' },
+                      { value: 'Ms.', label: 'Ms.' },
+                    ]}
+                    value={newDeptForm.hodTitle}
+                    onChange={(val) => setNewDeptForm({ ...newDeptForm, hodTitle: val })}
+                  />
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Appointed HOD Name"
+                      placeholder="e.g. Samuel Adeleke"
+                      value={newDeptForm.hodName}
+                      onChange={(e) => setNewDeptForm({ ...newDeptForm, hodName: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <PhotoUploadControl
+                  label="HOD Profile Photograph (Optional)"
+                  name={newDeptForm.hodName}
+                  value={newDeptForm.hodAvatarUrl}
+                  onChange={(url) => setNewDeptForm({ ...newDeptForm, hodAvatarUrl: url })}
+                />
+
+                <Input
+                  label="Official HOD Email (Optional)"
+                  type="email"
+                  placeholder="hod@school.edu.ng"
+                  value={newDeptForm.hodEmail}
+                  onChange={(e) => setNewDeptForm({ ...newDeptForm, hodEmail: e.target.value })}
+                />
+              </div>
+            )}
+          </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
             <Button variant="secondary" size="sm" type="button" onClick={() => setIsAddDeptOpen(false)}>
