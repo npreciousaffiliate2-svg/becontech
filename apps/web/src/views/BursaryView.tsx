@@ -2848,7 +2848,7 @@ export const BursaryView: React.FC = () => {
                 <div className="text-right">
                   <span className="text-slate-400 block text-[10px] uppercase font-semibold">Date & Channel</span>
                   <span className="font-semibold text-slate-800 block">
-                    {selectedReceipt.paidAt ? selectedReceipt.paidAt.replace('T', ' ').slice(0, 16) : '2026-11-13 14:20'}
+                    {selectedReceipt.paidAt ? selectedReceipt.paidAt.replace('T', ' ').slice(0, 16) : new Date().toISOString().replace('T', ' ').slice(0, 16)}
                   </span>
                   <span className="text-emerald-700 font-bold text-[11px] block uppercase">
                     Channel: {selectedReceipt.paymentMethod?.replace('_', ' ').toUpperCase()}
@@ -2917,7 +2917,7 @@ export const BursaryView: React.FC = () => {
                     : 'TUITION FEE';
                   const paidDate = selectedReceipt.paidAt
                     ? selectedReceipt.paidAt.replace('T', ' ').slice(0, 16)
-                    : '2026-11-13 14:20';
+                    : new Date().toISOString().replace('T', ' ').slice(0, 16);
                   const gatewayRef =
                     selectedReceipt.gatewayReference ||
                     `PSTK-${schoolProfile?.institutionAcronym || 'SCH'}-8890214`;

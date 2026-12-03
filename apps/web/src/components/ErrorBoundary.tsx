@@ -26,10 +26,33 @@ export class ErrorBoundary extends React.Component<
   componentDidCatch(error: Error) {
     // Keep console diagnostic for production debugging without crashing the entire UI
     console.error('[OneCampusOS ErrorBoundary]', error);
+    const msg = String(error?.message || '');
+    if (
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed') ||
+      msg.includes('Loading chunk') ||
+      msg.includes('MIME type')
+    ) {
+      window.location.reload();
+    }
   }
 
   render() {
     if (this.state.hasError) {
+      const isChunkRefresh =
+        this.state.message.includes('Failed to fetch dynamically imported module') ||
+        this.state.message.includes('Importing a module script failed') ||
+        this.state.message.includes('Loading chunk');
+      if (isChunkRefresh) {
+        return (
+          <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans">
+            <div className="text-center space-y-2">
+              <div className="w-8 h-8 mx-auto rounded-[4px] bg-slate-200 animate-pulse" />
+              <p className="text-xs font-semibold text-slate-600">Updating to the latest version...</p>
+            </div>
+          </div>
+        );
+      }
       return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans">
           <Card className="max-w-md w-full p-6 border border-slate-200 rounded-[4px] shadow-sm text-center space-y-4">

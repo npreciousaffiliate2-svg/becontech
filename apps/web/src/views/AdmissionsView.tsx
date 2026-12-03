@@ -1795,7 +1795,7 @@ export const AdmissionsView: React.FC = () => {
                     metaItems: [
                       { label: 'Candidate Full Name', value: letterCandidate.fullName, highlight: true },
                       { label: 'Application Number', value: letterCandidate.applicationNumber },
-                      { label: 'Matriculation Allocation', value: letterCandidate.matricNumber || 'CHE/2026/0014', highlight: true },
+                      { label: 'Matriculation Allocation', value: letterCandidate.matricNumber || 'Pending Enrollment', highlight: true },
                       { label: 'State of Origin / LGA', value: `${letterCandidate.stateOfOrigin} State (${letterCandidate.lga})` },
                       { label: 'Screening Score', value: `${letterCandidate.cbtScore}% (${letterCandidate.olevelExamBody} Verified)` },
                       { label: 'Academic Session', value: schoolProfile?.activeSession || '2026/2027' },
@@ -1871,7 +1871,7 @@ export const AdmissionsView: React.FC = () => {
               </div>
               <div className="text-right">
                 <span className="text-[10px] text-slate-400 block uppercase font-bold">Matriculation Allocation</span>
-                <span className="font-extrabold text-sm text-[#0F7640]">{letterCandidate.matricNumber || 'CHE/2026/0014'}</span>
+                <span className="font-extrabold text-sm text-[#0F7640]">{letterCandidate.matricNumber || 'Pending Enrollment'}</span>
               </div>
             </div>
 

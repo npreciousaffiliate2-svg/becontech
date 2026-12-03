@@ -35,6 +35,8 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
         msg.includes('MIME type')
       ) {
         triggerSafeChunkReload();
+        // Keep Suspense skeleton visible while browser reloads instead of flashing ErrorBoundary
+        return new Promise<{ default: T }>(() => {});
       }
       throw err;
     })
