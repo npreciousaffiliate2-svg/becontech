@@ -138,6 +138,14 @@ export const AdminView: React.FC = () => {
   const [selectedAuditLog, setSelectedAuditLog] = useState<AuditEventRecord | null>(null);
   const [selectedRoleForEdit, setSelectedRoleForEdit] = useState<UserRoleItem | null>(null);
   const [isEditSchoolModalOpen, setIsEditSchoolModalOpen] = useState(false);
+  const [pendingToggleConfirm, setPendingToggleConfirm] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    variant: 'primary' | 'danger';
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+  const [isConfirmingToggle, setIsConfirmingToggle] = useState(false);
   const [editingGateway, setEditingGateway] = useState<IntegrationGatewaySetting | null>(null);
   const [isEditGatewayModalOpen, setIsEditGatewayModalOpen] = useState(false);
   const [isSavingGateway, setIsSavingGateway] = useState(false);
@@ -1530,7 +1538,29 @@ export const AdminView: React.FC = () => {
                   <Button
                     size="sm"
                     variant={schoolProfile.admissionsOpen ? 'danger' : 'primary'}
-                    onClick={() => updateSchoolProfile({ admissionsOpen: !schoolProfile.admissionsOpen })}
+                    onClick={() => {
+                      const nextOpen = !schoolProfile.admissionsOpen;
+                      setPendingToggleConfirm({
+                        title: nextOpen
+                          ? 'Open Online Application Portal?'
+                          : 'Close Online Application Portal?',
+                        description: nextOpen
+                          ? `Prospective candidates will immediately be able to submit new online applications for the ${schoolProfile.activeSession} session.`
+                          : `New online applications for the ${schoolProfile.activeSession} session will be blocked immediately, and a closed-admissions banner with your school's contact details will appear on the portal homepage. Existing applicants can still check admission status.`,
+                        confirmLabel: nextOpen ? 'Yes, Open Portal' : 'Yes, Close Portal',
+                        variant: nextOpen ? 'primary' : 'danger',
+                        onConfirm: async () => {
+                          await updateSchoolProfile({ admissionsOpen: nextOpen });
+                          showToast({
+                            type: nextOpen ? 'success' : 'warning',
+                            title: nextOpen ? 'Admissions Portal Opened' : 'Admissions Portal Closed',
+                            message: nextOpen
+                              ? `Online applications for ${schoolProfile.activeSession} are now open.`
+                              : `Online applications for ${schoolProfile.activeSession} are now closed.`,
+                          });
+                        },
+                      });
+                    }}
                   >
                     {schoolProfile.admissionsOpen ? 'Close Portal' : 'Open Portal'}
                   </Button>
@@ -1574,13 +1604,25 @@ export const AdminView: React.FC = () => {
                       className="text-xs rounded-[4px] shrink-0"
                       onClick={() => {
                         const next = !(schoolProfile.onlineCbtEnabled !== false);
-                        updateSchoolProfile({ onlineCbtEnabled: next });
-                        showToast({
-                          type: 'success',
-                          title: next ? 'Online CBT Enabled' : 'Online CBT Disabled',
-                          message: next
-                            ? 'Applicants can now take the timed entrance CBT inside their portal.'
-                            : 'Online CBT has been turned off for applicants.',
+                        setPendingToggleConfirm({
+                          title: next
+                            ? 'Enable Online Entrance CBT Screening?'
+                            : 'Disable Online Entrance CBT Screening?',
+                          description: next
+                            ? 'Applicants who have paid their application fee will be able to launch and sit the timed entrance CBT directly inside their Applicant Portal using your school’s question bank.'
+                            : 'Applicants will no longer see the online CBT launch button in their Applicant Portal. Existing recorded scores will remain intact.',
+                          confirmLabel: next ? 'Enable Online CBT' : 'Disable Online CBT',
+                          variant: next ? 'primary' : 'danger',
+                          onConfirm: async () => {
+                            await updateSchoolProfile({ onlineCbtEnabled: next });
+                            showToast({
+                              type: 'success',
+                              title: next ? 'Online CBT Enabled' : 'Online CBT Disabled',
+                              message: next
+                                ? 'Applicants can now take the timed entrance CBT inside their portal.'
+                                : 'Online CBT has been turned off for applicants.',
+                            });
+                          },
                         });
                       }}
                     >
@@ -1601,13 +1643,25 @@ export const AdminView: React.FC = () => {
                       className="text-xs rounded-[4px] shrink-0"
                       onClick={() => {
                         const next = !(schoolProfile.physicalCbtEnabled !== false);
-                        updateSchoolProfile({ physicalCbtEnabled: next });
-                        showToast({
-                          type: 'success',
-                          title: next ? 'Physical CBT Enabled' : 'Physical CBT Disabled',
-                          message: next
-                            ? 'On-campus CBT screening instructions are active for applicants.'
-                            : 'Physical CBT screening mode has been disabled.',
+                        setPendingToggleConfirm({
+                          title: next
+                            ? 'Enable Physical On-Campus CBT Centre?'
+                            : 'Disable Physical On-Campus CBT Centre?',
+                          description: next
+                            ? 'Applicants will see on-campus CBT screening instructions in their portal, and Admissions Officers can record physical exam scores manually inside Admissions.'
+                            : 'On-campus physical CBT screening instructions will be hidden from applicants. Existing recorded scores will not be affected.',
+                          confirmLabel: next ? 'Enable Physical CBT' : 'Disable Physical CBT',
+                          variant: next ? 'primary' : 'danger',
+                          onConfirm: async () => {
+                            await updateSchoolProfile({ physicalCbtEnabled: next });
+                            showToast({
+                              type: 'success',
+                              title: next ? 'Physical CBT Enabled' : 'Physical CBT Disabled',
+                              message: next
+                                ? 'On-campus CBT screening instructions are active for applicants.'
+                                : 'Physical CBT screening mode has been disabled.',
+                            });
+                          },
                         });
                       }}
                     >
@@ -1718,23 +1772,35 @@ export const AdminView: React.FC = () => {
                 <Button
                   size="sm"
                   variant={schoolProfile.maintenanceMode ? 'primary' : 'danger'}
-                  onClick={async () => {
+                  onClick={() => {
                     const nextMode = !schoolProfile.maintenanceMode;
-                    await updateSchoolProfile({
-                      maintenanceMode: nextMode,
-                      maintenanceTitle: editSchoolForm.maintenanceTitle || schoolProfile.maintenanceTitle || 'Scheduled System Maintenance',
-                      maintenanceMessage:
-                        editSchoolForm.maintenanceMessage ||
-                        schoolProfile.maintenanceMessage ||
-                        'The college portal is currently undergoing scheduled maintenance and system upgrades. Normal access will resume shortly.',
-                      maintenanceEta: editSchoolForm.maintenanceEta || schoolProfile.maintenanceEta || 'Within 2 hours',
-                    });
-                    showToast({
-                      type: nextMode ? 'warning' : 'success',
-                      title: nextMode ? 'Maintenance Mode Enabled' : 'System Restored to Live',
-                      message: nextMode
-                        ? 'Users will now see the official maintenance page until you restore live access.'
-                        : 'All students, applicants, and staff can now access the portal normally.',
+                    setPendingToggleConfirm({
+                      title: nextMode
+                        ? 'Enable System Maintenance Mode?'
+                        : 'End Maintenance Mode & Go Live?',
+                      description: nextMode
+                        ? 'Students, applicants, and non-admin staff will immediately see your scheduled maintenance screen and will not be able to use the portal until you restore live access. Administrators keep full access.'
+                        : 'Normal portal access will be restored immediately for all students, applicants, and staff.',
+                      confirmLabel: nextMode ? 'Yes, Enable Maintenance' : 'Yes, Restore Live Access',
+                      variant: nextMode ? 'danger' : 'primary',
+                      onConfirm: async () => {
+                        await updateSchoolProfile({
+                          maintenanceMode: nextMode,
+                          maintenanceTitle: editSchoolForm.maintenanceTitle || schoolProfile.maintenanceTitle || 'Scheduled System Maintenance',
+                          maintenanceMessage:
+                            editSchoolForm.maintenanceMessage ||
+                            schoolProfile.maintenanceMessage ||
+                            'The school portal is currently undergoing scheduled maintenance and system upgrades. Normal access will resume shortly.',
+                          maintenanceEta: editSchoolForm.maintenanceEta || schoolProfile.maintenanceEta || 'Within 2 hours',
+                        });
+                        showToast({
+                          type: nextMode ? 'warning' : 'success',
+                          title: nextMode ? 'Maintenance Mode Enabled' : 'System Restored to Live',
+                          message: nextMode
+                            ? 'Users will now see the official maintenance page until you restore live access.'
+                            : 'All students, applicants, and staff can now access the portal normally.',
+                        });
+                      },
                     });
                   }}
                 >
@@ -3149,6 +3215,52 @@ export const AdminView: React.FC = () => {
               </Button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {/* ─── SYSTEM & ADMISSIONS TOGGLE CONFIRMATION MODAL ─── */}
+      {pendingToggleConfirm && (
+        <Modal
+          isOpen={Boolean(pendingToggleConfirm)}
+          onClose={() => {
+            if (!isConfirmingToggle) setPendingToggleConfirm(null);
+          }}
+          title={pendingToggleConfirm.title}
+          size="sm"
+        >
+          <div className="space-y-4 text-xs">
+            <p className="text-slate-600 leading-relaxed">
+              {pendingToggleConfirm.description}
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={isConfirmingToggle}
+                onClick={() => setPendingToggleConfirm(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={pendingToggleConfirm.variant}
+                isLoading={isConfirmingToggle}
+                onClick={async () => {
+                  setIsConfirmingToggle(true);
+                  try {
+                    await pendingToggleConfirm.onConfirm();
+                    setPendingToggleConfirm(null);
+                  } finally {
+                    setIsConfirmingToggle(false);
+                  }
+                }}
+              >
+                {pendingToggleConfirm.confirmLabel}
+              </Button>
+            </div>
+          </div>
         </Modal>
       )}
     </div>
