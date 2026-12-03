@@ -60,7 +60,8 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
     resendApiKey: '',
     resendSenderEmail: billingGateway?.resend_sender_email || '',
   });
-  const [savingGw, setSavingGw] = useState(false);
+  const [savingPaystack, setSavingPaystack] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
 
   React.useEffect(() => {
     if (!billingGateway) return;
@@ -238,7 +239,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
     }
   };
 
-  const handleSaveGateway = async (e: React.FormEvent) => {
+  const handleSavePaystack = async (e: React.FormEvent) => {
     e.preventDefault();
     const activePub = (gwForm.isLiveMode ? gwForm.livePublicKey : gwForm.testPublicKey).trim();
     const activeSec = (gwForm.isLiveMode ? gwForm.liveSecretKey : gwForm.testSecretKey).trim();
@@ -262,7 +263,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
         return;
       }
     }
-    setSavingGw(true);
+    setSavingPaystack(true);
     try {
       await saveHQBillingGateway({
         isEnabled: gwForm.isEnabled,
@@ -270,26 +271,68 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
         paystackPublicKey: activePub,
         paystackSecretKey: activeSec || undefined,
         billingEmail: gwForm.billingEmail,
-        resendEnabled: gwForm.resendEnabled,
-        resendApiKey: gwForm.resendApiKey.trim() || undefined,
-        resendSenderEmail: gwForm.resendSenderEmail.trim(),
       });
       setGwForm((prev) => ({
         ...prev,
         testSecretKey: prev.isLiveMode ? prev.testSecretKey : '',
         liveSecretKey: prev.isLiveMode ? '' : prev.liveSecretKey,
-        resendApiKey: '',
       }));
       showToast({
         type: 'success',
         title: `${gwForm.isLiveMode ? 'Live' : 'Test'} Paystack Keys Saved`,
-        message: 'Your HQ billing keys are saved securely. Both Test and Live keys are preserved independently.',
+        message: 'Your HQ payment gateway keys are saved securely. Both Test and Live keys are preserved independently.',
       });
       await onRefresh();
     } catch (err: any) {
-      showToast({ type: 'danger', title: 'Save Failed', message: err?.message || 'Could not save billing gateway.' });
+      showToast({ type: 'danger', title: 'Save Failed', message: err?.message || 'Could not save Paystack settings.' });
     } finally {
-      setSavingGw(false);
+      setSavingPaystack(false);
+    }
+  };
+
+  const handleSaveEmailGateway = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const apiKey = gwForm.resendApiKey.trim();
+    const senderEmail = gwForm.resendSenderEmail.trim();
+    if (apiKey && !apiKey.startsWith('re_')) {
+      showToast({
+        type: 'warning',
+        title: 'Invalid Resend API Key',
+        message: 'Resend API keys start with re_. Please copy the full key from Resend -> API Keys.',
+      });
+      return;
+    }
+    if (gwForm.resendEnabled && !senderEmail) {
+      showToast({
+        type: 'warning',
+        title: 'Sender Email Required',
+        message: 'Enter your verified sender email (e.g. noreply@onecampusos.useoneid.com) before enabling email delivery.',
+      });
+      return;
+    }
+    setSavingEmail(true);
+    try {
+      await saveHQBillingGateway({
+        isEnabled: Boolean(billingGateway?.is_enabled),
+        isLiveMode: Boolean(billingGateway?.is_live_mode),
+        paystackPublicKey: '',
+        resendEnabled: gwForm.resendEnabled,
+        resendApiKey: apiKey || undefined,
+        resendSenderEmail: senderEmail,
+      });
+      setGwForm((prev) => ({ ...prev, resendApiKey: '' }));
+      showToast({
+        type: 'success',
+        title: 'Platform Email Gateway Saved',
+        message: gwForm.resendEnabled
+          ? `Master Resend email delivery is active (${senderEmail}).`
+          : 'Master Resend email delivery settings saved (paused).',
+      });
+      await onRefresh();
+    } catch (err: any) {
+      showToast({ type: 'danger', title: 'Save Failed', message: err?.message || 'Could not save email gateway settings.' });
+    } finally {
+      setSavingEmail(false);
     }
   };
 
@@ -754,7 +797,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
           {/* Card 1: OneCampusOS Paystack Billing Account */}
           <Card className="border border-slate-200 rounded-[4px] shadow-sm">
-            <form onSubmit={handleSaveGateway} className="space-y-5">
+            <form onSubmit={handleSavePaystack} className="space-y-5">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">OneCampusOS Paystack Billing Account</h3>
@@ -862,7 +905,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
               />
 
               <div className="pt-3 border-t border-slate-100 flex justify-end">
-                <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingGw}>
+                <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingPaystack}>
                   Save Paystack Keys
                 </Button>
               </div>
@@ -871,7 +914,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
 
           {/* Card 2: Platform Master Email (Resend) — Default for All Schools */}
           <Card className="border border-slate-200 rounded-[4px] shadow-sm">
-            <form onSubmit={handleSaveGateway} className="space-y-5">
+            <form onSubmit={handleSaveEmailGateway} className="space-y-5">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Platform Master Email (Resend) — Default for All Schools</h3>
@@ -924,7 +967,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
               />
 
               <div className="pt-3 border-t border-slate-100 flex justify-end">
-                <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingGw}>
+                <Button type="submit" size="sm" className="bg-[#6D28D9] hover:bg-[#5B21B6]" isLoading={savingEmail}>
                   Save Email Gateway
                 </Button>
               </div>
