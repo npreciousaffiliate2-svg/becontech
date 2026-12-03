@@ -1000,7 +1000,9 @@ serve(async (req: Request) => {
         // Keep active paystack_public_key / paystack_secret_key synced to active mode for checkout & verification
         paystack_public_key: isLiveMode ? nextLivePub : nextTestPub,
         paystack_secret_key: isLiveMode ? nextLiveSec : nextTestSec,
-        billing_email: String(body.billingEmail || '').trim() || null,
+        billing_email: body.billingEmail !== undefined
+          ? (String(body.billingEmail || '').trim() || null)
+          : (cur.billing_email || null),
         resend_enabled: body.resendEnabled !== undefined ? Boolean(body.resendEnabled) : Boolean(cur.resend_enabled),
         resend_api_key: String(body.resendApiKey || '').trim() || cur.resend_api_key || null,
         resend_sender_email: body.resendSenderEmail !== undefined

@@ -316,6 +316,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
         isEnabled: Boolean(billingGateway?.is_enabled),
         isLiveMode: Boolean(billingGateway?.is_live_mode),
         paystackPublicKey: '',
+        billingEmail: billingGateway?.billing_email ?? gwForm.billingEmail ?? '',
         resendEnabled: gwForm.resendEnabled,
         resendApiKey: apiKey || undefined,
         resendSenderEmail: senderEmail,
