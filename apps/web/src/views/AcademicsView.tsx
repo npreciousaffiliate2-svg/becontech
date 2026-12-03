@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
@@ -91,23 +91,54 @@ export const AcademicsView: React.FC = () => {
     }
   };
 
-  // Score Entry Grid State
-  const [selectedCourse, setSelectedCourse] = useState('CHE 101');
-  const [selectedDeptFilter, setSelectedDeptFilter] = useState('CHE');
+  // Score Entry Grid State (100% Live — Synced from Registry Courses & SIS Students)
+  const [selectedCourse, setSelectedCourse] = useState('');
+  const [selectedDeptFilter, setSelectedDeptFilter] = useState('ALL');
   const [workflowStatus, setWorkflowStatus] = useState<'DRAFT' | 'HOD_APPROVED' | 'DEAN_APPROVED' | 'PUBLISHED'>('DRAFT');
 
-  // Interactive Scores State for CHE 101
-  const [scores, setScores] = useSharedRecords<StudentScoreRecord>('academics.scores', [
-    { matricNumber: 'CHE/2026/0014', studentName: 'Blessing Adeyemi', caScore: 26, examScore: 54 },
-    { matricNumber: 'CHE/2026/0015', studentName: 'Oluwaseun Bakare', caScore: 22, examScore: 46 },
-    { matricNumber: 'CHE/2026/0016', studentName: 'Fatima Ibrahim', caScore: 28, examScore: 60 },
-    { matricNumber: 'CHE/2026/0017', studentName: 'Chinedu Eze', caScore: 14, examScore: 24 },
-    { matricNumber: 'CHE/2026/0018', studentName: 'Amina Yusuf', caScore: 25, examScore: 52 },
-    { matricNumber: 'CHE/2026/0019', studentName: 'David Adeleke', caScore: 27, examScore: 58 },
-  ]);
+  useEffect(() => {
+    if (!selectedCourse && courses && courses.length > 0) {
+      setSelectedCourse(courses[0].code);
+    }
+  }, [courses, selectedCourse]);
+
+  // One Brain: Enrolled students from SIS merged with saved score records
+  const [sisStudents] = useSharedRecords<any>('sis.students', []);
+  const [savedScores, setSavedScores] = useSharedRecords<StudentScoreRecord>('academics.scores', []);
+
+  const scores: StudentScoreRecord[] = useMemo(() => {
+    const byMatric = new Map<string, StudentScoreRecord>();
+    (savedScores || []).forEach((s) => {
+      if (s?.matricNumber) byMatric.set(s.matricNumber.trim().toLowerCase(), s);
+    });
+    const merged: StudentScoreRecord[] = [];
+    const seen = new Set<string>();
+    (sisStudents || []).forEach((st: any) => {
+      const matric = st.matricNumber || st.id;
+      if (!matric) return;
+      const key = String(matric).trim().toLowerCase();
+      seen.add(key);
+      const existing = byMatric.get(key);
+      merged.push(
+        existing || {
+          matricNumber: matric,
+          studentName: st.fullName || st.name || 'Student',
+          caScore: 0,
+          examScore: 0,
+        }
+      );
+    });
+    (savedScores || []).forEach((s) => {
+      const key = s?.matricNumber?.trim().toLowerCase();
+      if (key && !seen.has(key)) {
+        merged.push(s);
+      }
+    });
+    return merged;
+  }, [sisStudents, savedScores]);
 
   // Broadsheet State
-  const [broadsheetDept, setBroadsheetDept] = useState('CHE');
+  const [broadsheetDept, setBroadsheetDept] = useState('ALL');
   const [broadsheetLevel, setBroadsheetLevel] = useState('100 Level');
   const [broadsheetSemester, setBroadsheetSemester] = useState('First Semester');
   const [isBroadsheetRatified, setIsBroadsheetRatified] = useState(true);
@@ -138,33 +169,21 @@ export const AcademicsView: React.FC = () => {
   const [transcriptMatric, setTranscriptMatric] = useState('');
   const [selectedTranscript, setSelectedTranscript] = useState<boolean>(false);
 
-  // Curriculum State
-  const [curriculumCourses, setCurriculumCourses] = useSharedRecords<CurriculumCourse>('academics.courses', [
-    { code: 'CHE 101', title: 'Introduction to Primary Healthcare', departmentCode: 'CHE', departmentName: 'Community Health', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Dr. K. Bello' },
-    { code: 'CHE 102', title: 'Community Diagnosis & Field Survey', departmentCode: 'CHE', departmentName: 'Community Health', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Mrs. R. Ajayi' },
-    { code: 'CHE 201', title: 'Maternal & Child Health Clinicals', departmentCode: 'CHE', departmentName: 'Community Health', level: '200 Level', semester: 'First Semester', creditUnits: 4, theoryHours: 2, practicalHours: 6, lecturer: 'Mr. D. Alabi' },
-    { code: 'CHE 301', title: 'Rural Healthcare Administration', departmentCode: 'CHE', departmentName: 'Community Health', level: '300 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 3, practicalHours: 0, lecturer: 'Nurse E. Okon' },
-    { code: 'MLT 101', title: 'Basic Clinical Chemistry & Laboratory Safety', departmentCode: 'MLT', departmentName: 'Medical Laboratory', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Mr. O. Adebisi' },
-    { code: 'MLT 102', title: 'Medical Microbiology & Parasitology', departmentCode: 'MLT', departmentName: 'Medical Laboratory', level: '100 Level', semester: 'First Semester', creditUnits: 4, theoryHours: 2, practicalHours: 6, lecturer: 'Dr. S. Nnamdi' },
-    { code: 'MLT 201', title: 'Haematology & Blood Transfusion Science', departmentCode: 'MLT', departmentName: 'Medical Laboratory', level: '200 Level', semester: 'First Semester', creditUnits: 4, theoryHours: 2, practicalHours: 6, lecturer: 'Miss B. Eze' },
-    { code: 'PHT 101', title: 'Dispensing Principles & Pharmaceutical Calculations', departmentCode: 'PHT', departmentName: 'Pharmacy Technician', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Pharm. F. Oladipo' },
-    { code: 'PHT 102', title: 'Pharmacology for Pharmacy Technicians', departmentCode: 'PHT', departmentName: 'Pharmacy Technician', level: '100 Level', semester: 'First Semester', creditUnits: 4, theoryHours: 3, practicalHours: 3, lecturer: 'Pharm. T. Adele' },
-    { code: 'HIM 101', title: 'Medical Terminology & Anatomy for Health Records', departmentCode: 'HIM', departmentName: 'Health Information', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 3, practicalHours: 0, lecturer: 'Mrs. T. Adeleke' },
-    { code: 'EHT 101', title: 'Principles of Environmental Sanitation & Hygiene', departmentCode: 'EHT', departmentName: 'Environmental Health', level: '100 Level', semester: 'First Semester', creditUnits: 3, theoryHours: 2, practicalHours: 3, lecturer: 'Sanitarian B. Ibrahim' },
-  ]);
+  // Curriculum State (One Brain — Reads directly from AppContext registry.courses)
+  const curriculumCourses: CurriculumCourse[] = courses || [];
 
   // Modal State for New Course
   const [isNewCourseOpen, setIsNewCourseOpen] = useState(false);
   const [newCourseForm, setNewCourseForm] = useState({
     code: '',
     title: '',
-    departmentCode: 'CHE',
+    departmentCode: departments[0]?.code || '',
     level: '100 Level',
     semester: 'First Semester',
     creditUnits: '3',
     theoryHours: '2',
     practicalHours: '3',
-    lecturer: 'Dr. K. Bello',
+    lecturer: '',
   });
 
   // Edit & Delete Course States
@@ -176,10 +195,6 @@ export const AcademicsView: React.FC = () => {
   const handleSaveEditCourse = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCourse) return;
-
-    setCurriculumCourses((prev) =>
-      prev.map((c) => (c.code === editingCourse.code ? editingCourse : c))
-    );
 
     if (updateCourse) {
       updateCourse(editingCourse.code, {
@@ -210,8 +225,6 @@ export const AcademicsView: React.FC = () => {
   const handleConfirmDeleteCourse = () => {
     if (!deletingCourse) return;
 
-    setCurriculumCourses((prev) => prev.filter((c) => c.code !== deletingCourse.code));
-
     if (deleteCourse) {
       deleteCourse(deletingCourse.code);
     }
@@ -239,11 +252,20 @@ export const AcademicsView: React.FC = () => {
       });
       return;
     }
+    const targetRow = scores[index];
+    if (!targetRow) return;
     const num = Math.min(field === 'caScore' ? 30 : 70, Math.max(0, parseFloat(val) || 0));
-    setScores((prev) => {
-      const copy = [...prev];
-      copy[index] = { ...copy[index], [field]: num };
-      return copy;
+    const updatedRow: StudentScoreRecord = { ...targetRow, [field]: num };
+    setSavedScores((prev) => {
+      const idx = prev.findIndex(
+        (s) => s.matricNumber.trim().toLowerCase() === updatedRow.matricNumber.trim().toLowerCase()
+      );
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = updatedRow;
+        return copy;
+      }
+      return [...prev, updatedRow];
     });
   };
 
@@ -305,7 +327,6 @@ export const AcademicsView: React.FC = () => {
     };
 
     addCourse(createdCourse);
-    setCurriculumCourses((prev) => [...prev, createdCourse]);
     setIsNewCourseOpen(false);
     showToast({
       type: 'success',

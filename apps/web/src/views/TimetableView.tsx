@@ -441,63 +441,35 @@ export const TimetableView: React.FC = () => {
     },
   ]);
 
-  const [facultyLoad, setFacultyLoad] = useSharedRecords<FacultyLoadItem>('timetable.faculty', [
-    {
-      id: 'fac-01',
-      staffId: 'BCHT/ACAD/001',
-      instructorName: 'Dr. Kehinde Bello',
-      academicRank: 'Chief Lecturer & HOD',
-      departmentName: 'Community Health',
-      allocatedCourses: ['CHE 201', 'CHE 205', 'CHE 301'],
-      weeklyContactHours: 11,
-      maxStatutoryHours: 12,
-      clashCount: 0,
-    },
-    {
-      id: 'fac-02',
-      staffId: 'BCHT/ACAD/002',
-      instructorName: 'Mr. Olumide Adebisi',
-      academicRank: 'Principal Lecturer & HOD',
-      departmentName: 'Medical Laboratory Tech',
-      allocatedCourses: ['MLT 201', 'MLT 204', 'MLT 305'],
-      weeklyContactHours: 10,
-      maxStatutoryHours: 14,
-      clashCount: 0,
-    },
-    {
-      id: 'fac-03',
-      staffId: 'BCHT/ACAD/003',
-      instructorName: 'Pharm. Folashade Oladipo',
-      academicRank: 'Senior Lecturer & HOD',
-      departmentName: 'Pharmacy Technician',
-      allocatedCourses: ['PHT 201', 'PHT 205'],
-      weeklyContactHours: 8,
-      maxStatutoryHours: 14,
-      clashCount: 0,
-    },
-    {
-      id: 'fac-04',
-      staffId: 'BCHT/ACAD/004',
-      instructorName: 'Mrs. Titilayo Adeleke',
-      academicRank: 'Senior Lecturer & HOD',
-      departmentName: 'Health Information Mgmt',
-      allocatedCourses: ['HIM 201', 'HIM 203'],
-      weeklyContactHours: 8,
-      maxStatutoryHours: 14,
-      clashCount: 0,
-    },
-    {
-      id: 'fac-05',
-      staffId: 'BCHT/ACAD/005',
-      instructorName: 'Sanitarian Babatunde Ibrahim',
-      academicRank: 'Principal Lecturer & HOD',
-      departmentName: 'Environmental Health',
-      allocatedCourses: ['EHT 201', 'EHT 204'],
-      weeklyContactHours: 9,
-      maxStatutoryHours: 14,
-      clashCount: 0,
-    },
-  ]);
+  /* ─── FACULTY LOAD (ONE BRAIN — DERIVED LIVE FROM STAFF & HR + SCHEDULES) ─── */
+  const [hrStaffMembers] = useSharedRecords<any>('staff.members', []);
+
+  const facultyLoad: FacultyLoadItem[] = useMemo(() => {
+    return (hrStaffMembers || [])
+      .filter((s: any) => s && s.employmentStatus !== 'EXITED' && s.employmentType !== 'ADMINISTRATIVE')
+      .map((s: any) => {
+        const nameLower = String(s.fullName || '').trim().toLowerCase();
+        const mySchedules = (schedules || []).filter(
+          (sc) =>
+            String(sc.instructorName || '').trim().toLowerCase() === nameLower ||
+            (s.staffId && sc.instructorId === s.staffId)
+        );
+        const allocatedCourses = Array.from(new Set(mySchedules.map((sc) => sc.courseCode).filter(Boolean)));
+        const weeklyContactHours = mySchedules.length * 2;
+        const clashCount = mySchedules.filter((sc) => sc.clashDetected).length;
+        return {
+          id: s.id,
+          staffId: s.staffId || s.id,
+          instructorName: s.fullName || 'Staff Member',
+          academicRank: s.designation || 'Lecturer',
+          departmentName: s.departmentName || s.departmentCode || 'General',
+          allocatedCourses,
+          weeklyContactHours,
+          maxStatutoryHours: 14,
+          clashCount,
+        };
+      });
+  }, [hrStaffMembers, schedules]);
 
   /* ─── FILTERS & SEARCH STATES ─── */
   const [classSearch, setClassSearch] = useState('');

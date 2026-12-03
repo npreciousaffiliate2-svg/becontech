@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
@@ -144,293 +144,116 @@ export const AttendanceView: React.FC = () => {
   const [isWaiverModalOpen, setIsWaiverModalOpen] = useState(false);
   const [selectedWaiver, setSelectedWaiver] = useState<MedicalWaiver | null>(null);
 
-  /* ─── ATTENDANCE ROSTER DATA ─── */
-  const [students, setStudents] = useSharedRecords<AttendanceStudent>('attendance.roster', [
-    {
-      id: 'att-01',
-      matricNumber: 'CHE/2026/0014',
-      fullName: 'Blessing Adeyemi',
-      departmentCode: 'CHE',
-      departmentName: 'Community Health',
-      level: '200L',
-      courseCode: 'CHE 201',
-      attendedSessions: 22,
-      totalSessions: 24,
-      statusToday: 'PRESENT',
-      bursaryStatus: 'CLEARED',
-      clinicalStatus: 'CLEARED',
-    },
-    {
-      id: 'att-02',
-      matricNumber: 'CHE/2026/0015',
-      fullName: 'Oluwaseun Bakare',
-      departmentCode: 'CHE',
-      departmentName: 'Community Health',
-      level: '200L',
-      courseCode: 'CHE 201',
-      attendedSessions: 20,
-      totalSessions: 24,
-      statusToday: 'PRESENT',
-      bursaryStatus: 'CLEARED',
-      clinicalStatus: 'CLEARED',
-    },
-    {
-      id: 'att-03',
-      matricNumber: 'CHE/2026/0016',
-      fullName: 'Fatima Ibrahim',
-      departmentCode: 'CHE',
-      departmentName: 'Community Health',
-      level: '200L',
-      courseCode: 'CHE 201',
-      attendedSessions: 23,
-      totalSessions: 24,
-      statusToday: 'PRESENT',
-      bursaryStatus: 'CLEARED',
-      clinicalStatus: 'CLEARED',
-    },
-    {
-      id: 'att-04',
-      matricNumber: 'CHE/2026/0017',
-      fullName: 'Chinedu Eze',
-      departmentCode: 'CHE',
-      departmentName: 'Community Health',
-      level: '200L',
-      courseCode: 'CHE 201',
-      attendedSessions: 14,
-      totalSessions: 24,
-      statusToday: 'ABSENT', // 14/24 = 58.3% < 75% threshold
-      bursaryStatus: 'OVERDUE',
-      clinicalStatus: 'PENDING',
-    },
-    {
-      id: 'att-05',
-      matricNumber: 'CHE/2026/0018',
-      fullName: 'Amina Danjuma',
-      departmentCode: 'CHE',
-      departmentName: 'Community Health',
-      level: '200L',
-      courseCode: 'CHE 201',
-      attendedSessions: 21,
-      totalSessions: 24,
-      statusToday: 'PRESENT',
-      bursaryStatus: 'CLEARED',
-      clinicalStatus: 'CLEARED',
-    },
-    {
-      id: 'att-06',
-      matricNumber: 'MLT/2026/0009',
-      fullName: 'Tunde Olatunji',
-      departmentCode: 'MLT',
-      departmentName: 'Medical Laboratory Technology',
-      level: '200L',
-      courseCode: 'MLT 201',
-      attendedSessions: 24,
-      totalSessions: 24,
-      statusToday: 'PRESENT',
-      bursaryStatus: 'CLEARED',
-      clinicalStatus: 'CLEARED',
-    },
-    {
-      id: 'att-07',
-      matricNumber: 'MLT/2026/0010',
-      fullName: 'Halima Yusuf',
-      departmentCode: 'MLT',
-      departmentName: 'Medical Laboratory Technology',
-      level: '200L',
-      courseCode: 'MLT 201',
-      attendedSessions: 16,
-      totalSessions: 24,
-      statusToday: 'EXCUSED', // 16/24 = 66.7% has waiver
-      bursaryStatus: 'CLEARED',
-      clinicalStatus: 'CLEARED',
-      waiverGranted: true,
-    },
-    {
-      id: 'att-08',
-      matricNumber: 'PHT/2026/0022',
-      fullName: 'Ifeanyi Okoro',
-      departmentCode: 'PHT',
-      departmentName: 'Pharmacy Technician',
-      level: '200L',
-      courseCode: 'PHT 201',
-      attendedSessions: 19,
-      totalSessions: 24,
-      statusToday: 'PRESENT',
-      bursaryStatus: 'PARTIAL',
-      clinicalStatus: 'CLEARED',
-    },
-    {
-      id: 'att-09',
-      matricNumber: 'HIM/2026/0005',
-      fullName: 'Rukayat Sanusi',
-      departmentCode: 'HIM',
-      departmentName: 'Health Information Management',
-      level: '200L',
-      courseCode: 'HIM 201',
-      attendedSessions: 22,
-      totalSessions: 24,
-      statusToday: 'PRESENT',
-      bursaryStatus: 'CLEARED',
-      clinicalStatus: 'CLEARED',
-    },
-    {
-      id: 'att-10',
-      matricNumber: 'EHT/2026/0012',
-      fullName: 'Solomon Giwa',
-      departmentCode: 'EHT',
-      departmentName: 'Environmental Health Sciences',
-      level: '200L',
-      courseCode: 'EHT 201',
-      attendedSessions: 13,
-      totalSessions: 24,
-      statusToday: 'ABSENT', // 13/24 = 54.2% < 75%
-      bursaryStatus: 'OVERDUE',
-      clinicalStatus: 'PENDING',
-    },
-  ]);
+  /* ─── ATTENDANCE ROSTER DATA (ONE BRAIN — SYNCED FROM SIS STUDENTS & REGISTRY COURSES) ─── */
+  const [sisStudents] = useSharedRecords<any>('sis.students', []);
+  const [savedRoster, setSavedRoster] = useSharedRecords<AttendanceStudent>('attendance.roster', []);
 
-  /* ─── COURSE SUMMARIES DATA (100% Live Shared Records — Zero Pre-Seeded Demo Rows) ─── */
-  const [courses] = useSharedRecords<CourseSummary>('attendance.courses', [
-    {
-      courseCode: 'CHE 201',
-      courseTitle: 'Primary Health Care & Community Mobilization',
-      departmentCode: 'CHE',
-      lecturer: 'Dr. K. Bello',
-      totalLecturesHeld: 24,
-      enrolledStudents: 142,
-      avgAttendanceRate: 88.4,
-      eligibleCount: 134,
-      barredCount: 8,
-      lectureHall: 'Hall 2 (Health Sciences Wing)',
-    },
-    {
-      courseCode: 'CHE 203',
-      courseTitle: 'Maternal & Child Health Practice',
-      departmentCode: 'CHE',
-      lecturer: 'Mrs. F. Oladipo',
-      totalLecturesHeld: 22,
-      enrolledStudents: 142,
-      avgAttendanceRate: 89.1,
-      eligibleCount: 136,
-      barredCount: 6,
-      lectureHall: 'Clinical Skills Lab B',
-    },
-    {
-      courseCode: 'MLT 201',
-      courseTitle: 'Clinical Chemistry & Laboratory Diagnostics',
-      departmentCode: 'MLT',
-      lecturer: 'Mr. O. Adebisi',
-      totalLecturesHeld: 24,
-      enrolledStudents: 98,
-      avgAttendanceRate: 91.5,
-      eligibleCount: 94,
-      barredCount: 4,
-      lectureHall: 'Diagnostics Science Lab 1',
-    },
-    {
-      courseCode: 'MLT 205',
-      courseTitle: 'Medical Parasitology & Entomology',
-      departmentCode: 'MLT',
-      lecturer: 'Dr. A. Mensah',
-      totalLecturesHeld: 20,
-      enrolledStudents: 98,
-      avgAttendanceRate: 86.8,
-      eligibleCount: 89,
-      barredCount: 9,
-      lectureHall: 'Microbiology Suite 3',
-    },
-    {
-      courseCode: 'PHT 201',
-      courseTitle: 'Pharmacology for Health Technicians',
-      departmentCode: 'PHT',
-      lecturer: 'Pharm. B. Ibrahim',
-      totalLecturesHeld: 23,
-      enrolledStudents: 85,
-      avgAttendanceRate: 84.2,
-      eligibleCount: 76,
-      barredCount: 9,
-      lectureHall: 'Pharma Lab P1',
-    },
-    {
-      courseCode: 'HIM 201',
-      courseTitle: 'Health Care Statistics & Biostatistics',
-      departmentCode: 'HIM',
-      lecturer: 'Mrs. T. Adeleke',
-      totalLecturesHeld: 22,
-      enrolledStudents: 64,
-      avgAttendanceRate: 92.4,
-      eligibleCount: 62,
-      barredCount: 2,
-      lectureHall: 'Computing Center 2',
-    },
-    {
-      courseCode: 'EHT 201',
-      courseTitle: 'Environmental Sanitation & Water Hygiene',
-      departmentCode: 'EHT',
-      lecturer: 'Sanitarian E. Audu',
-      totalLecturesHeld: 21,
-      enrolledStudents: 45,
-      avgAttendanceRate: 79.6,
-      eligibleCount: 38,
-      barredCount: 7,
-      lectureHall: 'Public Health Pavilion',
-    },
-  ]);
+  const students: AttendanceStudent[] = useMemo(() => {
+    const activeCourse =
+      (curriculumCourses || []).find((c) => c.code === selectedCourse) || (curriculumCourses || [])[0];
+    const activeCourseCode = selectedCourse || activeCourse?.code || '';
+    const activeCourseDept = (activeCourse?.departmentCode || '').toUpperCase();
+
+    const byKey = new Map<string, AttendanceStudent>();
+    (savedRoster || []).forEach((r) => {
+      const k = `${(r.matricNumber || '').trim().toLowerCase()}::${(r.courseCode || '').trim().toUpperCase()}`;
+      byKey.set(k, r);
+    });
+
+    const merged: AttendanceStudent[] = [];
+    const seen = new Set<string>();
+
+    (sisStudents || []).forEach((st: any) => {
+      const matric = st.matricNumber || st.id;
+      if (!matric) return;
+      const stDept = String(st.departmentCode || st.department || '').toUpperCase();
+      if (activeCourseCode) {
+        const key = `${String(matric).trim().toLowerCase()}::${activeCourseCode.trim().toUpperCase()}`;
+        const saved = byKey.get(key);
+        const matchesDept = !activeCourseDept || !stDept || stDept === activeCourseDept;
+        if (saved || matchesDept) {
+          seen.add(key);
+          merged.push(
+            saved || {
+              id: `att-${st.id || matric}-${activeCourseCode}`,
+              matricNumber: matric,
+              fullName: st.fullName || st.name || 'Student',
+              departmentCode: st.departmentCode || activeCourse?.departmentCode || '',
+              departmentName: st.departmentName || st.programme || activeCourse?.departmentName || '',
+              level: st.level || '100L',
+              courseCode: activeCourseCode,
+              attendedSessions: 0,
+              totalSessions: 0,
+              statusToday: 'PRESENT',
+              bursaryStatus: st.feeStatus === 'PAID' || st.bursaryStatus === 'CLEARED' ? 'CLEARED' : 'PARTIAL',
+              clinicalStatus: st.clinicalClearance === 'CLEARED' ? 'CLEARED' : 'PENDING',
+            }
+          );
+        }
+      }
+    });
+
+    (savedRoster || []).forEach((r) => {
+      const k = `${(r.matricNumber || '').trim().toLowerCase()}::${(r.courseCode || '').trim().toUpperCase()}`;
+      if (!seen.has(k)) {
+        merged.push(r);
+      }
+    });
+
+    return merged;
+  }, [sisStudents, savedRoster, curriculumCourses, selectedCourse]);
+
+  /* ─── COURSE SUMMARIES DATA (ONE BRAIN — DERIVED LIVE FROM REGISTRY COURSES) ─── */
+  const courses: CourseSummary[] = useMemo(() => {
+    const cutoff = schoolProfile?.attendanceCutoffPct ?? 75;
+    return (curriculumCourses || []).map((c) => {
+      const courseRows = students.filter((s) => s.courseCode === c.code);
+      const enrolled = courseRows.length;
+      const totalHeld = courseRows.reduce((max, r) => Math.max(max, r.totalSessions || 0), 0);
+      const rates = courseRows.map((r) => (r.totalSessions > 0 ? (r.attendedSessions / r.totalSessions) * 100 : 100));
+      const avgRate = rates.length > 0 ? Number((rates.reduce((a, b) => a + b, 0) / rates.length).toFixed(1)) : 0;
+      const eligible = courseRows.filter((r) => r.waiverGranted || (r.totalSessions === 0 ? true : (r.attendedSessions / r.totalSessions) * 100 >= cutoff)).length;
+      return {
+        courseCode: c.code,
+        courseTitle: c.title,
+        departmentCode: c.departmentCode || '',
+        lecturer: c.lecturer || 'Unassigned',
+        totalLecturesHeld: totalHeld,
+        enrolledStudents: enrolled,
+        avgAttendanceRate: avgRate,
+        eligibleCount: eligible,
+        barredCount: Math.max(0, enrolled - eligible),
+        lectureHall: c.departmentName || 'Main Campus',
+      };
+    });
+  }, [curriculumCourses, students, schoolProfile?.attendanceCutoffPct]);
 
   /* ─── MEDICAL WAIVERS DATA ─── */
-  const [waivers, setWaivers] = useSharedRecords<MedicalWaiver>('attendance.waivers', [
-    {
-      id: 'wvr-01',
-      matricNumber: 'MLT/2026/0010',
-      fullName: 'Halima Yusuf',
-      departmentCode: 'MLT',
-      courseCode: 'MLT 201',
-      preWaiverRate: 66.7,
-      documentedReason: 'Acute typhoid enteritis with 10 days inpatient admission.',
-      medicalFacility: 'State Specialist Hospital, Moniya, Ibadan',
-      supportingDocument: 'MED-BCHT-2026-0889.pdf',
-      status: 'APPROVED',
-      dateFiled: '2026-11-04',
-      reviewedBy: session.fullName || 'Institution Administrator',
-    },
-    {
-      id: 'wvr-02',
-      matricNumber: 'CHE/2026/0017',
-      fullName: 'Chinedu Eze',
-      departmentCode: 'CHE',
-      courseCode: 'CHE 201',
-      preWaiverRate: 58.3,
-      documentedReason: 'Severe malaria infection requiring clinical observation.',
-      medicalFacility: 'College Health Centre, Bethsaida',
-      supportingDocument: 'CHC-REC-2026-1402.pdf',
-      status: 'PENDING',
-      dateFiled: '2026-11-10',
-    },
-    {
-      id: 'wvr-03',
-      matricNumber: 'EHT/2026/0012',
-      fullName: 'Solomon Giwa',
-      departmentCode: 'EHT',
-      courseCode: 'EHT 201',
-      preWaiverRate: 54.2,
-      documentedReason: 'Uncertified personal absence without hospital verification.',
-      medicalFacility: 'Private Clinic (Unaccredited)',
-      supportingDocument: 'NOT_VERIFIED.pdf',
-      status: 'REJECTED',
-      dateFiled: '2026-11-08',
-      reviewedBy: 'Academic Board Committee',
-    },
-  ]);
+  const [waivers, setWaivers] = useSharedRecords<MedicalWaiver>('attendance.waivers', []);
 
   /* ─── ACTIONS ─── */
+  const upsertRosterRows = (updater: (rows: AttendanceStudent[]) => AttendanceStudent[]) => {
+    setSavedRoster((prev) => {
+      const baseMap = new Map<string, AttendanceStudent>();
+      prev.forEach((r) => {
+        baseMap.set(`${r.matricNumber.trim().toLowerCase()}::${r.courseCode.trim().toUpperCase()}`, r);
+      });
+      const updated = updater(students);
+      updated.forEach((r) => {
+        baseMap.set(`${r.matricNumber.trim().toLowerCase()}::${r.courseCode.trim().toUpperCase()}`, r);
+      });
+      return Array.from(baseMap.values());
+    });
+  };
+
   const handleToggleStatus = (id: string, status: AttendanceStatus) => {
-    setStudents((prev) =>
+    upsertRosterRows((prev) =>
       prev.map((s) => (s.id === id ? { ...s, statusToday: status } : s))
     );
   };
 
   const handleMarkAll = (status: AttendanceStatus) => {
-    setStudents((prev) => prev.map((s) => ({ ...s, statusToday: status })));
+    upsertRosterRows((prev) => prev.map((s) => ({ ...s, statusToday: status })));
     showToast({
       type: 'info',
       title: 'Roll Call Updated',
@@ -459,8 +282,7 @@ export const AttendanceView: React.FC = () => {
           : w
       )
     );
-    // Update student's waiver status in student roster
-    setStudents((prev) =>
+    upsertRosterRows((prev) =>
       prev.map((s) =>
         s.matricNumber === waiver.matricNumber && s.courseCode === waiver.courseCode
           ? { ...s, waiverGranted: true }
