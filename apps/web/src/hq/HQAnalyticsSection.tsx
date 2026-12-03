@@ -284,14 +284,15 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
     };
   }, [scopedInvoices, scopedSchools, scopedEvents, scopedTickets]);
 
-  // Stripe-style 12-Month Time Series built 100% from live timestamps
+  // Stripe-style 12-Month Time Series built 100% from live timestamps (strictly separating Paid vs Unpaid)
   const monthlySeries = useMemo(() => {
     const now = new Date();
     const months: {
       key: string;
       label: string;
       fullLabel: string;
-      saasKobo: number;
+      saasPaidKobo: number;
+      saasUnpaidKobo: number;
       activityCount: number;
       userCount: number;
     }[] = [];
@@ -303,7 +304,8 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
         key,
         label: d.toLocaleDateString('en-US', { month: 'short' }),
         fullLabel: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
-        saasKobo: 0,
+        saasPaidKobo: 0,
+        saasUnpaidKobo: 0,
         activityCount: 0,
         userCount: 0,
       });
@@ -318,9 +320,16 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
     };
 
     scopedInvoices.forEach((inv) => {
-      const k = bucketKey(inv.paid_at || inv.created_at || inv.due_date);
-      const bucket = k ? byKey.get(k) : undefined;
-      if (bucket) bucket.saasKobo += Number(inv.amount_kobo || 0);
+      const amt = Number(inv.amount_kobo || 0);
+      if (inv.status === 'PAID') {
+        const k = bucketKey(inv.paid_at || inv.created_at);
+        const bucket = k ? byKey.get(k) : undefined;
+        if (bucket) bucket.saasPaidKobo += amt;
+      } else if (inv.status === 'ISSUED' || inv.status === 'OVERDUE') {
+        const k = bucketKey(inv.created_at || inv.due_date);
+        const bucket = k ? byKey.get(k) : undefined;
+        if (bucket) bucket.saasUnpaidKobo += amt;
+      }
     });
 
     scopedAudits.forEach((a) => {
@@ -668,12 +677,12 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
   const hasScopeFilters =
     schoolScope !== 'ALL' || timeWindow !== 'ALL' || Boolean(dateFrom) || Boolean(dateTo);
 
-  // Stripe Hero Trend Chart geometry
+  // Stripe Hero Trend Chart geometry (Paid vs Unpaid dual-series on SaaS Revenue)
   const trendValues = useMemo(
     () =>
       monthlySeries.map((m) =>
         trendMetric === 'saas'
-          ? m.saasKobo
+          ? m.saasPaidKobo
           : trendMetric === 'users'
           ? m.userCount
           : m.activityCount
@@ -681,8 +690,23 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
     [monthlySeries, trendMetric]
   );
 
-  const trendMax = useMemo(() => Math.max(1, ...trendValues), [trendValues]);
+  const unpaidTrendValues = useMemo(
+    () => monthlySeries.map((m) => m.saasUnpaidKobo),
+    [monthlySeries]
+  );
+
+  const trendMax = useMemo(
+    () =>
+      trendMetric === 'saas'
+        ? Math.max(1, ...trendValues, ...unpaidTrendValues)
+        : Math.max(1, ...trendValues),
+    [trendMetric, trendValues, unpaidTrendValues]
+  );
   const trendTotal = useMemo(() => trendValues.reduce((a, b) => a + b, 0), [trendValues]);
+  const unpaidTrendTotal = useMemo(
+    () => unpaidTrendValues.reduce((a, b) => a + b, 0),
+    [unpaidTrendValues]
+  );
 
   const chartW = 1200;
   const chartH = 220;
@@ -700,6 +724,14 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
     });
   }, [trendValues, trendMax, plotW, plotH]);
 
+  const unpaidTrendPoints = useMemo(() => {
+    return unpaidTrendValues.map((val, idx) => {
+      const x = padX + (idx / Math.max(1, unpaidTrendValues.length - 1)) * plotW;
+      const y = padTop + plotH - (val / trendMax) * plotH;
+      return { x, y, val };
+    });
+  }, [unpaidTrendValues, trendMax, plotW, plotH]);
+
   const linePath = useMemo(() => {
     if (trendPoints.length === 0) return '';
     return trendPoints.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
@@ -712,12 +744,36 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
     return `${linePath} L ${last.x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${first.x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
   }, [linePath, trendPoints, plotH]);
 
+  const unpaidLinePath = useMemo(() => {
+    if (unpaidTrendPoints.length === 0) return '';
+    return unpaidTrendPoints.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
+  }, [unpaidTrendPoints]);
+
+  const unpaidAreaPath = useMemo(() => {
+    if (unpaidTrendPoints.length === 0) return '';
+    const last = unpaidTrendPoints[unpaidTrendPoints.length - 1];
+    const first = unpaidTrendPoints[0];
+    return `${unpaidLinePath} L ${last.x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${first.x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
+  }, [unpaidLinePath, unpaidTrendPoints, plotH]);
+
   const activeTrendPoint = hoveredTrendIdx !== null ? monthlySeries[hoveredTrendIdx] : null;
   const activeTrendValue =
     hoveredTrendIdx !== null ? trendValues[hoveredTrendIdx] : trendTotal;
+  const activeUnpaidValue =
+    hoveredTrendIdx !== null ? unpaidTrendValues[hoveredTrendIdx] : unpaidTrendTotal;
 
   const formatTrendValue = (v: number) =>
     trendMetric === 'saas' ? formatNaira(v) : v.toLocaleString();
+
+  const formatYAxisTick = (v: number) => {
+    if (trendMetric === 'saas') {
+      const naira = v / 100;
+      if (naira >= 1_000_000) return `₦${(naira / 1_000_000).toFixed(1)}M`;
+      if (naira >= 1_000) return `₦${Math.round(naira / 1_000)}k`;
+      return `₦${Math.round(naira)}`;
+    }
+    return Math.round(v).toLocaleString();
+  };
 
   // Apple Donut Ring geometry
   const donutRadius = 62;
@@ -945,15 +1001,15 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     {activeTrendPoint ? activeTrendPoint.fullLabel : 'Trailing 12 Months'}
                   </p>
-                  <div className="flex items-baseline gap-3 mt-1.5">
+                  <div className="flex flex-wrap items-baseline gap-3 mt-1.5">
                     <span className="text-3xl font-extrabold text-slate-900 tracking-tight font-tabular">
                       {formatTrendValue(activeTrendValue)}
                     </span>
                     <span className="text-xs font-medium text-slate-500">
                       {trendMetric === 'saas'
                         ? activeTrendPoint
-                          ? 'invoiced / collected this month'
-                          : 'total SaaS invoice volume'
+                          ? 'paid revenue collected this month'
+                          : 'total paid revenue collected'
                         : trendMetric === 'users'
                         ? activeTrendPoint
                           ? 'new portal accounts'
@@ -963,6 +1019,26 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                         : 'total platform & audit events'}
                     </span>
                   </div>
+
+                  {/* Structured Paid vs. Unpaid Legend & Breakdown Bar (SaaS Revenue mode) */}
+                  {trendMetric === 'saas' && (
+                    <div className="flex flex-wrap items-center gap-3 mt-3 text-xs">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-emerald-50 border border-emerald-200/80 text-emerald-900 font-semibold">
+                        <span className="w-2.5 h-2.5 rounded-[2px] bg-emerald-600 shrink-0" />
+                        Paid Revenue: <strong className="font-tabular">{formatNaira(activeTrendValue)}</strong>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-amber-50 border border-amber-200/80 text-amber-900 font-semibold">
+                        <span className="w-2.5 h-2.5 rounded-[2px] border border-dashed border-amber-600 bg-amber-400/50 shrink-0" />
+                        Unpaid / Pending: <strong className="font-tabular">{formatNaira(activeUnpaidValue)}</strong>
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Collection Rate:{' '}
+                        <strong className="text-slate-800">
+                          {pct(activeTrendValue, activeTrendValue + activeUnpaidValue)}%
+                        </strong>
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Metric Switcher Pills */}
@@ -993,118 +1069,185 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                 </div>
               </div>
 
-              {/* Full-Bleed Edge-to-Edge Stripe Area Chart with Interactive Crosshair */}
+              {/* Full-Bleed Edge-to-Edge Stripe Area Chart with Y-Axis Scale & Dual Paid/Unpaid Series */}
               <div className="w-full overflow-x-auto pt-2">
-                <div className="min-w-[560px]">
-                  <div
-                    className="relative w-full h-56 select-none"
-                    onMouseLeave={() => setHoveredTrendIdx(null)}
-                  >
-                    {/* Stretched Full-Width SVG Plot (edge-to-edge aligned with Jan–Dec) */}
-                    <svg
-                      viewBox={`0 0 ${chartW} ${chartH}`}
-                      preserveAspectRatio="none"
-                      className="w-full h-full block"
-                    >
-                      <defs>
-                        <linearGradient id="hqStripeAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#6D28D9" stopOpacity="0.22" />
-                          <stop offset="100%" stopColor="#6D28D9" stopOpacity="0.01" />
-                        </linearGradient>
-                      </defs>
-
-                      {[0, 0.25, 0.5, 0.75, 1].map((t) => {
-                        const y = padTop + plotH * (1 - t);
-                        return (
-                          <line
-                            key={t}
-                            x1={0}
-                            x2={chartW}
-                            y1={y}
-                            y2={y}
-                            stroke="#E2E8F0"
-                            strokeWidth="1"
-                            vectorEffect="non-scaling-stroke"
-                            strokeDasharray={t === 0 ? undefined : '3 3'}
-                          />
-                        );
-                      })}
-
-                      <path
-                        d={areaPath}
-                        fill="url(#hqStripeAreaGrad)"
-                        className="transition-all duration-500"
-                        style={{ opacity: mounted ? 1 : 0 }}
-                      />
-
-                      <path
-                        d={linePath}
-                        fill="none"
-                        stroke="#6D28D9"
-                        strokeWidth="2.5"
-                        vectorEffect="non-scaling-stroke"
-                        strokeLinejoin="round"
-                        strokeLinecap="round"
-                        className="transition-all duration-500"
-                      />
-                    </svg>
-
-                    {/* Crisp Non-Distorted HTML Hover Crosshair, Active Node & Floating Tooltip */}
-                    {hoveredTrendIdx !== null && trendPoints[hoveredTrendIdx] && (() => {
-                      const pt = trendPoints[hoveredTrendIdx];
-                      const leftPct = (pt.x / chartW) * 100;
-                      const topPct = (pt.y / chartH) * 100;
-                      return (
-                        <>
-                          <div
-                            className="absolute top-3 bottom-3 w-px border-l border-dashed border-[#6D28D9]/60 pointer-events-none"
-                            style={{ left: `${leftPct}%` }}
-                          />
-                          <div
-                            className="absolute w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full bg-[#6D28D9] border-2 border-white shadow-sm pointer-events-none"
-                            style={{ left: `${leftPct}%`, top: `${topPct}%` }}
-                          />
-                          <div
-                            className="absolute z-10 -translate-x-1/2 -top-2 px-2.5 py-1 rounded-[4px] bg-slate-900 text-white text-[11px] font-semibold shadow-md whitespace-nowrap pointer-events-none"
-                            style={{
-                              left: `${Math.min(90, Math.max(10, leftPct))}%`,
-                            }}
-                          >
-                            {monthlySeries[hoveredTrendIdx].fullLabel}: {formatTrendValue(pt.val)}
-                          </div>
-                        </>
-                      );
-                    })()}
-
-                    {/* Invisible Full-Height Interactive Hover Hit Zones */}
-                    <div className="absolute inset-0 flex">
-                      {monthlySeries.map((m, idx) => (
-                        <div
-                          key={m.key}
-                          className="flex-1 h-full cursor-crosshair"
-                          onMouseEnter={() => setHoveredTrendIdx(idx)}
-                        />
-                      ))}
-                    </div>
+                <div className="min-w-[560px] flex gap-3">
+                  {/* Clean Y-Axis Scale Column */}
+                  <div className="w-12 sm:w-14 shrink-0 h-56 flex flex-col justify-between py-2 text-right text-[10px] font-semibold text-slate-400 select-none">
+                    {[1, 0.75, 0.5, 0.25, 0].map((t) => (
+                      <span key={t}>{formatYAxisTick(trendMax * t)}</span>
+                    ))}
                   </div>
 
-                  {/* X-Axis Month Labels (100% Aligned with the 12 Hit Zones) */}
-                  <div className="grid grid-cols-12 mt-3">
-                    {monthlySeries.map((m, idx) => (
-                      <button
-                        key={m.key}
-                        type="button"
-                        onMouseEnter={() => setHoveredTrendIdx(idx)}
-                        onMouseLeave={() => setHoveredTrendIdx(null)}
-                        className={`text-[11px] font-medium text-center transition-colors cursor-pointer ${
-                          hoveredTrendIdx === idx
-                            ? 'text-[#6D28D9] font-bold'
-                            : 'text-slate-400 hover:text-slate-700'
-                        }`}
+                  <div className="flex-1 min-w-0">
+                    <div
+                      className="relative w-full h-56 select-none"
+                      onMouseLeave={() => setHoveredTrendIdx(null)}
+                    >
+                      {/* Stretched Full-Width SVG Plot (edge-to-edge aligned with Jan–Dec) */}
+                      <svg
+                        viewBox={`0 0 ${chartW} ${chartH}`}
+                        preserveAspectRatio="none"
+                        className="w-full h-full block"
                       >
-                        {m.label}
-                      </button>
-                    ))}
+                        <defs>
+                          <linearGradient id="hqStripeAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#6D28D9" stopOpacity="0.22" />
+                            <stop offset="100%" stopColor="#6D28D9" stopOpacity="0.01" />
+                          </linearGradient>
+                          <linearGradient id="hqPaidAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#059669" stopOpacity="0.24" />
+                            <stop offset="100%" stopColor="#059669" stopOpacity="0.01" />
+                          </linearGradient>
+                          <linearGradient id="hqUnpaidAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#D97706" stopOpacity="0.16" />
+                            <stop offset="100%" stopColor="#D97706" stopOpacity="0.01" />
+                          </linearGradient>
+                        </defs>
+
+                        {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                          const y = padTop + plotH * (1 - t);
+                          return (
+                            <line
+                              key={t}
+                              x1={0}
+                              x2={chartW}
+                              y1={y}
+                              y2={y}
+                              stroke="#E2E8F0"
+                              strokeWidth="1"
+                              vectorEffect="non-scaling-stroke"
+                              strokeDasharray={t === 0 ? undefined : '3 3'}
+                            />
+                          );
+                        })}
+
+                        {/* Secondary Series: Unpaid / Pending Invoices (SaaS Revenue mode only) */}
+                        {trendMetric === 'saas' && (
+                          <>
+                            <path
+                              d={unpaidAreaPath}
+                              fill="url(#hqUnpaidAreaGrad)"
+                              className="transition-all duration-500"
+                              style={{ opacity: mounted ? 1 : 0 }}
+                            />
+                            <path
+                              d={unpaidLinePath}
+                              fill="none"
+                              stroke="#D97706"
+                              strokeWidth="2.2"
+                              strokeDasharray="6 4"
+                              vectorEffect="non-scaling-stroke"
+                              strokeLinejoin="round"
+                              strokeLinecap="round"
+                              className="transition-all duration-500"
+                            />
+                          </>
+                        )}
+
+                        {/* Primary Series: Paid Revenue (Emerald) or Activity/Users (Violet) */}
+                        <path
+                          d={areaPath}
+                          fill={trendMetric === 'saas' ? 'url(#hqPaidAreaGrad)' : 'url(#hqStripeAreaGrad)'}
+                          className="transition-all duration-500"
+                          style={{ opacity: mounted ? 1 : 0 }}
+                        />
+
+                        <path
+                          d={linePath}
+                          fill="none"
+                          stroke={trendMetric === 'saas' ? '#059669' : '#6D28D9'}
+                          strokeWidth="2.5"
+                          vectorEffect="non-scaling-stroke"
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                          className="transition-all duration-500"
+                        />
+                      </svg>
+
+                      {/* Crisp Non-Distorted HTML Hover Crosshair, Active Node(s) & Structured Tooltip */}
+                      {hoveredTrendIdx !== null && trendPoints[hoveredTrendIdx] && (() => {
+                        const pt = trendPoints[hoveredTrendIdx];
+                        const unpaidPt = unpaidTrendPoints[hoveredTrendIdx];
+                        const leftPct = (pt.x / chartW) * 100;
+                        const topPct = (pt.y / chartH) * 100;
+                        const unpaidTopPct = unpaidPt ? (unpaidPt.y / chartH) * 100 : 100;
+                        return (
+                          <>
+                            <div
+                              className="absolute top-3 bottom-3 w-px border-l border-dashed border-slate-400 pointer-events-none"
+                              style={{ left: `${leftPct}%` }}
+                            />
+                            {trendMetric === 'saas' && unpaidPt && (
+                              <div
+                                className="absolute w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full bg-amber-500 border-2 border-white shadow-sm pointer-events-none"
+                                style={{ left: `${leftPct}%`, top: `${unpaidTopPct}%` }}
+                              />
+                            )}
+                            <div
+                              className={`absolute w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full border-2 border-white shadow-sm pointer-events-none ${
+                                trendMetric === 'saas' ? 'bg-emerald-600' : 'bg-[#6D28D9]'
+                              }`}
+                              style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                            />
+                            <div
+                              className="absolute z-10 -translate-x-1/2 -top-2 px-3 py-1.5 rounded-[4px] bg-slate-900 text-white text-[11px] font-semibold shadow-md whitespace-nowrap pointer-events-none space-y-0.5"
+                              style={{
+                                left: `${Math.min(86, Math.max(14, leftPct))}%`,
+                              }}
+                            >
+                              <div className="text-[10px] text-slate-300 font-bold uppercase tracking-wider">
+                                {monthlySeries[hoveredTrendIdx].fullLabel}
+                              </div>
+                              {trendMetric === 'saas' ? (
+                                <div className="flex items-center gap-3">
+                                  <span className="text-emerald-300">
+                                    Paid: {formatNaira(pt.val)}
+                                  </span>
+                                  <span className="text-amber-300">
+                                    Unpaid: {formatNaira(unpaidPt?.val || 0)}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div>{formatTrendValue(pt.val)}</div>
+                              )}
+                            </div>
+                          </>
+                        );
+                      })()}
+
+                      {/* Invisible Full-Height Interactive Hover Hit Zones */}
+                      <div className="absolute inset-0 flex">
+                        {monthlySeries.map((m, idx) => (
+                          <div
+                            key={m.key}
+                            className="flex-1 h-full cursor-crosshair"
+                            onMouseEnter={() => setHoveredTrendIdx(idx)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* X-Axis Month Labels (100% Aligned with the 12 Hit Zones) */}
+                    <div className="grid grid-cols-12 mt-3">
+                      {monthlySeries.map((m, idx) => (
+                        <button
+                          key={m.key}
+                          type="button"
+                          onMouseEnter={() => setHoveredTrendIdx(idx)}
+                          onMouseLeave={() => setHoveredTrendIdx(null)}
+                          className={`text-[11px] font-medium text-center transition-colors cursor-pointer ${
+                            hoveredTrendIdx === idx
+                              ? trendMetric === 'saas'
+                                ? 'text-emerald-700 font-bold'
+                                : 'text-[#6D28D9] font-bold'
+                              : 'text-slate-400 hover:text-slate-700'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
