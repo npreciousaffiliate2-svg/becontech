@@ -61,7 +61,7 @@ interface Programme {
   boardQuota: number;
   credentialAwarded: string;
   regulatoryBody: string;
-  status: 'Full Accreditation' | 'Provisional';
+  status: 'Full Accreditation' | 'Provisional' | 'Interim / Pending' | 'Not Applicable';
 }
 
 interface Department {
@@ -348,7 +348,7 @@ export const DepartmentsView: React.FC = () => {
     boardQuota: '150',
     credentialAwarded: 'Professional National Diploma',
     regulatoryBody: 'CHPRBN',
-    status: 'Full Accreditation' as const,
+    status: 'Full Accreditation' as 'Full Accreditation' | 'Provisional' | 'Interim / Pending' | 'Not Applicable',
   });
 
   /* ──────────────────────────────────────────────────────────────────────────
@@ -1063,7 +1063,7 @@ export const DepartmentsView: React.FC = () => {
         <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Health Programmes
+              Academic Programmes
             </span>
             <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center shrink-0">
               <BookOpen className="w-4 h-4" />
@@ -1263,9 +1263,19 @@ export const DepartmentsView: React.FC = () => {
                           <span className="text-xs font-extrabold text-[#0F7640] bg-emerald-50 px-2 py-0.5 rounded-[4px] border border-emerald-200">
                             {p.code}
                           </span>
-                          <Badge variant={p.status === 'Full Accreditation' ? 'success' : 'warning'}>
-                            {p.status}
-                          </Badge>
+                          {p.status && p.status !== 'Not Applicable' && (
+                            <Badge
+                              variant={
+                                p.status === 'Full Accreditation'
+                                  ? 'success'
+                                  : p.status === 'Provisional'
+                                  ? 'warning'
+                                  : 'neutral'
+                              }
+                            >
+                              {p.status}
+                            </Badge>
+                          )}
                         </div>
                         <h3 className="font-bold text-slate-900 text-sm mt-2">{p.name}</h3>
                         <p className="text-xs text-slate-500">{p.departmentName}</p>
@@ -2287,6 +2297,18 @@ export const DepartmentsView: React.FC = () => {
             />
           </div>
 
+          <Select
+            label="Accreditation Status"
+            options={[
+              { value: 'Full Accreditation', label: 'Full Accreditation' },
+              { value: 'Provisional', label: 'Provisional Accreditation' },
+              { value: 'Interim / Pending', label: 'Interim / Pending Accreditation' },
+              { value: 'Not Applicable', label: 'Not Applicable (Hide Badge)' },
+            ]}
+            value={newProgForm.status}
+            onChange={(val) => setNewProgForm({ ...newProgForm, status: val as any })}
+          />
+
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
             <Button variant="secondary" size="sm" type="button" onClick={() => setIsAddProgOpen(false)}>
               Cancel
@@ -2343,6 +2365,18 @@ export const DepartmentsView: React.FC = () => {
                 onChange={(e) => setEditingProg({ ...editingProg, credentialAwarded: e.target.value })}
               />
             </div>
+
+            <Select
+              label="Accreditation Status"
+              options={[
+                { value: 'Full Accreditation', label: 'Full Accreditation' },
+                { value: 'Provisional', label: 'Provisional Accreditation' },
+                { value: 'Interim / Pending', label: 'Interim / Pending Accreditation' },
+                { value: 'Not Applicable', label: 'Not Applicable (Hide Badge)' },
+              ]}
+              value={editingProg.status || 'Full Accreditation'}
+              onChange={(val) => setEditingProg({ ...editingProg, status: val as any })}
+            />
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
               <Button variant="secondary" size="sm" type="button" onClick={() => setIsEditProgOpen(false)}>
