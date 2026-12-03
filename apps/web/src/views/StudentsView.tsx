@@ -2605,7 +2605,7 @@ export const StudentsView: React.FC = () => {
             <Input
               label="Student Email"
               type="email"
-              placeholder="student@school.edu.ng"
+              placeholder={`student@gmail.com or student@${schoolProfile?.officialEmail?.split('@')[1] || 'school.edu.ng'}`}
               value={newStudentForm.email}
               onChange={(e) => setNewStudentForm({ ...newStudentForm, email: e.target.value })}
               required

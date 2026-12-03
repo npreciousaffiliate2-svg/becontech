@@ -37,7 +37,8 @@ const ROLE_OPTIONS = [
 ];
 
 export const UserAccountsTab: React.FC = () => {
-  const { departments, isDense, isSuperAdmin, canImpersonate, impersonateUser, activeCollegeId, persona } = useApp();
+  const { departments, isDense, isSuperAdmin, canImpersonate, impersonateUser, activeCollegeId, persona, schoolProfile } = useApp();
+  const schoolEmailDomain = schoolProfile?.officialEmail?.split('@')[1] || `${activeCollegeId || 'school'}.edu.ng`;
   const { showToast } = useToast();
 
   const [users, setUsers] = useState<ManagedUserRow[]>([]);
@@ -508,7 +509,7 @@ export const UserAccountsTab: React.FC = () => {
               required
               value={createForm.email}
               onChange={(e) => setCreateForm((p) => ({ ...p, email: e.target.value }))}
-              placeholder="name@school.edu.ng"
+              placeholder={`name@gmail.com or name@${schoolEmailDomain}`}
             />
           </div>
 

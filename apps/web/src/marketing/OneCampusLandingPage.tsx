@@ -1427,7 +1427,7 @@ const LandingContent: React.FC = () => {
                       <Input
                         label="Official Email"
                         type="email"
-                        placeholder="admin@gracepoly.edu.ng"
+                        placeholder="admin@gmail.com or admin@school.edu.ng"
                         value={selfForm.adminEmail}
                         onChange={(e) => setSelfForm({ ...selfForm, adminEmail: e.target.value })}
                         required
@@ -1513,7 +1513,7 @@ const LandingContent: React.FC = () => {
                     <Input
                       label="Official Email"
                       type="email"
-                      placeholder="registrar@institution.edu.ng"
+                      placeholder="registrar@gmail.com or registrar@school.edu.ng"
                       value={leadForm.contactEmail}
                       onChange={(e) => setLeadForm({ ...leadForm, contactEmail: e.target.value })}
                       required

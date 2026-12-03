@@ -1072,7 +1072,7 @@ export const SupportView: React.FC = () => {
                   type="email"
                   value={editingContact.email}
                   onChange={(e) => setEditingContact({ ...editingContact, email: e.target.value })}
-                  placeholder="e.g. support@school.edu.ng"
+                  placeholder={`support@${schoolProfile?.officialEmail?.split('@')[1] || 'school.edu.ng'} or support@gmail.com`}
                   required
                 />
               </div>

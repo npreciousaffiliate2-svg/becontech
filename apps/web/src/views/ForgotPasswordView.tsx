@@ -95,7 +95,7 @@ export const ForgotPasswordView: React.FC = () => {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder={isBethsaida ? 'name@bethsaida.edu.ng' : `name@${activeCollegeId}.edu.ng`}
+            placeholder={`name@gmail.com or name@${schoolProfile?.officialEmail?.split('@')[1] || `${activeCollegeId || 'school'}.edu.ng`}`}
             required
           />
           <Button

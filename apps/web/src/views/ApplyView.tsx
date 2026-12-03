@@ -743,7 +743,7 @@ export const ApplyView: React.FC = () => {
                   type="email"
                   value={regEmail}
                   onChange={(e) => setRegEmail(e.target.value)}
-                  placeholder="candidate@example.com"
+                  placeholder="candidate@gmail.com"
                   required
                 />
                 <Input

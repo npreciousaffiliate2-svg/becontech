@@ -441,7 +441,7 @@ export const HQTeamSection: React.FC<HQTeamSectionProps> = ({ owner, team, onRef
           <Input
             label="Email Address"
             type="email"
-            placeholder="support@onecampusos.com"
+            placeholder="member@gmail.com or member@onecampusos.com"
             value={teamForm.email}
             onChange={(e) => setTeamForm({ ...teamForm, email: e.target.value })}
             required

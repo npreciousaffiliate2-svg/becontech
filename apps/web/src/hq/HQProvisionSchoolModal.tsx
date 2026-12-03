@@ -258,7 +258,7 @@ export const HQProvisionSchoolModal: React.FC<HQProvisionSchoolModalProps> = ({
             <Input
               label="School Super Admin Email"
               type="email"
-              placeholder="admin@gracepoly.edu.ng"
+              placeholder="admin@gmail.com or admin@school.edu.ng"
               value={form.adminEmail}
               onChange={(e) => setForm((prev) => ({ ...prev, adminEmail: e.target.value }))}
               required

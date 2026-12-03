@@ -131,7 +131,7 @@ export const LoginView: React.FC = () => {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder={isBethsaida ? 'student@becohtech.edu.ng' : `name@${activeCollegeId}.edu.ng`}
+          placeholder={`name@gmail.com or name@${schoolProfile?.officialEmail?.split('@')[1] || `${activeCollegeId || 'school'}.edu.ng`}`}
           required
         />
 

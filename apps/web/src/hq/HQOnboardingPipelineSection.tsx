@@ -469,7 +469,7 @@ export const HQOnboardingPipelineSection: React.FC<HQOnboardingPipelineSectionPr
             <Input
               label="Contact Email"
               type="email"
-              placeholder="rector@school.edu.ng"
+              placeholder="admin@gmail.com or rector@school.edu.ng"
               value={form.contactEmail}
               onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
               required

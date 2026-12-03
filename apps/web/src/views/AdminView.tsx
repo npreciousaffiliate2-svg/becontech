@@ -3209,7 +3209,7 @@ export const AdminView: React.FC = () => {
                     onChange={(e) =>
                       setEditingGateway({ ...editingGateway, sender_email: e.target.value })
                     }
-                    placeholder="e.g. info@school.edu.ng"
+                    placeholder={`info@${schoolProfile?.officialEmail?.split('@')[1] || 'school.edu.ng'} or school@gmail.com`}
                     className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
                   />
                 </div>

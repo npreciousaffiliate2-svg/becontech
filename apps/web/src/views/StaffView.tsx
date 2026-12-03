@@ -1813,7 +1813,7 @@ export const StaffView: React.FC = () => {
               <label className="font-bold text-slate-900 block">Official Email Address:</label>
               <input
                 type="email"
-                placeholder="name@school.edu.ng"
+                placeholder={`name@gmail.com or staff@${schoolProfile?.officialEmail?.split('@')[1] || 'school.edu.ng'}`}
                 value={newStaffEmail}
                 onChange={(e) => setNewStaffEmail(e.target.value)}
                 className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"

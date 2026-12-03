@@ -1830,7 +1830,7 @@ export const DepartmentsView: React.FC = () => {
                 <Input
                   label="Official HOD Email (Optional)"
                   type="email"
-                  placeholder="hod@school.edu.ng"
+                  placeholder={`hod@gmail.com or hod@${schoolProfile?.officialEmail?.split('@')[1] || 'school.edu.ng'}`}
                   value={newDeptForm.hodEmail}
                   onChange={(e) => setNewDeptForm({ ...newDeptForm, hodEmail: e.target.value })}
                 />
@@ -2057,7 +2057,7 @@ export const DepartmentsView: React.FC = () => {
           <Input
             label="Official Email Address"
             type="email"
-            placeholder="hod@school.edu.ng"
+            placeholder={`hod@gmail.com or hod@${schoolProfile?.officialEmail?.split('@')[1] || 'school.edu.ng'}`}
             value={reassignForm.newHodEmail}
             onChange={(e) => setReassignForm({ ...reassignForm, newHodEmail: e.target.value })}
           />

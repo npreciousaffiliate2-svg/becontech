@@ -199,7 +199,7 @@ export const HQLoginView: React.FC<HQLoginViewProps> = ({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@onecampusos.com"
+                  placeholder="you@gmail.com or you@onecampusos.com"
                   required
                 />
 
@@ -258,7 +258,7 @@ export const HQLoginView: React.FC<HQLoginViewProps> = ({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@onecampusos.com"
+                  placeholder="you@gmail.com or you@onecampusos.com"
                   required
                 />
 
