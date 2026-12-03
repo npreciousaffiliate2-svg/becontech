@@ -1072,10 +1072,11 @@ export const AdminView: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Card 1: College Identity & Profile */}
             <Card
+              className="flex flex-col h-full"
               header={
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-900 uppercase tracking-wider text-xs">
-                    College Profile & Accreditation
+                    School Profile &amp; Branding
                   </span>
                   <Badge variant="primary" size="sm">
                     {schoolProfile.institutionCode}
@@ -1083,56 +1084,134 @@ export const AdminView: React.FC = () => {
                 </div>
               }
             >
-              <div className="space-y-3.5">
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] flex items-center gap-3">
-                  <img
-                    src={schoolProfile.logoUrl || '/school-logo-placeholder.png'}
-                    alt={schoolProfile.institutionName}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
-                    }}
-                    className="w-12 h-12 rounded-[4px] object-contain p-0.5 bg-white border border-slate-200 shrink-0 shadow-xs"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-bold text-slate-900 text-sm truncate">{schoolProfile.institutionName}</h3>
-                    <p className="text-slate-500 text-[11px]">
-                      {schoolProfile.institutionalSector || 'Higher Education Institution'} • Code: <strong className="text-slate-700">{schoolProfile.institutionCode}</strong>
+              <div className="flex flex-col flex-1 justify-between gap-4 h-full">
+                <div className="space-y-4">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] flex items-center gap-3">
+                    <img
+                      src={schoolProfile.logoUrl || '/school-logo-placeholder.png'}
+                      alt={schoolProfile.institutionName}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                      }}
+                      className="w-12 h-12 rounded-[4px] object-contain p-0.5 bg-white border border-slate-200 shrink-0 shadow-xs"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-slate-900 text-sm truncate">{schoolProfile.institutionName}</h3>
+                      <p className="text-slate-500 text-[11px]">
+                        {schoolProfile.institutionalSector || 'Higher Education Institution'} • Code:{' '}
+                        <strong className="text-slate-700">{schoolProfile.institutionCode}</strong>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">Campus Address</span>
+                      <span className="font-semibold text-slate-800">{schoolProfile.campusAddress || 'Not configured'}</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Official Email</span>
+                        <span className="font-semibold text-slate-800 break-all">{schoolProfile.officialEmail || 'Not configured'}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Telephone Line</span>
+                        <span className="font-semibold text-slate-800">{schoolProfile.officialPhone || 'Not configured'}</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Website Portal</span>
+                        <span className="font-semibold text-slate-800 break-all">{schoolProfile.websiteUrl || 'Not configured'}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase font-semibold">Accreditation Reg No</span>
+                        <span className="font-semibold text-[var(--brand-primary,#0F7640)]">{schoolProfile.accreditationRegNo || 'Not configured'}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Brand Palette & Browser Identity Summary */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100">
+                    <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                        Brand Color Palette
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="w-4 h-4 rounded-[4px] border border-black/15 shrink-0"
+                            style={{ backgroundColor: schoolProfile.primaryColor || '#0F7640' }}
+                          />
+                          <span className="text-[11px] font-semibold text-slate-700">
+                            {schoolProfile.primaryColor || '#0F7640'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="w-4 h-4 rounded-[4px] border border-black/15 shrink-0"
+                            style={{ backgroundColor: schoolProfile.sidebarColor || '#093322' }}
+                          />
+                          <span className="text-[11px] font-semibold text-slate-700">
+                            {schoolProfile.sidebarColor || '#093322'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                        Browser Title &amp; Favicon
+                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img
+                          src={schoolProfile.faviconUrl || schoolProfile.logoUrl || '/school-logo-placeholder.png'}
+                          alt="Favicon"
+                          className="w-4 h-4 rounded-[2px] object-contain shrink-0"
+                        />
+                        <span className="text-[11px] font-semibold text-slate-800 truncate">
+                          {schoolProfile.siteTitle || `${schoolProfile.institutionName} — Official Portal`}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Public Portal & Legal Docs Summary */}
+                  <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Public Portal &amp; Legal Policies
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant={schoolProfile.privacyPolicyText ? 'success' : 'neutral'} size="sm">
+                          Privacy: {schoolProfile.privacyPolicyText ? 'Custom' : 'Standard'}
+                        </Badge>
+                        <Badge variant={schoolProfile.termsOfServiceText ? 'success' : 'neutral'} size="sm">
+                          Terms: {schoolProfile.termsOfServiceText ? 'Custom' : 'Standard'}
+                        </Badge>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-600 truncate">
+                      <strong className="text-slate-800">Hero Heading:</strong>{' '}
+                      {schoolProfile.portalHeroTitle || `Welcome to ${schoolProfile.institutionName} Portal`}
+                    </p>
+                    <p className="text-[11px] text-slate-600 truncate">
+                      <strong className="text-slate-800">Top Banner:</strong>{' '}
+                      {schoolProfile.portalBannerText || 'Online applications and screening registration are now open.'}
                     </p>
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase font-semibold">Campus Address</span>
-                    <span className="font-semibold text-slate-800">{schoolProfile.campusAddress}</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <div>
-                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">Official Email</span>
-                      <span className="font-semibold text-slate-800">{schoolProfile.officialEmail}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">Telephone Line</span>
-                      <span className="font-semibold text-slate-800">{schoolProfile.officialPhone}</span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <div>
-                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">Website Portal</span>
-                      <span className="font-semibold text-slate-800">{schoolProfile.websiteUrl || 'Not configured'}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">Accreditation Reg No</span>
-                      <span className="font-semibold text-[#0F7640]">{schoolProfile.accreditationRegNo}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-200 flex justify-end">
-                  <Button size="sm" variant="secondary" onClick={() => {
-                    setEditSchoolForm(schoolProfile);
-                    setIsEditSchoolModalOpen(true);
-                  }} leftIcon={<Edit3 className="w-3.5 h-3.5" />}>
+                <div className="mt-auto pt-3 border-t border-slate-200 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setEditSchoolForm(schoolProfile);
+                      setIsEditSchoolModalOpen(true);
+                    }}
+                    leftIcon={<Edit3 className="w-3.5 h-3.5" />}
+                  >
                     Edit School Profile
                   </Button>
                 </div>
@@ -2113,15 +2192,14 @@ export const AdminView: React.FC = () => {
             <div className="space-y-1.5">
               <label className="font-bold text-slate-900 block">Institution Sector & Category:</label>
               <Select
-                value={editSchoolForm.institutionType || 'HEALTH_TECHNOLOGY'}
+                value={editSchoolForm.institutionType || 'HEALTH_COLLEGE'}
                 onChange={(v) => {
                   const val = v as any;
                   const sectors: Record<string, string> = {
-                    HEALTH_TECHNOLOGY: 'Monotechnic & Health Sciences College',
-                    CONVENTIONAL_UNIVERSITY: 'Conventional University & Degree Awarding Institution',
-                    POLYTECHNIC: 'Polytechnic & Technology Institute',
-                    COLLEGE_OF_EDUCATION: 'College of Education & Teacher Training',
-                    SPECIALIZED_INSTITUTE: 'Specialized Professional Academy',
+                    HEALTH_COLLEGE: 'College of Health Technology',
+                    POLYTECHNIC: 'Polytechnic / Monotechnic',
+                    UNIVERSITY: 'University',
+                    SECONDARY_SCHOOL: 'Primary & Secondary School',
                   };
                   setEditSchoolForm({
                     ...editSchoolForm,
@@ -2130,11 +2208,10 @@ export const AdminView: React.FC = () => {
                   });
                 }}
                 options={[
-                  { value: 'HEALTH_TECHNOLOGY', label: 'Health Sciences & Technology College (Monotechnic)' },
-                  { value: 'CONVENTIONAL_UNIVERSITY', label: 'Conventional University (Degrees, Faculties & SIWES)' },
-                  { value: 'POLYTECHNIC', label: 'Polytechnic (ND, HND & Industrial Training)' },
-                  { value: 'COLLEGE_OF_EDUCATION', label: 'College of Education (NCE & Teaching Practice)' },
-                  { value: 'SPECIALIZED_INSTITUTE', label: 'Specialized Professional Academy & Institute' },
+                  { value: 'HEALTH_COLLEGE', label: 'College of Health Technology' },
+                  { value: 'POLYTECHNIC', label: 'Polytechnic / Monotechnic' },
+                  { value: 'UNIVERSITY', label: 'University' },
+                  { value: 'SECONDARY_SCHOOL', label: 'Primary & Secondary School' },
                 ]}
               />
             </div>
