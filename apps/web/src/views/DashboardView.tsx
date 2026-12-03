@@ -255,7 +255,7 @@ export const DashboardView: React.FC = () => {
           </div>
 
           {/* Early UseOneID Identity Linking Banner for Walk-In Applicants */}
-          {useOneIdService.isEnabled() &&
+          {Boolean(useOneIdService.getClientId()) &&
             !candidateData.oneIdVerified &&
             !linkedOneIdSession && (
               <div className="p-4 bg-white border border-emerald-200 rounded-[4px] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -279,7 +279,7 @@ export const DashboardView: React.FC = () => {
                     reuseText="Authorize with 1-Click ID"
                     firstTimeText="Verify with UseOneID"
                     onSuccess={(payload) => {
-                      const idNum = payload?.user?.oneIdNumber || payload?.user?.id || 'VERIFIED';
+                      const idNum = (payload?.user as any)?.oneIdNumber || payload?.user?.id || 'VERIFIED';
                       setLinkedOneIdSession({ idNumber: idNum });
                       updateCandidate(candidateData.id, {
                         oneIdVerified: true,
@@ -637,7 +637,7 @@ export const DashboardView: React.FC = () => {
         </div>
 
         {/* Early UseOneID Identity Linking Banner for Manually Added Students (before exam day) */}
-        {useOneIdService.isEnabled() &&
+        {Boolean(useOneIdService.getClientId()) &&
           !linkedOneIdSession &&
           !(persona as any)?.oneIdVerified && (
             <div className="p-4 bg-white border border-emerald-200 rounded-[4px] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -661,7 +661,7 @@ export const DashboardView: React.FC = () => {
                   reuseText="Authorize with 1-Click ID"
                   firstTimeText="Verify with UseOneID"
                   onSuccess={(payload) => {
-                    const idNum = payload?.user?.oneIdNumber || payload?.user?.id || 'VERIFIED';
+                    const idNum = (payload?.user as any)?.oneIdNumber || payload?.user?.id || 'VERIFIED';
                     setLinkedOneIdSession({ idNumber: idNum });
                     recordAudit('STUDENT_USEONEID_LINKED', 'USER_IDENTITY', studentData.matricNumber, {
                       oneIdNumber: idNum,
