@@ -87,7 +87,8 @@ interface MedicalWaiver {
 }
 
 export const AttendanceView: React.FC = () => {
-  const { recordAudit, isDense, session, schoolProfile, departments } = useApp();
+  const { recordAudit, isDense, session, schoolProfile, departments, courses: curriculumCourses } = useApp();
+  const attendanceCutoff = schoolProfile?.attendanceCutoffPct || 75;
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -123,13 +124,19 @@ export const AttendanceView: React.FC = () => {
   };
 
   /* ─── FILTERS STATE ─── */
-  const [selectedCourse, setSelectedCourse] = useState('CHE 201');
+  const [selectedCourse, setSelectedCourse] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
   const [selectedLevel, setSelectedLevel] = useState('ALL');
   const [clearanceFilter, setClearanceFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [sessionDate, setSessionDate] = useState('2026-11-13');
-  const [sessionTopic, setSessionTopic] = useState('Maternal Child Health & Immunization Schedules');
+  const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [sessionTopic, setSessionTopic] = useState('');
+
+  useEffect(() => {
+    if (!selectedCourse && curriculumCourses && curriculumCourses.length > 0) {
+      setSelectedCourse(curriculumCourses[0].code);
+    }
+  }, [curriculumCourses, selectedCourse]);
 
   /* ─── MODAL STATES ─── */
   const [isDocketModalOpen, setIsDocketModalOpen] = useState(false);
@@ -1015,7 +1022,7 @@ export const AttendanceView: React.FC = () => {
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-slate-600 font-semibold">of {totalEnrolled} students</span>
               <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">Qualified under 75% rule</span>
+              <span className="text-[11px] text-slate-400">Qualified under {attendanceCutoff}% rule</span>
             </div>
           </div>
         </Card>
@@ -1032,7 +1039,7 @@ export const AttendanceView: React.FC = () => {
           <div className="mt-3">
             <div className="text-2xl font-bold text-[#F83A20] font-sans tracking-tight">{barredCount}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#F83A20] font-semibold">Under 75% threshold</span>
+              <span className="text-[#F83A20] font-semibold">Under {attendanceCutoff}% threshold</span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">Academic review pending</span>
             </div>
@@ -1049,12 +1056,14 @@ export const AttendanceView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{courses.length}</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
+              {curriculumCourses.length || courses.length}
+            </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-slate-600 font-semibold">Tracked courses</span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">
-                {new Set(courses.map((c) => c.departmentCode).filter(Boolean)).size} departments
+                {new Set((curriculumCourses.length > 0 ? curriculumCourses : courses).map((c) => c.departmentCode).filter(Boolean)).size} departments
               </span>
             </div>
           </div>
@@ -1084,64 +1093,93 @@ export const AttendanceView: React.FC = () => {
       {/* ─── TAB 1: DAILY CLASS REGISTER ─── */}
       {activeTab === 'register' && (
         <div className="space-y-4">
-          {/* Lecture Session Banner */}
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-[4px] flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-slate-900">
-                  {isStudent
-                    ? `Enrolled Course Attendance: ${currentPersona.fullName}`
-                    : `${selectedCourse}: Primary Health Care & Community Mobilization`}
-                </span>
-                <Badge variant="primary" size="sm">
-                  {isStudent ? 'Active Roster' : 'Session 24'}
-                </Badge>
-              </div>
-              <p className="text-xs text-slate-500 flex items-center gap-3">
-                <span>Lecture Hall 2 • Instructor: Dr. K. Bello</span>
-                <span>•</span>
-                <span>Date: {sessionDate}</span>
-                <span>•</span>
-                <span className="text-[#0F7640] font-semibold">Statutory 75% Requirement</span>
-              </p>
-            </div>
+          {/* Dynamic Lecture Session Banner (strictly from this school's live courses) */}
+          {(() => {
+            const activeCourseObj =
+              curriculumCourses.find((c) => c.code === selectedCourse) || curriculumCourses[0] || null;
+            return (
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-[4px] flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-bold text-slate-900">
+                      {isStudent
+                        ? `Enrolled Course Attendance: ${currentPersona.fullName}`
+                        : activeCourseObj
+                        ? `${activeCourseObj.code}: ${activeCourseObj.title}`
+                        : 'No Course Selected Yet'}
+                    </span>
+                    <Badge variant="primary" size="sm">
+                      {isStudent
+                        ? 'Active Roster'
+                        : activeCourseObj
+                        ? activeCourseObj.level || 'Active Course'
+                        : 'Setup Required'}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {activeCourseObj ? (
+                      <>
+                        <span>
+                          {activeCourseObj.departmentName || activeCourseObj.departmentCode} &bull; Instructor:{' '}
+                          {activeCourseObj.lecturer && activeCourseObj.lecturer !== 'TBD'
+                            ? activeCourseObj.lecturer
+                            : 'Not Assigned Yet'}
+                        </span>
+                        <span>•</span>
+                        <span>Date: {sessionDate}</span>
+                        <span>•</span>
+                        <span className="text-[var(--brand-primary,#0F7640)] font-semibold">
+                          {attendanceCutoff}% Attendance Rule
+                        </span>
+                      </>
+                    ) : (
+                      <span>
+                        Add courses under Departments &rarr; Curriculum &amp; Courses to start marking class attendance.
+                      </span>
+                    )}
+                  </p>
+                </div>
 
-            {!isStudent && (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleMarkAll('PRESENT')}
-                  className="text-xs"
-                >
-                  Mark All Present
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleMarkAll('ABSENT')}
-                  className="text-xs text-rose-600 hover:text-rose-700"
-                >
-                  Mark All Absent
-                </Button>
+                {!isStudent && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={students.length === 0}
+                      onClick={() => handleMarkAll('PRESENT')}
+                      className="text-xs"
+                    >
+                      Mark All Present
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={students.length === 0}
+                      onClick={() => handleMarkAll('ABSENT')}
+                      className="text-xs text-rose-600 hover:text-rose-700"
+                    >
+                      Mark All Absent
+                    </Button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
 
           {/* Filters Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="w-48">
+              <div className="w-60">
                 <Select
                   value={selectedCourse}
                   onChange={(val) => setSelectedCourse(val)}
-                  options={[
-                    { value: 'CHE 201', label: 'CHE 201 (Community Health)' },
-                    { value: 'MLT 201', label: 'MLT 201 (Med Laboratory)' },
-                    { value: 'PHT 201', label: 'PHT 201 (Pharmacy Tech)' },
-                    { value: 'HIM 201', label: 'HIM 201 (Health Info)' },
-                    { value: 'EHT 201', label: 'EHT 201 (Environmental)' },
-                  ]}
+                  placeholder={curriculumCourses.length > 0 ? 'Select course...' : 'No courses added yet'}
+                  disabled={curriculumCourses.length === 0}
+                  searchable
+                  options={curriculumCourses.map((c) => ({
+                    value: c.code,
+                    label: `${c.code} — ${c.title}`,
+                  }))}
                 />
               </div>
               <div className="w-36">
@@ -1163,7 +1201,7 @@ export const AttendanceView: React.FC = () => {
               <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search trainee name or matric..."
+                placeholder="Search student name or matric..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full h-9 pl-8 pr-3 text-xs bg-white border border-slate-200 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
