@@ -147,6 +147,9 @@ export interface AdmissionCandidateItem {
   email: string;
   phone: string;
   gender: 'Female' | 'Male';
+  dateOfBirth?: string;
+  country?: string;
+  homeAddress?: string;
   stateOfOrigin: string;
   lga: string;
   programmeCode: string;

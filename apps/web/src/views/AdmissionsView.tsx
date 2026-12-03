@@ -14,6 +14,7 @@ import {
   Modal,
   Input,
   Select,
+  DatePicker,
   Checkbox,
 } from '@campusone/ui';
 import {
@@ -295,6 +296,9 @@ export const AdmissionsView: React.FC = () => {
     email: '',
     phone: '',
     gender: 'Female',
+    dateOfBirth: '',
+    country: 'Nigeria',
+    homeAddress: '',
     stateOfOrigin: 'Oyo',
     lga: 'Ibadan North',
     departmentCode: '',
@@ -395,6 +399,9 @@ export const AdmissionsView: React.FC = () => {
       email: newAppForm.email,
       phone: newAppForm.phone,
       gender: newAppForm.gender as 'Female' | 'Male',
+      dateOfBirth: newAppForm.dateOfBirth || undefined,
+      country: newAppForm.country.trim() || 'Nigeria',
+      homeAddress: newAppForm.homeAddress.trim() || undefined,
       stateOfOrigin: newAppForm.stateOfOrigin,
       lga: newAppForm.lga || 'Ibadan North',
       programmeCode: matchedProg?.code || newAppForm.programmeCode || 'GEN',
@@ -1625,6 +1632,26 @@ export const AdmissionsView: React.FC = () => {
                 onLgaChange={(lga) => setNewAppForm((prev) => ({ ...prev, lga }))}
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <DatePicker
+              label="Date of Birth"
+              value={newAppForm.dateOfBirth}
+              onChange={(val) => setNewAppForm({ ...newAppForm, dateOfBirth: val })}
+            />
+            <Input
+              label="Country"
+              placeholder="Nigeria"
+              value={newAppForm.country}
+              onChange={(e) => setNewAppForm({ ...newAppForm, country: e.target.value })}
+            />
+            <Input
+              label="Home / Residential Address"
+              placeholder="Street number, area, city"
+              value={newAppForm.homeAddress}
+              onChange={(e) => setNewAppForm({ ...newAppForm, homeAddress: e.target.value })}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Printer, CheckCircle2, ShieldCheck, Eye, EyeOff, Upload, FileText, Trash2, ExternalLink } from 'lucide-react';
-import { Button, Input, Select, Modal, Badge, useToast } from '@campusone/ui';
+import { Button, Input, Select, DatePicker, Modal, Badge, useToast } from '@campusone/ui';
 import {
   OLEVEL_EXAM_BODIES,
   OLEVEL_GRADES,
@@ -82,6 +82,9 @@ export const ApplyView: React.FC = () => {
   const [regEmail, setRegEmail] = useState<string>(initialDraft.regEmail || '');
   const [phone, setPhone] = useState<string>(initialDraft.phone || '');
   const [gender, setGender] = useState<'Female' | 'Male'>(initialDraft.gender || 'Female');
+  const [dateOfBirth, setDateOfBirth] = useState<string>(initialDraft.dateOfBirth || '');
+  const [country, setCountry] = useState<string>(initialDraft.country || 'Nigeria');
+  const [homeAddress, setHomeAddress] = useState<string>(initialDraft.homeAddress || '');
   const [stateOfOrigin, setStateOfOrigin] = useState<string>(initialDraft.stateOfOrigin || 'Oyo');
   const [lga, setLga] = useState<string>(initialDraft.lga || 'Ibadan North');
   const [selectedDeptCode, setSelectedDeptCode] = useState<string>(
@@ -438,6 +441,9 @@ export const ApplyView: React.FC = () => {
       email: regEmail.trim(),
       phone: phone.trim(),
       gender,
+      dateOfBirth: dateOfBirth || undefined,
+      country: country.trim() || 'Nigeria',
+      homeAddress: homeAddress.trim() || undefined,
       stateOfOrigin,
       lga: lga || 'Ibadan North',
       programmeCode: matchedProg.code,
@@ -774,6 +780,28 @@ export const ApplyView: React.FC = () => {
                     onLgaChange={setLga}
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <DatePicker
+                  label="Date of Birth"
+                  value={dateOfBirth}
+                  onChange={setDateOfBirth}
+                />
+                <Input
+                  label="Country"
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  placeholder="Nigeria"
+                  required
+                />
+                <Input
+                  label="Home / Residential Address"
+                  value={homeAddress}
+                  onChange={(e) => setHomeAddress(e.target.value)}
+                  placeholder="Street number, area, city"
+                  required
+                />
               </div>
             </div>
           </section>
