@@ -14,9 +14,8 @@ import {
 } from 'lucide-react';
 import { Card, Button, Badge, Modal, Input, Select, useToast } from '@campusone/ui';
 import { useApp } from '../../context/AppContext.tsx';
-import { loadRecords, persistRecords, useSharedRecords } from '../../lib/sharedRecords.ts';
+import { useSharedRecords } from '../../lib/sharedRecords.ts';
 import {
-  DEFAULT_ENTRANCE_EXAM_SUITES,
   ENTRANCE_CBT_SUBJECTS,
   EntranceCbtQuestion,
   EntranceExamSuite,
@@ -24,48 +23,15 @@ import {
   parseImportedEntranceQuestions,
 } from '../../lib/entranceCbt.ts';
 
-const SEEDED_FLAG_KEY = 'campusone_entrance_cbt_seeded_v1';
-
 export const EntranceExamCbtTab: React.FC = () => {
   const { schoolProfile, updateSchoolProfile, departments, recordAudit } = useApp();
   const { showToast } = useToast();
 
+  // Strictly per-school entrance exam suites — zero hardcoded default exams or questions
   const [suites, setSuites] = useSharedRecords<EntranceExamSuite>(
     'admissions.cbt_suites',
-    DEFAULT_ENTRANCE_EXAM_SUITES
+    []
   );
-
-  // Auto-seed the 15-question Entrance Exam Suite once if none exists yet in DB/local (stays deleted if user deletes it)
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const existing = await loadRecords<EntranceExamSuite>('admissions.cbt_suites');
-      if (cancelled) return;
-      if (existing && existing.length > 0) {
-        try {
-          localStorage.setItem(SEEDED_FLAG_KEY, '1');
-        } catch {}
-        return;
-      }
-      let alreadySeeded = false;
-      try {
-        alreadySeeded = localStorage.getItem(SEEDED_FLAG_KEY) === '1';
-      } catch {}
-      if (!alreadySeeded) {
-        try {
-          localStorage.setItem(SEEDED_FLAG_KEY, '1');
-        } catch {}
-        await persistRecords('admissions.cbt_suites', DEFAULT_ENTRANCE_EXAM_SUITES);
-        if (!cancelled) {
-          setSuites(DEFAULT_ENTRANCE_EXAM_SUITES);
-          setSelectedSuiteId(DEFAULT_ENTRANCE_EXAM_SUITES[0].id);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const activeSchoolSession = normalizeSessionLabel(schoolProfile?.activeSession || '2026/2027');
 
@@ -578,9 +544,9 @@ export const EntranceExamCbtTab: React.FC = () => {
               <Layers className="w-6 h-6" />
             </div>
             <div className="space-y-1.5 max-w-md">
-              <p className="text-sm font-bold text-slate-900">No Entrance Exam Suites for This Filter</p>
+              <p className="text-sm font-bold text-slate-900">No Entrance Exams Created Yet</p>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Create a new Entrance Exam for this admission session, switch your session filter, or load the seeded 15-question Health Technology entrance exam.
+                Create your school&apos;s own Entrance Exam for this admission session or adjust your session/department filter above.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -591,24 +557,6 @@ export const EntranceExamCbtTab: React.FC = () => {
               >
                 Create New Exam
               </Button>
-              {suites.length === 0 && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={async () => {
-                    await persistRecords('admissions.cbt_suites', DEFAULT_ENTRANCE_EXAM_SUITES);
-                    setSuites(DEFAULT_ENTRANCE_EXAM_SUITES);
-                    setSelectedSuiteId(DEFAULT_ENTRANCE_EXAM_SUITES[0].id);
-                    showToast({
-                      type: 'success',
-                      title: 'Seeded Exam Loaded',
-                      message: 'Loaded 2026/2027 General Entrance CBT with 15 questions.',
-                    });
-                  }}
-                >
-                  Load Seeded Exam (15 Questions)
-                </Button>
-              )}
             </div>
           </div>
         </Card>

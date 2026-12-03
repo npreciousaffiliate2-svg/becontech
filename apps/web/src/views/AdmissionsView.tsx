@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp, AdmissionCandidateItem } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
+import { supabase } from '../lib/supabase.ts';
 import { sendSchoolTemplateEmail } from '../lib/schoolEmailClient.ts';
 import {
   Card,
@@ -13,6 +14,7 @@ import {
   Modal,
   Input,
   Select,
+  Checkbox,
 } from '@campusone/ui';
 import {
   Download,
@@ -285,7 +287,9 @@ export const AdmissionsView: React.FC = () => {
     });
   };
 
-  // New Application Form State
+  // New Application Form State (walk-in / offline candidate)
+  const [createApplicantLogin, setCreateApplicantLogin] = useState(true);
+  const [applicantPortalPassword, setApplicantPortalPassword] = useState('');
   const [newAppForm, setNewAppForm] = useState({
     fullName: '',
     email: '',
@@ -293,11 +297,11 @@ export const AdmissionsView: React.FC = () => {
     gender: 'Female',
     stateOfOrigin: 'Oyo',
     lga: 'Ibadan North',
-    departmentCode: 'CHD',
-    programmeCode: 'CHEW',
-    cbtScore: '75',
-    olevelExamBody: 'WAEC',
-    olevelExamYear: '2025',
+    departmentCode: '',
+    programmeCode: '',
+    cbtScore: '',
+    olevelExamBody: 'WAEC (SSCE)',
+    olevelExamYear: String(new Date().getFullYear() - 1),
     olevelStatus: 'VERIFIED' as 'VERIFIED' | 'PENDING' | 'DEFICIENT',
     englishGrade: 'B3',
     mathsGrade: 'C4',
@@ -353,8 +357,8 @@ export const AdmissionsView: React.FC = () => {
     });
   };
 
-  // Handle New Application Form Submit
-  const handleAddNewApplication = (e: React.FormEvent) => {
+  // Handle New Application Form Submit (walk-in candidate + optional instant Applicant Portal login)
+  const handleAddNewApplication = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAppForm.fullName || !newAppForm.email || !newAppForm.phone) {
       showToast({
@@ -364,15 +368,24 @@ export const AdmissionsView: React.FC = () => {
       });
       return;
     }
+    if (createApplicantLogin && applicantPortalPassword.trim().length < 8) {
+      showToast({
+        type: 'warning',
+        title: 'Portal Password Required',
+        message: 'Enter a temporary password (at least 8 characters) or uncheck "Create Applicant Portal Login".',
+      });
+      return;
+    }
 
     const nextSerial = candidates.length + 142;
-    const appNumber = `APP/2026/0${nextSerial}`;
+    const appNumber = `APP/${new Date().getFullYear()}/0${nextSerial}`;
 
     const matchedProg = tenantProgrammes.find((p) => p.code === newAppForm.programmeCode) || tenantProgrammes[0];
     const deptName = matchedProg?.departmentName || 'Unassigned';
     const regBoard = matchedProg?.regulatoryBody || institutionProfile.label;
     const progName = matchedProg?.name || newAppForm.programmeCode || 'General Programme';
-    const score = parseInt(newAppForm.cbtScore) || (schoolProfile?.minimumCutoffScore || 70);
+    const hasManualScore = newAppForm.cbtScore.trim().length > 0;
+    const score = hasManualScore ? Math.max(0, Math.min(100, parseInt(newAppForm.cbtScore, 10) || 0)) : 0;
 
     const newCandidate = addCandidate({
       id: `app-${Date.now().toString().slice(-4)}`,
@@ -399,7 +412,8 @@ export const AdmissionsView: React.FC = () => {
         { subject: 'Physics', grade: newAppForm.physicsGrade || 'C5' },
       ],
       cbtScore: score,
-      status: score >= (schoolProfile?.minimumCutoffScore || 50) ? 'SCREENED' : 'APPLIED',
+      cbtTaken: hasManualScore && score > 0,
+      status: hasManualScore && score >= (schoolProfile?.minimumCutoffScore || 50) ? 'SCREENED' : 'APPLIED',
       applicationFeePaid: true,
       applicationFeeRef: `PAY-APP-${Date.now().toString().slice(-6)}`,
       acceptanceFeePaid: false,
@@ -408,11 +422,44 @@ export const AdmissionsView: React.FC = () => {
       oneIdVerified: newAppForm.oneIdVerified,
       nin: newAppForm.nin || undefined,
     });
+
+    let loginProvisioned = false;
+    if (createApplicantLogin && applicantPortalPassword.trim().length >= 8) {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData?.session?.access_token;
+        if (token) {
+          const res = await fetch('/api/admin/users', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              collegeId: activeCollegeId,
+              email: newAppForm.email.trim().toLowerCase(),
+              password: applicantPortalPassword.trim(),
+              fullName: newAppForm.fullName.trim(),
+              role: 'APP',
+              department: deptName,
+              phone: newAppForm.phone.trim(),
+            }),
+          });
+          if (res.ok) loginProvisioned = true;
+        }
+      } catch {
+        // Non-blocking: candidate application is still saved
+      }
+    }
+
     setIsNewAppOpen(false);
+    setApplicantPortalPassword('');
     showToast({
       type: 'success',
       title: 'Application Created',
-      message: `Candidate ${newCandidate.fullName} registered under application number ${newCandidate.applicationNumber}.`,
+      message: loginProvisioned
+        ? `${newCandidate.fullName} registered (${newCandidate.applicationNumber}) with active Applicant Portal login.`
+        : `Candidate ${newCandidate.fullName} registered under application number ${newCandidate.applicationNumber}.`,
     });
   };
 
@@ -1502,7 +1549,7 @@ export const AdmissionsView: React.FC = () => {
                     Fast-Track with UseOneID
                   </span>
                   <span className="text-[11px] text-slate-500 block truncate">
-                    Auto-fill verified details in 1-click
+                    Optional for walk-in applicants — skip if entering manually
                   </span>
                 </div>
               </div>
@@ -1643,8 +1690,9 @@ export const AdmissionsView: React.FC = () => {
               onChange={(val) => setNewAppForm({ ...newAppForm, olevelExamYear: val })}
             />
             <Input
-              label="CBT Score (%)"
+              label="Entrance Exam Score (%) — Optional"
               type="number"
+              placeholder="Leave blank if not yet taken"
               value={newAppForm.cbtScore}
               onChange={(e) => setNewAppForm({ ...newAppForm, cbtScore: e.target.value })}
             />
@@ -1687,6 +1735,25 @@ export const AdmissionsView: React.FC = () => {
                 options={['A1', 'B2', 'B3', 'C4', 'C5', 'C6', 'D7', 'E8', 'F9'].map((g) => ({ value: g, label: g }))}
               />
             </div>
+          </div>
+
+          {/* Walk-In Applicant Portal Login Provisioning */}
+          <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-[4px] space-y-2.5">
+            <Checkbox
+              checked={createApplicantLogin}
+              onChange={(checked) => setCreateApplicantLogin(checked)}
+              label="Also create Applicant Portal login so the walk-in student can sign in at /login to track admission, take CBT, and access their Student Portal"
+            />
+            {createApplicantLogin && (
+              <Input
+                label="Temporary Portal Password (min 8 characters)"
+                type="password"
+                placeholder="Share this password with the applicant (they can change it after login)"
+                value={applicantPortalPassword}
+                onChange={(e) => setApplicantPortalPassword(e.target.value)}
+                required
+              />
+            )}
           </div>
         </form>
       </Modal>

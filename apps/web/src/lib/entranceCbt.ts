@@ -143,22 +143,7 @@ export const DEFAULT_ENTRANCE_CBT_QUESTIONS: EntranceCbtQuestion[] = [
   },
 ];
 
-export const DEFAULT_ENTRANCE_EXAM_SUITES: EntranceExamSuite[] = [
-  {
-    id: 'suite-2026-2027-all',
-    session: '2026/2027',
-    departmentCode: 'ALL',
-    examTitle: '2026/2027 General Health Technology Entrance CBT',
-    durationMinutes: 20,
-    cutoffScore: 50,
-    instructions:
-      'Answer all questions carefully within the allotted time. You have a single official screening attempt; once submitted, your score is immediately forwarded to the Admissions Office.',
-    randomizeQuestions: true,
-    status: 'ACTIVE',
-    questions: DEFAULT_ENTRANCE_CBT_QUESTIONS,
-    createdAt: '2026-09-01',
-  },
-];
+export const DEFAULT_ENTRANCE_EXAM_SUITES: EntranceExamSuite[] = [];
 
 export function normalizeSessionLabel(raw?: string): string {
   return String(raw || '2026/2027')
@@ -171,7 +156,7 @@ export function resolveApplicantEntranceExam(
   activeSession?: string,
   candidateDepartment?: string,
   candidateProgrammeCode?: string
-): EntranceExamSuite {
+): EntranceExamSuite | null {
   const cleanSession = normalizeSessionLabel(activeSession);
   const deptUpper = String(candidateDepartment || '').trim().toUpperCase();
   const progUpper = String(candidateProgrammeCode || '').trim().toUpperCase();
@@ -205,8 +190,8 @@ export function resolveApplicantEntranceExam(
   const anyAll = pool.find((s) => String(s.departmentCode || 'ALL').toUpperCase() === 'ALL');
   if (anyAll) return anyAll;
 
-  // 5. First available suite or default seed
-  return pool[0] || DEFAULT_ENTRANCE_EXAM_SUITES[0];
+  // 5. First available suite (never fall back to hardcoded questions)
+  return pool[0] || null;
 }
 
 function parseCsvLine(line: string): string[] {
