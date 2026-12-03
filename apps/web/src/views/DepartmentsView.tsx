@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Card,
@@ -48,6 +48,8 @@ interface FacultyMember {
   coursesCount: number;
   qualification: string;
   avatarUrl?: string;
+  source?: 'STAFF_HR' | 'LEGACY';
+  staffId?: string;
 }
 
 interface Programme {
@@ -169,166 +171,7 @@ export const DepartmentsView: React.FC = () => {
   /* ──────────────────────────────────────────────────────────────────────────
    * 2. PROGRAMMES STATE & MANAGEMENT
    * ────────────────────────────────────────────────────────────────────────── */
-  const initialProgrammes: Programme[] = [
-    {
-      id: 'prog-01',
-      name: 'Dental Health Technician (DHT)',
-      code: 'DHT',
-      departmentCode: 'DHD',
-      departmentName: 'Dental Health Department',
-      duration: '3 Years (6 Semesters)',
-      studentsCount: 105,
-      boardQuota: 120,
-      credentialAwarded: 'Professional Diploma in Dental Health',
-      regulatoryBody: 'DTRBN',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-02',
-      name: 'Dental Surgery Technician (DST)',
-      code: 'DST',
-      departmentCode: 'DHD',
-      departmentName: 'Dental Health Department',
-      duration: '3 Years (6 Semesters)',
-      studentsCount: 80,
-      boardQuota: 100,
-      credentialAwarded: 'Professional Diploma in Dental Surgery',
-      regulatoryBody: 'DTRBN',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-03',
-      name: 'Environmental Health Technician (EHT)',
-      code: 'EHT',
-      departmentCode: 'EHD',
-      departmentName: 'Environmental Health Department',
-      duration: '3 Years (6 Semesters)',
-      studentsCount: 130,
-      boardQuota: 150,
-      credentialAwarded: 'Professional National Diploma',
-      regulatoryBody: 'EHORECON',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-04',
-      name: 'Environmental Health Assistant (EHA)',
-      code: 'EHA',
-      departmentCode: 'EHD',
-      departmentName: 'Environmental Health Department',
-      duration: '2 Years (4 Semesters)',
-      studentsCount: 68,
-      boardQuota: 100,
-      credentialAwarded: 'Professional Certificate',
-      regulatoryBody: 'EHORECON',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-05',
-      name: 'National Diploma (ND) in Health Information Management',
-      code: 'HIM-ND',
-      departmentCode: 'HIM',
-      departmentName: 'Health Information Management Department',
-      duration: '2 Years (4 Semesters)',
-      studentsCount: 102,
-      boardQuota: 120,
-      credentialAwarded: 'National Diploma (ND)',
-      regulatoryBody: 'HRORBN',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-06',
-      name: 'Higher National Diploma (HND) in Health Information Management',
-      code: 'HIM-HND',
-      departmentCode: 'HIM',
-      departmentName: 'Health Information Management Department',
-      duration: '2 Years (4 Semesters)',
-      studentsCount: 70,
-      boardQuota: 80,
-      credentialAwarded: 'Higher National Diploma (HND)',
-      regulatoryBody: 'HRORBN',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-07',
-      name: 'Health Technician (HT)',
-      code: 'HT',
-      departmentCode: 'HTD',
-      departmentName: 'Health Technician Department',
-      duration: '3 Years (6 Semesters)',
-      studentsCount: 145,
-      boardQuota: 160,
-      credentialAwarded: 'Professional Diploma in Health Technology',
-      regulatoryBody: 'FMOH',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-08',
-      name: 'Pharmacy Technician (PHT)',
-      code: 'PHT',
-      departmentCode: 'PHT',
-      departmentName: 'Pharmacy Technician Department',
-      duration: '3 Years (6 Semesters)',
-      studentsCount: 230,
-      boardQuota: 250,
-      credentialAwarded: 'Professional Diploma in Pharmacy Practice',
-      regulatoryBody: 'PCN',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-09',
-      name: 'Health Assistant (HA)',
-      code: 'HA',
-      departmentCode: 'HAD',
-      departmentName: 'Health Assistant Department',
-      duration: '2 Years (4 Semesters)',
-      studentsCount: 135,
-      boardQuota: 150,
-      credentialAwarded: 'Professional Certificate in Primary Health Support',
-      regulatoryBody: 'FMOH',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-10',
-      name: 'Community Health Extension Worker (CHEW)',
-      code: 'CHEW',
-      departmentCode: 'CHD',
-      departmentName: 'Community Health Department',
-      duration: '3 Years (6 Semesters)',
-      studentsCount: 260,
-      boardQuota: 300,
-      credentialAwarded: 'Professional National Diploma',
-      regulatoryBody: 'CHPRBN',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-11',
-      name: 'Junior Community Health Extension Worker (JCHEW)',
-      code: 'JCHEW',
-      departmentCode: 'CHD',
-      departmentName: 'Community Health Department',
-      duration: '2 Years (4 Semesters)',
-      studentsCount: 120,
-      boardQuota: 150,
-      credentialAwarded: 'Professional Certificate',
-      regulatoryBody: 'CHPRBN',
-      status: 'Full Accreditation',
-    },
-    {
-      id: 'prog-12',
-      name: 'Medical Laboratory Technician (MLT)',
-      code: 'MLT',
-      departmentCode: 'MLT',
-      departmentName: 'Medical Laboratory Science Department',
-      duration: '3 Years (6 Semesters)',
-      studentsCount: 165,
-      boardQuota: 180,
-      credentialAwarded: 'Professional Diploma in Medical Laboratory Technology',
-      regulatoryBody: 'MLSCN',
-      status: 'Full Accreditation',
-    },
-  ];
-
-  const [programmesList, setProgrammesList] = useSharedRecords<Programme>('registry.programmes', initialProgrammes);
+  const [programmesList, setProgrammesList] = useSharedRecords<Programme>('registry.programmes', []);
 
   const setProgrammes = (updater: (prev: Programme[]) => Programme[]) => {
     setProgrammesList(updater);
@@ -352,41 +195,60 @@ export const DepartmentsView: React.FC = () => {
   });
 
   /* ──────────────────────────────────────────────────────────────────────────
-   * 3. FACULTY STATE & MANAGEMENT
+   * 3. FACULTY STATE & MANAGEMENT (ONE BRAIN — SYNCED FROM STAFF & HR)
    * ────────────────────────────────────────────────────────────────────────── */
-  const initialFaculty: FacultyMember[] = [
-    { id: 'fac-01', name: 'Dr. A. O. Adeleke', title: 'Consultant Dental Surgeon & HOD', departmentCode: 'DHD', email: 'hod.dhd@becohtech.edu.ng', phone: '+234 907 578 9045', coursesCount: 2, qualification: 'BDS, FWACS Oral Health' },
-    { id: 'fac-02', name: 'Sanitarian B. Ibrahim', title: 'Chief Environmental Officer & HOD', departmentCode: 'EHD', email: 'hod.ehd@becohtech.edu.ng', phone: '+234 907 451 7476', coursesCount: 2, qualification: 'M.Sc Public Health, REHO' },
-    { id: 'fac-03', name: 'Mrs. T. Adeleke', title: 'Principal Lecturer & HOD', departmentCode: 'HIM', email: 'hod.him@becohtech.edu.ng', phone: '+234 907 578 9045', coursesCount: 2, qualification: 'M.Sc Health Info, RHRO' },
-    { id: 'fac-04', name: 'Mr. S. O. Alabi', title: 'Senior Lecturer & HOD', departmentCode: 'HTD', email: 'hod.htd@becohtech.edu.ng', phone: '+234 907 451 7476', coursesCount: 2, qualification: 'B.Sc Health Technology' },
-    { id: 'fac-05', name: 'Pharm. F. Oladipo', title: 'Chief Pharmacist & HOD', departmentCode: 'PHT', email: 'hod.pht@becohtech.edu.ng', phone: '+234 907 578 9045', coursesCount: 2, qualification: 'B.Pharm, M.Sc Pharmaceutics' },
-    { id: 'fac-06', name: 'Nurse E. O. Okon', title: 'Chief Nursing Officer & HOD', departmentCode: 'HAD', email: 'hod.had@becohtech.edu.ng', phone: '+234 907 451 7476', coursesCount: 2, qualification: 'RN, RM, RPHN Primary Care' },
-    { id: 'fac-07', name: 'Dr. K. Bello', title: 'Chief Lecturer & HOD', departmentCode: 'CHD', email: 'hod.chd@becohtech.edu.ng', phone: '+234 907 578 9045', coursesCount: 2, qualification: 'Ph.D Public Health, FWACN' },
-    { id: 'fac-08', name: 'Mrs. R. Ajayi', title: 'Senior Lecturer', departmentCode: 'CHD', email: 'r.ajayi@becohtech.edu.ng', phone: '+234 907 578 9045', coursesCount: 2, qualification: 'M.Sc Community Health' },
-  ];
+  const [hrStaffMembers] = useSharedRecords<any>('staff.members', []);
+  const [legacyFacultyList, setLegacyFacultyList] = useSharedRecords<FacultyMember>('registry.faculty', []);
 
-  const [facultyList, setFacultyList] = useSharedRecords<FacultyMember>('registry.faculty', initialFaculty);
+  const facultyList = useMemo<FacultyMember[]>(() => {
+    const deptCodes = new Set(departments.map((d) => (d.code || '').toUpperCase()));
+    const fromHr: FacultyMember[] = (hrStaffMembers || [])
+      .filter((s: any) => {
+        if (!s || s.employmentStatus === 'EXITED') return false;
+        const isTeachingType = s.employmentType !== 'ADMINISTRATIVE';
+        const isAssignedToDept = s.departmentCode && deptCodes.has(String(s.departmentCode).toUpperCase());
+        return isTeachingType || isAssignedToDept;
+      })
+      .map((s: any) => ({
+        id: s.id,
+        name: s.fullName || 'Unnamed Staff',
+        title: s.designation || 'Lecturer',
+        departmentCode: s.departmentCode || 'GENERAL',
+        email: s.email || '',
+        phone: s.phone || '',
+        coursesCount: 0,
+        qualification: s.credentials || '',
+        avatarUrl: s.avatarUrl,
+        source: 'STAFF_HR' as const,
+        staffId: s.staffId,
+      }));
+
+    const seenKeys = new Set(
+      fromHr.flatMap((f) => [
+        f.email?.trim().toLowerCase(),
+        f.name?.trim().toLowerCase(),
+      ]).filter(Boolean)
+    );
+
+    const legacyOnly = (legacyFacultyList || [])
+      .filter((f) => {
+        const eKey = f.email?.trim().toLowerCase();
+        const nKey = f.name?.trim().toLowerCase();
+        return !(eKey && seenKeys.has(eKey)) && !(nKey && seenKeys.has(nKey));
+      })
+      .map((f) => ({ ...f, source: 'LEGACY' as const }));
+
+    return [...fromHr, ...legacyOnly];
+  }, [hrStaffMembers, legacyFacultyList, departments]);
 
   const setFaculty = (updater: (prev: FacultyMember[]) => FacultyMember[]) => {
-    setFacultyList(updater);
+    setLegacyFacultyList(updater);
   };
 
-  const [isAddFacultyOpen, setIsAddFacultyOpen] = useState(false);
   const [isEditFacultyOpen, setIsEditFacultyOpen] = useState(false);
   const [editingFaculty, setEditingFaculty] = useState<FacultyMember | null>(null);
   const [isDeleteFacultyOpen, setIsDeleteFacultyOpen] = useState(false);
   const [deleteFacultyTarget, setDeleteFacultyTarget] = useState<FacultyMember | null>(null);
-
-  const [newFacultyForm, setNewFacultyForm] = useState({
-    name: '',
-    title: 'Lecturer II',
-    departmentCode: 'CHE',
-    email: '',
-    phone: '',
-    coursesCount: '0',
-    qualification: 'B.Sc, M.Sc',
-    avatarUrl: '',
-  });
 
   /* ──────────────────────────────────────────────────────────────────────────
    * 4. CURRICULUM COURSES STATE & MANAGEMENT
@@ -400,11 +262,11 @@ export const DepartmentsView: React.FC = () => {
   const [newCourseForm, setNewCourseForm] = useState({
     code: '',
     title: '',
-    departmentCode: 'CHE',
+    departmentCode: '',
     creditUnits: '3',
     level: '100 Level',
     semester: 'First Semester',
-    lecturer: 'Dr. K. Bello',
+    lecturer: '',
   });
 
   // Filtered Departments
@@ -662,44 +524,8 @@ export const DepartmentsView: React.FC = () => {
   };
 
   /* ──────────────────────────────────────────────────────────────────────────
-   * HANDLERS: FACULTY CRUD
+   * HANDLERS: LEGACY FACULTY CLEANUP (PRIMARY SOURCE IS STAFF & HR)
    * ────────────────────────────────────────────────────────────────────────── */
-  const handleAddFaculty = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newFacultyForm.name) {
-      showToast({
-        type: 'danger',
-        title: 'Missing Name',
-        message: 'Please provide the faculty member name.',
-      });
-      return;
-    }
-
-    const parsedCourses = parseInt(newFacultyForm.coursesCount, 10);
-    const newFac: FacultyMember = {
-      id: `fac-${Date.now().toString().slice(-4)}`,
-      name: newFacultyForm.name,
-      title: newFacultyForm.title,
-      departmentCode: newFacultyForm.departmentCode,
-      email: newFacultyForm.email || `${newFacultyForm.name.toLowerCase().replace(/[^a-z]/g, '')}@school.edu.ng`,
-      phone: newFacultyForm.phone || '+234 800 000 0000',
-      coursesCount: Number.isNaN(parsedCourses) ? 0 : Math.max(0, parsedCourses),
-      qualification: newFacultyForm.qualification,
-      avatarUrl: newFacultyForm.avatarUrl || undefined,
-    };
-
-    if (newFac.avatarUrl) {
-      registerPersonAvatar([newFac.name, newFac.email], newFac.avatarUrl);
-    }
-    setFaculty((prev) => [newFac, ...prev]);
-    setIsAddFacultyOpen(false);
-    showToast({
-      type: 'success',
-      title: 'Faculty Added',
-      message: `${newFac.name} added to ${newFac.departmentCode} roster.`,
-    });
-  };
-
   const handleUpdateFaculty = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingFaculty) return;
@@ -843,9 +669,14 @@ export const DepartmentsView: React.FC = () => {
       key: 'facultyCount',
       header: 'Faculty',
       align: 'right' as const,
-      render: (d: Department) => (
-        <span className="font-semibold text-slate-700 whitespace-nowrap">{pluralize(d.facultyCount, 'Lecturer')}</span>
-      ),
+      render: (d: Department) => {
+        const liveCount = facultyList.filter(
+          (f) => (f.departmentCode || '').toUpperCase() === (d.code || '').toUpperCase()
+        ).length;
+        return (
+          <span className="font-semibold text-slate-700 whitespace-nowrap">{pluralize(liveCount, 'Lecturer')}</span>
+        );
+      },
     },
     {
       key: 'accreditationStatus',
@@ -996,23 +827,11 @@ export const DepartmentsView: React.FC = () => {
           {activeTab === 'faculty' && (
             <Button
               size="sm"
-              leftIcon={<Plus className="w-3.5 h-3.5" />}
-              onClick={() => {
-                setNewFacultyForm({
-                  name: '',
-                  title: 'Lecturer II',
-                  departmentCode: departments[0]?.code || 'CHE',
-                  email: '',
-                  phone: '',
-                  coursesCount: '0',
-                  qualification: 'B.Sc, M.Sc',
-                  avatarUrl: '',
-                });
-                setIsAddFacultyOpen(true);
-              }}
+              leftIcon={<Users className="w-3.5 h-3.5" />}
+              onClick={() => navigate('/staff')}
               className="bg-[#0F7640] hover:bg-[#093322]"
             >
-              Add Lecturer
+              Add / Manage in Staff & HR
             </Button>
           )}
           {activeTab === 'courses' && (
@@ -1023,11 +842,11 @@ export const DepartmentsView: React.FC = () => {
                 setNewCourseForm({
                   code: '',
                   title: '',
-                  departmentCode: departments[0]?.code || 'CHE',
+                  departmentCode: departments[0]?.code || '',
                   creditUnits: '3',
                   level: schoolProfile?.academicLevels[0] || '100 Level',
                   semester: schoolProfile?.academicSemesters[0] || 'First Semester',
-                  lecturer: facultyList[0]?.name || 'Dr. K. Bello',
+                  lecturer: facultyList[0]?.name || '',
                 });
                 setIsAddCourseOpen(true);
               }}
@@ -1463,26 +1282,19 @@ export const DepartmentsView: React.FC = () => {
         <Card
           header={
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-2">
-              <span className="font-bold text-slate-900">Teaching Faculty Roster</span>
+              <div>
+                <span className="font-bold text-slate-900">Teaching Faculty Roster</span>
+                <p className="text-[11px] text-slate-500 font-normal mt-0.5">
+                  Automatically synced from Staff & HR. Add or update lecturers in Staff & HR so payroll, portal logins, HOD appointments, and course allocations stay in sync.
+                </p>
+              </div>
               <Button
                 size="sm"
-                leftIcon={<Plus className="w-3.5 h-3.5" />}
-                onClick={() => {
-                  setNewFacultyForm({
-                    name: '',
-                    title: 'Lecturer II',
-                    departmentCode: departments[0]?.code || 'CHE',
-                    email: '',
-                    phone: '',
-                    coursesCount: '0',
-                    qualification: 'B.Sc, M.Sc',
-                    avatarUrl: '',
-                  });
-                  setIsAddFacultyOpen(true);
-                }}
-                className="bg-[#0F7640] hover:bg-[#093322]"
+                leftIcon={<Users className="w-3.5 h-3.5" />}
+                onClick={() => navigate('/staff')}
+                className="bg-[#0F7640] hover:bg-[#093322] shrink-0"
               >
-                Add Lecturer
+                Add / Manage in Staff & HR
               </Button>
             </div>
           }
@@ -1572,29 +1384,41 @@ export const DepartmentsView: React.FC = () => {
                 align: 'right' as const,
                 render: (f: FacultyMember) => (
                   <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      leftIcon={<Edit2 className="w-3 h-3" />}
-                      onClick={() => {
-                        setEditingFaculty({ ...f });
-                        setIsEditFacultyOpen(true);
-                      }}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-red-600 hover:bg-red-50"
-                      onClick={() => {
-                        setDeleteFacultyTarget(f);
-                        setIsDeleteFacultyOpen(true);
-                      }}
-                      title="Remove Faculty Member"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                    {f.source === 'STAFF_HR' ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => navigate('/staff')}
+                      >
+                        Manage in HR
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={<Edit2 className="w-3 h-3" />}
+                          onClick={() => {
+                            setEditingFaculty({ ...f });
+                            setIsEditFacultyOpen(true);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-600 hover:bg-red-50"
+                          onClick={() => {
+                            setDeleteFacultyTarget(f);
+                            setIsDeleteFacultyOpen(true);
+                          }}
+                          title="Remove Faculty Member"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 ),
               },
@@ -1627,7 +1451,7 @@ export const DepartmentsView: React.FC = () => {
                     creditUnits: '3',
                     level: schoolProfile?.academicLevels[0] || '100 Level',
                     semester: schoolProfile?.academicSemesters[0] || 'First Semester',
-                    lecturer: facultyList[0]?.name || 'Dr. K. Bello',
+                    lecturer: facultyList[0]?.name || '',
                   });
                   setIsAddCourseOpen(true);
                 }}
@@ -2418,88 +2242,7 @@ export const DepartmentsView: React.FC = () => {
       )}
 
       {/* ──────────────────────────────────────────────────────────────────────────
-       * MODAL 9: ADD FACULTY MEMBER
-       * ────────────────────────────────────────────────────────────────────────── */}
-      <Modal
-        isOpen={isAddFacultyOpen}
-        onClose={() => setIsAddFacultyOpen(false)}
-        title="Add Academic Lecturer"
-        size="md"
-      >
-        <form onSubmit={handleAddFaculty} className="space-y-3.5 text-xs">
-          <PhotoUploadControl
-            label="Lecturer Passport Photograph"
-            name={newFacultyForm.name}
-            value={newFacultyForm.avatarUrl}
-            onChange={(url) => setNewFacultyForm({ ...newFacultyForm, avatarUrl: url })}
-          />
-          <Input
-            label="Full Name"
-            placeholder="e.g. Dr. Samuel Adebayo"
-            value={newFacultyForm.name}
-            onChange={(e) => setNewFacultyForm({ ...newFacultyForm, name: e.target.value })}
-            required
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Select
-              label="Rank / Designation"
-              options={[
-                { value: 'Chief Lecturer', label: 'Chief Lecturer' },
-                { value: 'Principal Lecturer', label: 'Principal Lecturer' },
-                { value: 'Senior Lecturer', label: 'Senior Lecturer' },
-                { value: 'Lecturer I', label: 'Lecturer I' },
-                { value: 'Lecturer II', label: 'Lecturer II' },
-                { value: 'Assistant Lecturer', label: 'Assistant Lecturer' },
-                { value: 'Clinical Preceptor', label: 'Clinical Preceptor' },
-              ]}
-              value={newFacultyForm.title}
-              onChange={(val) => setNewFacultyForm({ ...newFacultyForm, title: val })}
-            />
-            <Select
-              label="Department"
-              options={departments.map((d) => ({ value: d.code, label: d.name }))}
-              value={newFacultyForm.departmentCode}
-              onChange={(val) => setNewFacultyForm({ ...newFacultyForm, departmentCode: val })}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label="Official Email"
-              type="email"
-              placeholder="e.g. staff@school.edu.ng"
-              value={newFacultyForm.email}
-              onChange={(e) => setNewFacultyForm({ ...newFacultyForm, email: e.target.value })}
-            />
-            <Input
-              label="Phone Number"
-              placeholder="e.g. +234 803 111 2233"
-              value={newFacultyForm.phone}
-              onChange={(e) => setNewFacultyForm({ ...newFacultyForm, phone: e.target.value })}
-            />
-          </div>
-
-          <Input
-            label="Academic Qualifications"
-            placeholder="e.g. Ph.D Public Health, M.Sc Community Health"
-            value={newFacultyForm.qualification}
-            onChange={(e) => setNewFacultyForm({ ...newFacultyForm, qualification: e.target.value })}
-          />
-
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
-            <Button variant="secondary" size="sm" type="button" onClick={() => setIsAddFacultyOpen(false)}>
-              Cancel
-            </Button>
-            <Button size="sm" type="submit" className="bg-[#0F7640] hover:bg-[#093322]">
-              Save Lecturer
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* ──────────────────────────────────────────────────────────────────────────
-       * MODAL 10: EDIT FACULTY MEMBER
+       * MODAL 10: EDIT LEGACY FACULTY MEMBER
        * ────────────────────────────────────────────────────────────────────────── */}
       {editingFaculty && (
         <Modal
