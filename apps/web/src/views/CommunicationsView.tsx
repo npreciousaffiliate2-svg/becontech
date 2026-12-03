@@ -1070,7 +1070,7 @@ export const CommunicationsView: React.FC = () => {
                           { value: 'CHEW_200L', label: 'Community Health 200L (124)' },
                           { value: 'MLT_200L', label: 'Medical Laboratory 200L (110)' },
                           { value: 'PHT_200L', label: 'Pharmacy Technician 200L (95)' },
-                          { value: 'CLINICAL_POSTING_TRAINEES', label: 'Hospital Rotation Trainees (640)' },
+                          { value: 'CLINICAL_POSTING_TRAINEES', label: 'Placement / Practical Students' },
                           { value: 'DEBTORS_ONLY', label: 'Fee Defaulters & Debtors (142)' },
                           { value: 'ALL_FACULTY', label: 'Academic Faculty & Staff (44)' },
                           { value: 'SPONSORS', label: 'Parents & Financial Sponsors (640)' },
@@ -1332,7 +1332,7 @@ export const CommunicationsView: React.FC = () => {
               type="text"
               value={newNoticeAudience}
               onChange={(e) => setNewNoticeAudience(e.target.value)}
-              placeholder="e.g. All Registered Trainees & Academic Department Heads"
+              placeholder="e.g. All Registered Students & Department Heads"
               className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
             />
           </div>

@@ -1551,7 +1551,7 @@ export const LearningView: React.FC = () => {
                 This official course material is approved by the Academic Board of {schoolProfile?.institutionName || "the institution"} for student study and assessment.
               </p>
               <p>
-                All students must review the diagnostic and clinical procedures contained herein prior to posting in accredited teaching hospitals and rural health centers. Trainees are responsible for understanding sterile techniques, infection control procedures, and ethical patient engagement protocols.
+                All students must review the course study materials and assessment instructions below before completing practicals, assignments, or timed examinations.
               </p>
               <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-[4px] text-xs text-[#0F7640] font-semibold">
                 Note: In-browser preview active. Download the full PDF for offline study on tablet or mobile.

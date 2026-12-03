@@ -1013,7 +1013,7 @@ export const AttendanceView: React.FC = () => {
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{eligibleCount}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-slate-600 font-semibold">of {totalEnrolled} trainees</span>
+              <span className="text-slate-600 font-semibold">of {totalEnrolled} students</span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">Qualified under 75% rule</span>
             </div>
@@ -1267,7 +1267,7 @@ export const AttendanceView: React.FC = () => {
           <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-[4px] flex items-center gap-2.5 text-xs text-amber-800">
             <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
             <span>
-              <strong>Statutory Exception Rule:</strong> Trainees falling below 75% class attendance due to verified hospitalization, clinical emergency, or bereavement may be cleared only via ratified Provost waiver.
+              <strong>Attendance Exception Rule:</strong> Students falling below {schoolProfile?.attendanceCutoffPct || 75}% class attendance due to verified medical emergency or bereavement may be cleared only via approved institutional waiver.
             </span>
           </div>
 

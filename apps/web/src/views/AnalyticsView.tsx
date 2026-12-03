@@ -183,7 +183,7 @@ export const AnalyticsView: React.FC = () => {
           <span className="font-bold text-slate-900 text-xs font-sans">
             {r.candidatesPassed} / {r.candidatesExamined}
           </span>
-          <span className="text-[10px] text-slate-400 block">Trainees Assessed</span>
+          <span className="text-[10px] text-slate-400 block">Students Assessed</span>
         </div>
       ),
     },
@@ -243,7 +243,7 @@ export const AnalyticsView: React.FC = () => {
         <div>
           <span className="font-bold text-slate-900 block text-xs">{f.level}</span>
           <span className="text-[11px] text-slate-500 font-medium font-sans">
-            {f.enrolledStudents} Enrolled Trainees • {f.debtorsCount} Outstanding
+            {f.enrolledStudents} Enrolled Students • {f.debtorsCount} Outstanding
           </span>
         </div>
       ),

@@ -1593,9 +1593,9 @@ export const AdminView: React.FC = () => {
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] space-y-2.5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <span className="font-bold text-slate-900 block">Online Entrance CBT Screening</span>
+                      <span className="font-bold text-slate-900 block">Online Entrance Exam (Portal CBT)</span>
                       <span className="text-[11px] text-slate-500">
-                        Allow applicants to take the timed entrance CBT directly inside their Applicant Portal
+                        Applicants sign into their Applicant Portal to take your timed, auto-graded entrance exam (works remotely or on computers in your school&apos;s exam lab).
                       </span>
                     </div>
                     <Button
@@ -1606,11 +1606,11 @@ export const AdminView: React.FC = () => {
                         const next = !(schoolProfile.onlineCbtEnabled !== false);
                         setPendingToggleConfirm({
                           title: next
-                            ? 'Enable Online Entrance CBT Screening?'
-                            : 'Disable Online Entrance CBT Screening?',
+                            ? 'Enable Online Entrance Exam (Portal CBT)?'
+                            : 'Disable Online Entrance Exam (Portal CBT)?',
                           description: next
-                            ? 'Applicants who have paid their application fee will be able to launch and sit the timed entrance CBT directly inside their Applicant Portal using your school’s question bank.'
-                            : 'Applicants will no longer see the online CBT launch button in their Applicant Portal. Existing recorded scores will remain intact.',
+                            ? 'Applicants who have paid their application fee will see a Start Entrance Exam button inside their Applicant Portal and take your timed, auto-graded CBT (from home or inside your school computer lab).'
+                            : 'The Start Entrance Exam button will be hidden in the Applicant Portal. If On-Campus / Paper Exam is enabled below, applicants will instead be told to report to your school exam venue.',
                           confirmLabel: next ? 'Enable Online CBT' : 'Disable Online CBT',
                           variant: next ? 'primary' : 'danger',
                           onConfirm: async () => {
@@ -1632,9 +1632,9 @@ export const AdminView: React.FC = () => {
 
                   <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between gap-3">
                     <div>
-                      <span className="font-bold text-slate-900 block">Physical College CBT Centre</span>
+                      <span className="font-bold text-slate-900 block">On-Campus / Paper Entrance Exam (Manual Score Entry)</span>
                       <span className="text-[11px] text-slate-500">
-                        Allow candidates to sit entrance screening on-campus with manual score entry
+                        When Online CBT above is turned off, applicants are instructed to print their slip and write the exam on campus, while your Admissions Officer enters their scores manually.
                       </span>
                     </div>
                     <Button
@@ -1645,21 +1645,21 @@ export const AdminView: React.FC = () => {
                         const next = !(schoolProfile.physicalCbtEnabled !== false);
                         setPendingToggleConfirm({
                           title: next
-                            ? 'Enable Physical On-Campus CBT Centre?'
-                            : 'Disable Physical On-Campus CBT Centre?',
+                            ? 'Enable On-Campus / Paper Entrance Exam?'
+                            : 'Disable On-Campus / Paper Entrance Exam?',
                           description: next
-                            ? 'Applicants will see on-campus CBT screening instructions in their portal, and Admissions Officers can record physical exam scores manually inside Admissions.'
-                            : 'On-campus physical CBT screening instructions will be hidden from applicants. Existing recorded scores will not be affected.',
-                          confirmLabel: next ? 'Enable Physical CBT' : 'Disable Physical CBT',
+                            ? 'When Online CBT is turned off, applicants will see on-campus exam venue instructions in their portal, and Admissions staff can record scores manually.'
+                            : 'On-campus physical screening instructions will be hidden from applicants. Existing recorded scores will not be affected.',
+                          confirmLabel: next ? 'Enable On-Campus Exam' : 'Disable On-Campus Exam',
                           variant: next ? 'primary' : 'danger',
                           onConfirm: async () => {
                             await updateSchoolProfile({ physicalCbtEnabled: next });
                             showToast({
                               type: 'success',
-                              title: next ? 'Physical CBT Enabled' : 'Physical CBT Disabled',
+                              title: next ? 'On-Campus Exam Enabled' : 'On-Campus Exam Disabled',
                               message: next
-                                ? 'On-campus CBT screening instructions are active for applicants.'
-                                : 'Physical CBT screening mode has been disabled.',
+                                ? 'On-campus entrance exam instructions are active for applicants.'
+                                : 'On-campus entrance exam mode has been disabled.',
                             });
                           },
                         });
@@ -1685,54 +1685,89 @@ export const AdminView: React.FC = () => {
                   <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
                     <div>
                       <span className="font-semibold text-slate-900 block">Minimum Exam Attendance Threshold</span>
-                      <span className="text-slate-500 text-[11px]">Strict clearance rule for examination docket gating</span>
+                      <span className="text-slate-500 text-[11px]">Minimum class attendance required before a student is cleared for exams</span>
                     </div>
-                    <span className="font-bold text-[#0F7640] text-sm">{schoolProfile.attendanceCutoffPct}%</span>
+                    <span className="font-bold text-[var(--brand-primary,#0F7640)] text-sm">{schoolProfile.attendanceCutoffPct}%</span>
                   </div>
 
                   <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
                     <div>
                       <span className="font-semibold text-slate-900 block">Continuous Assessment (CA) Weight</span>
-                      <span className="text-slate-500 text-[11px]">Tests, practical lab quizzes, and attendance</span>
+                      <span className="text-slate-500 text-[11px]">Tests, assignments, practicals, and classwork before final exams</span>
                     </div>
                     <span className="font-bold text-slate-800 text-sm">{schoolProfile.caWeightPct}%</span>
                   </div>
 
                   <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
                     <div>
-                      <span className="font-semibold text-slate-900 block">Semester Examination Weight</span>
-                      <span className="text-slate-500 text-[11px]">Standardized final written and clinical examination</span>
+                      <span className="font-semibold text-slate-900 block">Final Examination Weight</span>
+                      <span className="text-slate-500 text-[11px]">End-of-term or semester final written and practical examination</span>
                     </div>
                     <span className="font-bold text-slate-800 text-sm">{schoolProfile.examWeightPct}%</span>
                   </div>
                 </div>
 
-                {/* 5-point grading scale */}
-                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-[4px] space-y-1.5">
-                  <span className="font-bold text-slate-900 block text-[11px]">Standard Health Training 5-Point Grading Scale:</span>
-                  <div className="grid grid-cols-5 gap-1 text-center text-[10px]">
-                    <div className="p-1 bg-white border border-slate-200 rounded-[4px]">
-                      <span className="font-bold text-[#13A348] block">A (5.0)</span>
-                      <span className="text-slate-500">70–100%</span>
+                {/* Dynamic Grading Scale tailored to this school's institutionType */}
+                {(() => {
+                  const type = schoolProfile.institutionType || 'HEALTH_COLLEGE';
+                  const scaleConfig =
+                    type === 'SECONDARY_SCHOOL'
+                      ? {
+                          title: 'Secondary School Grading Scale (Percentage A1–F9):',
+                          bands: [
+                            { grade: 'A1', range: '75–100%', tone: 'text-[#13A348]' },
+                            { grade: 'B2–B3', range: '65–74%', tone: 'text-slate-900' },
+                            { grade: 'C4–C6', range: '50–64%', tone: 'text-amber-700' },
+                            { grade: 'D7–E8', range: '40–49%', tone: 'text-slate-700' },
+                            { grade: 'F9', range: '0–39%', tone: 'text-[#F83A20]' },
+                          ],
+                        }
+                      : type === 'UNIVERSITY'
+                      ? {
+                          title: 'University Grading Scale (5.00 CGPA):',
+                          bands: [
+                            { grade: 'A (5.0)', range: '70–100%', tone: 'text-[#13A348]' },
+                            { grade: 'B (4.0)', range: '60–69%', tone: 'text-slate-900' },
+                            { grade: 'C (3.0)', range: '50–59%', tone: 'text-amber-700' },
+                            { grade: 'D (2.0)', range: '45–49%', tone: 'text-slate-700' },
+                            { grade: 'F (0.0)', range: '0–44%', tone: 'text-[#F83A20]' },
+                          ],
+                        }
+                      : type === 'POLYTECHNIC'
+                      ? {
+                          title: 'Polytechnic Grading Scale (4.00 CGPA):',
+                          bands: [
+                            { grade: 'A (4.0)', range: '75–100%', tone: 'text-[#13A348]' },
+                            { grade: 'AB (3.5)', range: '70–74%', tone: 'text-slate-900' },
+                            { grade: 'B (3.0)', range: '60–69%', tone: 'text-amber-700' },
+                            { grade: 'C (2.0)', range: '50–59%', tone: 'text-slate-700' },
+                            { grade: 'F (0.0)', range: '0–49%', tone: 'text-[#F83A20]' },
+                          ],
+                        }
+                      : {
+                          title: 'College of Health Technology Grading Scale (4.00 CGPA):',
+                          bands: [
+                            { grade: 'A (4.0)', range: '70–100%', tone: 'text-[#13A348]' },
+                            { grade: 'B (3.0)', range: '60–69%', tone: 'text-slate-900' },
+                            { grade: 'C (2.0)', range: '50–59%', tone: 'text-amber-700' },
+                            { grade: 'D (1.0)', range: '45–49%', tone: 'text-slate-700' },
+                            { grade: 'F (0.0)', range: '0–44%', tone: 'text-[#F83A20]' },
+                          ],
+                        };
+                  return (
+                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-[4px] space-y-1.5">
+                      <span className="font-bold text-slate-900 block text-[11px]">{scaleConfig.title}</span>
+                      <div className="grid grid-cols-5 gap-1 text-center text-[10px]">
+                        {scaleConfig.bands.map((b) => (
+                          <div key={b.grade} className="p-1 bg-white border border-slate-200 rounded-[4px]">
+                            <span className={`font-bold block ${b.tone}`}>{b.grade}</span>
+                            <span className="text-slate-500">{b.range}</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <div className="p-1 bg-white border border-slate-200 rounded-[4px]">
-                      <span className="font-bold text-[#093322] block">B (4.0)</span>
-                      <span className="text-slate-500">60–69%</span>
-                    </div>
-                    <div className="p-1 bg-white border border-slate-200 rounded-[4px]">
-                      <span className="font-bold text-amber-700 block">C (3.0)</span>
-                      <span className="text-slate-500">50–59%</span>
-                    </div>
-                    <div className="p-1 bg-white border border-slate-200 rounded-[4px]">
-                      <span className="font-bold text-slate-700 block">E (2.0)</span>
-                      <span className="text-slate-500">40–49%</span>
-                    </div>
-                    <div className="p-1 bg-white border border-slate-200 rounded-[4px]">
-                      <span className="font-bold text-[#F83A20] block">F (0.0)</span>
-                      <span className="text-slate-500">0–39%</span>
-                    </div>
-                  </div>
-                </div>
+                  );
+                })()}
               </div>
             </Card>
           </div>

@@ -154,7 +154,7 @@ export const DashboardView: React.FC = () => {
                     ],
                     summaryNoteHtml: `
                       <strong>Next Steps for Applicant:</strong><br/>
-                      1. Present this slip at the College CBT Centre for your Entrance Screening Examination.<br/>
+                      1. Present this slip at the School Exam Venue for your Entrance Screening Examination.<br/>
                       2. Upon scoring at least ${schoolProfile?.minimumCutoffScore || 50}% and O'Level verification, your provisional admission letter will be issued.<br/>
                       3. After admission, pay the Acceptance Fee in the Bursary portal to receive your official Matriculation Number.
                     `,
@@ -225,7 +225,7 @@ export const DashboardView: React.FC = () => {
                   ? 'Recorded CBT entrance score'
                   : schoolProfile?.onlineCbtEnabled !== false
                   ? 'Online CBT available below'
-                  : 'Scheduled at College CBT Centre'}
+                  : 'Scheduled at School Exam Venue'}
               </p>
             </Card>
 
@@ -303,12 +303,12 @@ export const DashboardView: React.FC = () => {
                     <span className="text-xs font-bold text-[#0F7640] uppercase tracking-wider block">
                       {schoolProfile?.onlineCbtEnabled !== false
                         ? 'Online Entrance CBT Screening Ready'
-                        : 'Physical College CBT Centre Screening'}
+                        : 'On-Campus Entrance Screening'}
                     </span>
                     <p className="text-xs text-slate-600 leading-relaxed">
                       {schoolProfile?.onlineCbtEnabled !== false
                         ? `You can take your timed ${sessionLabel} Entrance CBT online right now in full-screen mode. Minimum pass cut-off is ${cutoff}%.`
-                        : `Online entrance CBT is currently disabled by the institution. Please print your Application Slip and report to the College CBT Centre for your physical screening exam.`}
+                        : `Online entrance exam is currently turned off by ${schoolProfile?.institutionName || 'your school'}. Please print your Application Slip and report to the school exam venue for your physical screening exam.`}
                     </p>
                   </div>
                   {schoolProfile?.onlineCbtEnabled !== false && (
