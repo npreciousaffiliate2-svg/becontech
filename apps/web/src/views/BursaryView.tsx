@@ -1076,6 +1076,10 @@ export const BursaryView: React.FC = () => {
                     collegeId: activeCid,
                     reference: ref,
                     expectedAmountKobo: amountKobo,
+                    studentEmail: persona?.email || '',
+                    studentName: payerName,
+                    matricNumber: userMatric,
+                    feeTitle: selectedFeeItem?.title || onlinePaymentCategory,
                   }),
                 });
                 const verifyPayload = await verifyRes.json().catch(() => null);

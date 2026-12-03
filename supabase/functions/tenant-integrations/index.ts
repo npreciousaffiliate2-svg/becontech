@@ -217,6 +217,58 @@ Deno.serve(async (req: Request) => {
     }
 
     await logIntegrationEvent(collegeId, 'payment_paystack', 'transaction.verify', 'SUCCESS', reference);
+
+    // Non-blocking: send branded student fee receipt + school bursar payment alert
+    try {
+      const brand = await getSchoolBranding(collegeId);
+      const escHtml = (v: unknown) =>
+        String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const studentEmail = String(body.studentEmail || result.data.customer?.email || '').trim().toLowerCase();
+      const studentName = String(body.studentName || 'Student').trim();
+      const matricNumber = String(body.matricNumber || '').trim();
+      const feeTitle = String(body.feeTitle || 'School Fee Payment').trim();
+      const amountNaira = `₦${(paidAmountKobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const paidDate = new Date(result.data.paid_at || Date.now()).toLocaleString('en-NG');
+
+      if (studentEmail && studentEmail.includes('@')) {
+        const rendered = buildSchoolEmail('FEE_RECEIPT', brand, {
+          recipientName: studentName,
+          receiptNumber: String(result.data.reference),
+          feeTitle: matricNumber ? `${feeTitle} (${matricNumber})` : feeTitle,
+          amountFormatted: amountNaira,
+          reference: result.data.reference,
+          session: paidDate,
+        });
+        await sendViaSchoolResend(collegeId, studentEmail, rendered.subject, rendered.html, 'email.fee_receipt', brand);
+      }
+
+      if (brand.officialEmail && brand.officialEmail.includes('@')) {
+        const alertHtml = `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6;">
+          <h2 style="margin:0 0 12px;color:${escHtml(brand.primaryColor)};">Student Fee Payment Received</h2>
+          <p>A student has completed an online Paystack payment on <strong>${escHtml(brand.institutionName)}</strong>.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:14px;margin:16px 0;font-size:13px;">
+            <div><strong>Student:</strong> ${escHtml(studentName)}${matricNumber ? ` (${escHtml(matricNumber)})` : ''}</div>
+            <div><strong>Fee Item:</strong> ${escHtml(feeTitle)}</div>
+            <div><strong>Amount Paid:</strong> ${escHtml(amountNaira)}</div>
+            <div><strong>Channel:</strong> ${escHtml(result.data.channel || 'Paystack Online')}</div>
+            <div><strong>Reference:</strong> ${escHtml(result.data.reference)}</div>
+            <div><strong>Date:</strong> ${escHtml(paidDate)}</div>
+          </div>
+          <p style="font-size:12px;color:#64748b;">Log in to Bursary &amp; Fees on ${escHtml(brand.portalUrl)} to view the full ledger and receipt.</p>
+        </div>`;
+        await sendViaSchoolResend(
+          collegeId,
+          brand.officialEmail,
+          `Payment Received: ${amountNaira} — ${studentName}`,
+          alertHtml,
+          'email.school_payment_alert',
+          brand
+        );
+      }
+    } catch {
+      // Non-blocking notification
+    }
+
     return json(200, {
       success: true,
       data: {
@@ -480,6 +532,53 @@ Deno.serve(async (req: Request) => {
         .eq('id', sub.id);
     }
 
+    // Non-blocking: notify HQ (billing_email) AND the school of the paid SaaS invoice
+    try {
+      const amountNaira = `₦${(paidKobo / 100).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const brand = await getSchoolBranding(actor.collegeId);
+      const invNum = String((invoice as any).invoice_number || invoiceId);
+      const paidDate = new Date().toLocaleString('en-NG');
+
+      await sendHQAlertEmail(
+        `SaaS Payment Received: ${brand.institutionName} — ${amountNaira}`,
+        `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6;">
+          <h2 style="margin:0 0 12px;color:#6D28D9;">School Subscription Payment Confirmed</h2>
+          <p><strong>${brand.institutionName}</strong> (${actor.collegeId}) has paid a SaaS subscription invoice via Paystack.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:14px;margin:16px 0;font-size:13px;">
+            <div><strong>Institution:</strong> ${brand.institutionName}</div>
+            <div><strong>Invoice:</strong> ${invNum}</div>
+            <div><strong>Amount Paid:</strong> ${amountNaira}</div>
+            <div><strong>Paystack Ref:</strong> ${reference}</div>
+            <div><strong>Date:</strong> ${paidDate}</div>
+          </div>
+        </div>`
+      );
+
+      if (brand.officialEmail && brand.officialEmail.includes('@')) {
+        const schoolReceiptHtml = `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6;">
+          <h2 style="margin:0 0 12px;color:#6D28D9;">Subscription Payment Receipt</h2>
+          <p>Thank you! Your OneCampusOS subscription payment for <strong>${brand.institutionName}</strong> has been confirmed.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:14px;margin:16px 0;font-size:13px;">
+            <div><strong>Invoice:</strong> ${invNum}</div>
+            <div><strong>Amount Paid:</strong> ${amountNaira}</div>
+            <div><strong>Reference:</strong> ${reference}</div>
+            <div><strong>Date:</strong> ${paidDate}</div>
+          </div>
+          <p style="font-size:12px;color:#64748b;">Your school portal subscription is now active. You can print this invoice anytime under Settings → Plan &amp; Billing.</p>
+        </div>`;
+        await sendViaSchoolResend(
+          actor.collegeId,
+          brand.officialEmail,
+          `OneCampusOS Subscription Receipt — ${invNum}`,
+          schoolReceiptHtml,
+          'email.saas_receipt',
+          { institutionName: 'OneCampusOS Billing', officialEmail: brand.officialEmail }
+        );
+      }
+    } catch {
+      // Non-blocking notification
+    }
+
     return json(200, { success: true, data: { verified: true, invoiceId, reference } });
   }
 
@@ -554,17 +653,18 @@ Deno.serve(async (req: Request) => {
   }
 
   // Helper: fetch HQ platform master Resend config (hybrid default when a school hasn't connected its own Resend)
-  async function getPlatformResendGateway(): Promise<{ apiKey: string; senderEmail: string } | null> {
+  async function getPlatformResendGateway(): Promise<{ apiKey: string; senderEmail: string; billingEmail?: string } | null> {
     const { data: hqRow } = await admin
       .from('hq_billing_settings')
-      .select('resend_enabled, resend_api_key, resend_sender_email')
+      .select('resend_enabled, resend_api_key, resend_sender_email, billing_email')
       .eq('id', 'default')
       .maybeSingle();
 
     if (hqRow?.resend_enabled && String(hqRow.resend_api_key || '').trim()) {
       return {
         apiKey: String(hqRow.resend_api_key).trim(),
-        senderEmail: String(hqRow.resend_sender_email || 'notifications@onecampusos.com').trim(),
+        senderEmail: String(hqRow.resend_sender_email || 'noreply@onecampusos.useoneid.com').trim(),
+        billingEmail: String(hqRow.billing_email || '').trim() || undefined,
       };
     }
 
@@ -572,10 +672,34 @@ Deno.serve(async (req: Request) => {
     if (envKey) {
       return {
         apiKey: envKey,
-        senderEmail: String(Deno.env.get('PLATFORM_RESEND_SENDER_EMAIL') || 'notifications@onecampusos.com').trim(),
+        senderEmail: String(Deno.env.get('PLATFORM_RESEND_SENDER_EMAIL') || 'noreply@onecampusos.useoneid.com').trim(),
       };
     }
     return null;
+  }
+
+  // Helper: send HQ platform event alert email to HQ's configured billing_email
+  async function sendHQAlertEmail(subject: string, html: string): Promise<boolean> {
+    try {
+      const gw = await getPlatformResendGateway();
+      if (!gw || !gw.billingEmail || !gw.billingEmail.includes('@')) return false;
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${gw.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: `OneCampusOS HQ <${gw.senderEmail}>`,
+          to: [gw.billingEmail],
+          subject,
+          html,
+        }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
   }
 
   // Helper: send HTML email via school's own Resend key OR HQ Platform Master Resend fallback
@@ -745,6 +869,38 @@ Deno.serve(async (req: Request) => {
       brand
     );
 
+    // Non-blocking: notify the school's official email when a new admission application is received
+    if (template === 'APPLICATION_RECEIVED' && brand.officialEmail && brand.officialEmail.includes('@') && brand.officialEmail.toLowerCase() !== to) {
+      try {
+        const escHtml = (v: unknown) =>
+          String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const applicantName = String(data.recipientName || data.applicantName || 'New Applicant').trim();
+        const appNum = String(data.applicationNumber || data.applicationRef || 'Pending').trim();
+        const prog = String(data.programme || 'Selected Programme').trim();
+        const alertHtml = `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6;">
+          <h2 style="margin:0 0 12px;color:${escHtml(brand.primaryColor)};">New Admission Application Received</h2>
+          <p>A new candidate has submitted an online application to <strong>${escHtml(brand.institutionName)}</strong>.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:14px;margin:16px 0;font-size:13px;">
+            <div><strong>Applicant:</strong> ${escHtml(applicantName)}</div>
+            <div><strong>Applicant Email:</strong> ${escHtml(to)}</div>
+            <div><strong>Application Ref:</strong> ${escHtml(appNum)}</div>
+            <div><strong>Programme:</strong> ${escHtml(prog)}</div>
+          </div>
+          <p style="font-size:12px;color:#64748b;">Sign in to Admissions on ${escHtml(brand.portalUrl)} to review and screen this candidate.</p>
+        </div>`;
+        await sendViaSchoolResend(
+          collegeId,
+          brand.officialEmail,
+          `New Application: ${applicantName} (${prog})`,
+          alertHtml,
+          'email.school_application_alert',
+          brand
+        );
+      } catch {
+        // Non-blocking school admin alert
+      }
+    }
+
     if (!sendRes.configured) {
       return json(200, {
         success: true,
@@ -786,6 +942,29 @@ Deno.serve(async (req: Request) => {
     if (leadErr) {
       return json(500, { success: false, error: { code: 'LEAD_SAVE_FAILED', message: leadErr.message } });
     }
+
+    // Non-blocking: alert HQ billing_email of the new onboarding lead
+    try {
+      const escHtml = (v: unknown) =>
+        String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      await sendHQAlertEmail(
+        `New School Lead: ${schoolName}`,
+        `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6;">
+          <h2 style="margin:0 0 12px;color:#6D28D9;">New Institutional Onboarding Lead</h2>
+          <p>A prospective institution submitted an inquiry on the OneCampusOS website.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:14px;margin:16px 0;font-size:13px;">
+            <div><strong>School:</strong> ${escHtml(schoolName)}</div>
+            <div><strong>Contact:</strong> ${escHtml(contactName)}</div>
+            <div><strong>Email:</strong> ${escHtml(contactEmail)}</div>
+            <div><strong>Phone:</strong> ${escHtml(body.contactPhone || 'Not provided')}</div>
+            <div><strong>Estimated Students:</strong> ${escHtml(body.estimatedStudents || 500)}</div>
+          </div>
+        </div>`
+      );
+    } catch {
+      // Non-blocking HQ alert
+    }
+
     return json(201, { success: true, data: lead });
   }
 
@@ -960,35 +1139,48 @@ Deno.serve(async (req: Request) => {
       notes: 'Self-onboarded directly from OneCampusOS landing page',
     });
 
-    // 5. Send automatic branded Welcome Email via Resend (non-blocking)
+    // 5. Send automatic branded Welcome Email + HQ Signup Alert via Master Resend (non-blocking)
     try {
-      const { data: hqCfg } = await admin.from('hq_settings').select('resend_api_key, sender_email, sender_name').limit(1).maybeSingle();
-      const resendKey = (hqCfg as any)?.resend_api_key || Deno.env.get('RESEND_API_KEY') || '';
-      if (resendKey) {
-        const fromEmail = (hqCfg as any)?.sender_email || 'onboarding@onecampusos.useoneid.com';
-        const fromName = (hqCfg as any)?.sender_name || 'OneCampusOS';
-        const loginUrl = `https://${rawSlug}.onecampusos.useoneid.com/login`;
+      const escHtml = (v: unknown) =>
+        String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const platformGw = await getPlatformResendGateway();
+      const loginUrl = `https://${rawSlug}.onecampusos.useoneid.com/login`;
+      if (platformGw?.apiKey) {
         await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${resendKey}`,
+            Authorization: `Bearer ${platformGw.apiKey}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            from: `${fromName} <${fromEmail}>`,
+            from: `OneCampusOS <${platformGw.senderEmail}>`,
             to: [adminEmail],
             subject: `Welcome to OneCampusOS — ${institutionName} Portal Is Live`,
             html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6">
               <h2 style="margin:0 0 12px;color:#6D28D9">Welcome to OneCampusOS</h2>
-              <p>Hello <strong>${adminName}</strong>,</p>
-              <p>Your school portal for <strong>${institutionName}</strong> is now live with a <strong>14-day free trial</strong> (active through ${trialEndsAt.toISOString().slice(0, 10)}).</p>
+              <p>Hello <strong>${escHtml(adminName)}</strong>,</p>
+              <p>Your school portal for <strong>${escHtml(institutionName)}</strong> is now live with a <strong>14-day free trial</strong> (active through ${trialEndsAt.toISOString().slice(0, 10)}).</p>
               <p style="margin:18px 0"><a href="${loginUrl}" style="display:inline-block;padding:10px 18px;background:#6D28D9;color:#ffffff;text-decoration:none;border-radius:4px;font-weight:700">Open Your School Portal</a></p>
-              <p style="font-size:13px;color:#475569"><strong>Portal URL:</strong> ${loginUrl}<br/><strong>Admin Email:</strong> ${adminEmail}</p>
+              <p style="font-size:13px;color:#475569"><strong>Portal URL:</strong> ${loginUrl}<br/><strong>Admin Email:</strong> ${escHtml(adminEmail)}</p>
               <p style="font-size:12px;color:#64748b">Sign in to upload your school crest, set your brand colors, add departments, and start accepting applications.</p>
             </div>`,
           }),
         });
       }
+
+      await sendHQAlertEmail(
+        `New School Signed Up: ${institutionName} (14-Day Trial)`,
+        `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a;line-height:1.6;">
+          <h2 style="margin:0 0 12px;color:#6D28D9;">New Self-Serve School Provisioned</h2>
+          <p><strong>${escHtml(institutionName)}</strong> just launched a 14-day trial portal on OneCampusOS.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:14px;margin:16px 0;font-size:13px;">
+            <div><strong>Institution:</strong> ${escHtml(institutionName)} (${escHtml(institutionType)})</div>
+            <div><strong>Portal URL:</strong> ${loginUrl}</div>
+            <div><strong>Admin:</strong> ${escHtml(adminName)} (${escHtml(adminEmail)})</div>
+            <div><strong>Trial Ends:</strong> ${trialEndsAt.toISOString().slice(0, 10)}</div>
+          </div>
+        </div>`
+      );
     } catch {
       // Non-blocking: school provisioning succeeds even if email gateway is not yet configured
     }
