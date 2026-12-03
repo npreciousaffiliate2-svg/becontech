@@ -244,10 +244,26 @@ const HQShell: React.FC = () => {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [signedIn, lastSyncedAt]);
 
+  const [isRecoveryMode, setIsRecoveryMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.location.hash.includes('type=recovery');
+  });
+
   useEffect(() => {
+    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsRecoveryMode(true);
+        setAuthChecking(false);
+      }
+    });
     supabase.auth
       .getSession()
       .then(({ data }) => {
+        if (window.location.hash.includes('type=recovery')) {
+          setIsRecoveryMode(true);
+          setAuthChecking(false);
+          return;
+        }
         if (data?.session?.access_token) {
           void loadSnapshot();
         } else {
@@ -255,7 +271,63 @@ const HQShell: React.FC = () => {
         }
       })
       .catch(() => setAuthChecking(false));
+    return () => {
+      authSub?.subscription?.unsubscribe();
+    };
   }, []);
+
+  const handleRequestPasswordReset = async (email: string): Promise<boolean> => {
+    setLoginLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin,
+      });
+      if (error) throw new Error(error.message);
+      showToast({
+        type: 'success',
+        title: 'Reset Email Sent',
+        message: `Check ${email.trim()} for your OneCampusOS HQ password recovery link.`,
+      });
+      return true;
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Reset Request Failed',
+        message: err?.message || 'Could not send password reset email.',
+      });
+      return false;
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleCompletePasswordReset = async (newPassword: string): Promise<boolean> => {
+    setLoginLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw new Error(error.message);
+      setIsRecoveryMode(false);
+      if (window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      showToast({
+        type: 'success',
+        title: 'Password Updated',
+        message: 'Your HQ password has been updated. Signing you in...',
+      });
+      await loadSnapshot();
+      return true;
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Password Update Failed',
+        message: err?.message || 'Could not update password. Request a fresh reset link.',
+      });
+      return false;
+    } finally {
+      setLoginLoading(false);
+    }
+  };
 
   const handleLogin = async (email: string, password: string) => {
     setLoginLoading(true);
@@ -347,8 +419,22 @@ const HQShell: React.FC = () => {
     );
   }
 
-  if (!signedIn || !snapshot) {
-    return <HQLoginView onLogin={handleLogin} loading={loginLoading} />;
+  if (isRecoveryMode || !signedIn || !snapshot) {
+    return (
+      <HQLoginView
+        onLogin={handleLogin}
+        onRequestPasswordReset={handleRequestPasswordReset}
+        onCompletePasswordReset={handleCompletePasswordReset}
+        isRecoveryMode={isRecoveryMode}
+        onCancelRecovery={() => {
+          setIsRecoveryMode(false);
+          if (window.location.hash) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        }}
+        loading={loginLoading}
+      />
+    );
   }
 
   const schools = snapshot.schools || [];
