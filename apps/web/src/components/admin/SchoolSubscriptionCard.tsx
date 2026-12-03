@@ -1,9 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Button, Badge, useToast } from '@campusone/ui';
 import { formatNaira } from '@campusone/contracts';
-import { CreditCard, CheckCircle2, Check, ArrowUpRight } from 'lucide-react';
+import { CreditCard, CheckCircle2, Check, ArrowUpRight, Printer, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase.ts';
 import { useApp } from '../../context/AppContext.tsx';
+import { printInstitutionalDocument } from '../../utils/documentExport.ts';
+
+function ensurePaystackScript(): Promise<boolean> {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  if ((window as any).PaystackPop) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[src*="js.paystack.co/v1/inline.js"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(Boolean((window as any).PaystackPop)), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      setTimeout(() => resolve(Boolean((window as any).PaystackPop)), 4000);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://js.paystack.co/v1/inline.js';
+    script.async = true;
+    script.onload = () => resolve(Boolean((window as any).PaystackPop));
+    script.onerror = () => resolve(false);
+    document.head.appendChild(script);
+  });
+}
 
 interface SchoolSub {
   id: string;
@@ -34,6 +55,7 @@ interface SchoolInvoice {
   status: string;
   due_date: string;
   paid_at?: string | null;
+  payment_reference?: string | null;
 }
 
 export const SchoolSubscriptionCard: React.FC = () => {
@@ -66,10 +88,11 @@ export const SchoolSubscriptionCard: React.FC = () => {
           .maybeSingle(),
         supabase
           .from('saas_invoices')
-          .select('id, invoice_number, description, amount_kobo, status, due_date, paid_at')
+          .select('id, invoice_number, description, amount_kobo, status, due_date, paid_at, payment_reference')
           .eq('college_id', activeCollegeId)
+          .neq('status', 'VOID')
           .order('created_at', { ascending: false })
-          .limit(10),
+          .limit(15),
         supabase.rpc('get_saas_paystack_public_key'),
         fetch(`${supabaseUrl}/functions/v1/tenant-integrations?action=public-plans`, {
           method: 'POST',
@@ -124,7 +147,7 @@ export const SchoolSubscriptionCard: React.FC = () => {
 
   if (session.activeRole !== 'SADMIN') return null;
 
-  const handlePayInvoice = (inv: SchoolInvoice) => {
+  const handlePayInvoice = async (inv: SchoolInvoice) => {
     if (!saasGateway.isEnabled || !saasGateway.publicKey) {
       showToast({
         type: 'warning',
@@ -133,12 +156,18 @@ export const SchoolSubscriptionCard: React.FC = () => {
       });
       return;
     }
+    setPayingId(inv.id);
+    const loaded = await ensurePaystackScript();
     const PaystackPop = (window as any).PaystackPop;
-    if (!PaystackPop) {
-      showToast({ type: 'danger', title: 'Checkout Not Ready', message: 'Paystack script is still loading. Please try again.' });
+    if (!loaded || !PaystackPop) {
+      setPayingId(null);
+      showToast({
+        type: 'danger',
+        title: 'Checkout Unavailable',
+        message: 'Could not reach Paystack checkout. Check your internet connection and try again.',
+      });
       return;
     }
-    setPayingId(inv.id);
     const ref = `SAAS_${activeCollegeId.toUpperCase()}_${Date.now()}`;
     const verifyPaystackPayment = async (payRef: string) => {
       try {
@@ -195,9 +224,51 @@ export const SchoolSubscriptionCard: React.FC = () => {
     handler.openIframe();
   };
 
+  const handleCancelInvoice = async (inv: SchoolInvoice) => {
+    const { error } = await supabase
+      .from('saas_invoices')
+      .update({ status: 'VOID' })
+      .eq('id', inv.id)
+      .eq('college_id', activeCollegeId);
+    if (error) {
+      showToast({ type: 'danger', title: 'Could Not Cancel Invoice', message: error.message });
+      return;
+    }
+    showToast({ type: 'info', title: 'Invoice Cancelled', message: `${inv.invoice_number} has been cancelled.` });
+    await loadBilling();
+  };
+
+  const handlePrintSaaSReceipt = (inv: SchoolInvoice) => {
+    printInstitutionalDocument({
+      title: `Official Subscription Payment Receipt — ${inv.invoice_number}`,
+      badgeText: 'ONECAMPUSOS SAAS BILLING RECEIPT',
+      referenceNo: inv.payment_reference || inv.invoice_number,
+      issuedDate: inv.paid_at ? inv.paid_at.slice(0, 10) : new Date().toISOString().slice(0, 10),
+      schoolProfile,
+      officeSubtitle: 'OneCampusOS Platform Billing • Verified Subscription Settlement',
+      metaItems: [
+        { label: 'Institution', value: schoolProfile?.institutionName || activeCollegeId, highlight: true },
+        { label: 'Invoice Number', value: inv.invoice_number, highlight: true },
+        { label: 'Description', value: inv.description },
+        { label: 'Amount Paid', value: formatNaira(inv.amount_kobo), highlight: true },
+        { label: 'Payment Reference', value: inv.payment_reference || 'Verified via Paystack' },
+        { label: 'Status', value: 'PAID & VERIFIED' },
+      ],
+      stampText: 'PAID',
+    });
+  };
+
   const handleUpgradePlan = async (plan: SaasPlanOption) => {
     setRequestingPlanId(plan.id);
     try {
+      // Industry standard: void any earlier unpaid plan-change invoice so only ONE active plan-change invoice exists
+      await supabase
+        .from('saas_invoices')
+        .update({ status: 'VOID' })
+        .eq('college_id', activeCollegeId)
+        .eq('status', 'ISSUED')
+        .ilike('description', 'Plan Upgrade / Subscription%');
+
       const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const invoiceNo = `INV-${activeCollegeId.toUpperCase().slice(0, 6)}-${Date.now().toString().slice(-6)}`;
       const dueDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
@@ -213,7 +284,7 @@ export const SchoolSubscriptionCard: React.FC = () => {
           status: 'ISSUED',
           due_date: dueDate,
         })
-        .select('id, invoice_number, description, amount_kobo, status, due_date, paid_at')
+        .select('id, invoice_number, description, amount_kobo, status, due_date, paid_at, payment_reference')
         .single();
 
       if (error || !createdInv) {
@@ -221,12 +292,12 @@ export const SchoolSubscriptionCard: React.FC = () => {
       }
 
       await loadBilling();
-      if (saasGateway.isEnabled && saasGateway.publicKey && (window as any).PaystackPop) {
-        handlePayInvoice(createdInv as SchoolInvoice);
+      if (saasGateway.isEnabled && saasGateway.publicKey) {
+        await handlePayInvoice(createdInv as SchoolInvoice);
       } else {
         showToast({
           type: 'success',
-          title: 'Upgrade Invoice Created',
+          title: 'Plan Invoice Created',
           message: `Invoice ${invoiceNo} (${formatNaira(plan.price_kobo)}) has been generated for ${plan.name}.`,
         });
       }
@@ -291,28 +362,52 @@ export const SchoolSubscriptionCard: React.FC = () => {
           <div className="divide-y divide-slate-100">
             {invoices.map((inv) => (
               <div key={inv.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div>
+                <div className="min-w-0">
                   <span className="font-semibold text-slate-900">{inv.invoice_number}</span>
                   <span className="text-slate-500 ml-2">{inv.description}</span>
-                  <span className="text-[11px] text-slate-400 block">Due: {inv.due_date}</span>
+                  <span className="text-[11px] text-slate-400 block">
+                    {inv.status === 'PAID'
+                      ? `Paid ${inv.paid_at ? inv.paid_at.slice(0, 10) : ''}${inv.payment_reference ? ` · Ref: ${inv.payment_reference}` : ''}`
+                      : `Due: ${inv.due_date}`}
+                  </span>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 shrink-0">
                   <span className="font-bold text-slate-900">{formatNaira(inv.amount_kobo)}</span>
                   {inv.status === 'PAID' ? (
-                    <Badge variant="success" size="sm">
-                      <CheckCircle2 size={11} className="inline mr-1" />
-                      Paid
-                    </Badge>
+                    <>
+                      <Badge variant="success" size="sm">
+                        <CheckCircle2 size={11} className="inline mr-1" />
+                        Paid
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        leftIcon={<Printer className="w-3.5 h-3.5" />}
+                        onClick={() => handlePrintSaaSReceipt(inv)}
+                      >
+                        Receipt
+                      </Button>
+                    </>
                   ) : (
-                    <Button
-                      size="sm"
-                      className="bg-[#0F7640] hover:bg-[#093322]"
-                      isLoading={payingId === inv.id}
-                      disabled={!saasGateway.isEnabled || !saasGateway.publicKey}
-                      onClick={() => handlePayInvoice(inv)}
-                    >
-                      Pay Now
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        leftIcon={<X className="w-3.5 h-3.5" />}
+                        onClick={() => void handleCancelInvoice(inv)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="bg-[#0F7640] hover:bg-[#093322]"
+                        isLoading={payingId === inv.id}
+                        disabled={!saasGateway.isEnabled || !saasGateway.publicKey}
+                        onClick={() => void handlePayInvoice(inv)}
+                      >
+                        Pay Now
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>
