@@ -401,7 +401,11 @@ export const ClinicalPostingsView: React.FC = () => {
   const completedCount = isStudent ? 1 : allocations.filter((a) => a.status === 'COMPLETED').length;
   const logbooksCompleted = isStudent ? 1 : allocations.filter((a) => a.logbookStatus === 'COMPLETED').length;
   const certifiedCount = isStudent ? 1 : allocations.filter((a) => a.clearanceGenerated).length;
-  const logbookPct = isStudent ? 100 : Math.round((logbooksCompleted / totalAllocated) * 100);
+  const logbookPct = isStudent
+    ? 100
+    : totalAllocated > 0
+    ? Math.round((logbooksCompleted / totalAllocated) * 100)
+    : 0;
 
   /* ─── ACTIONS ─── */
   const handleOpenPostingLetter = (record: AllocationRecord) => {
@@ -1139,7 +1143,7 @@ export const ClinicalPostingsView: React.FC = () => {
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{logbookPct}%</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-slate-600 font-semibold">598 completed</span>
+              <span className="text-slate-600 font-semibold">{logbooksCompleted} completed</span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">Preceptor signed off</span>
             </div>

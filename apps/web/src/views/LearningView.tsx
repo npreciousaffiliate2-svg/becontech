@@ -42,6 +42,7 @@ import {
   Maximize2,
   Minimize2,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { escapeHtml, exportToCsv, printInstitutionalDocument } from '../utils/documentExport.ts';
 import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/common/PersonAvatar.tsx';
@@ -60,6 +61,8 @@ interface CourseMaterial {
   departmentCode: string;
   type: MaterialType;
   fileSize: string;
+  fileUrl?: string;
+  fileName?: string;
   uploadedBy: string;
   uploadDate: string;
   downloadCount: number;
@@ -686,25 +689,99 @@ export const LearningView: React.FC = () => {
     setIsPreviewModalOpen(true);
   };
 
+  const [newMatFileUrl, setNewMatFileUrl] = useState('');
+  const [newMatFileName, setNewMatFileName] = useState('');
+  const [newMatFileSize, setNewMatFileSize] = useState('');
+  const [isUploadingMatFile, setIsUploadingMatFile] = useState(false);
+  const matFileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const liveCourseOptions = React.useMemo(
+    () =>
+      (courses || []).map((c) => ({
+        value: c.code,
+        label: `${c.code} — ${c.title}`,
+      })),
+    [courses]
+  );
+
+  const liveDepartmentFilterOptions = React.useMemo(
+    () => [
+      { value: 'ALL', label: 'All Departments' },
+      ...(departments || []).map((d) => ({ value: d.code, label: d.name })),
+    ],
+    [departments]
+  );
+
+  const handleMaterialFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      showToast({
+        type: 'warning',
+        title: 'File Too Large',
+        message: 'Course material files must be 8 MB or smaller. For larger files or videos, paste a share link.',
+      });
+      return;
+    }
+    setIsUploadingMatFile(true);
+    try {
+      const sizeStr =
+        file.size >= 1024 * 1024
+          ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+          : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read selected file.'));
+        reader.readAsDataURL(file);
+      });
+      setNewMatFileUrl(dataUrl);
+      setNewMatFileName(file.name);
+      setNewMatFileSize(sizeStr);
+      showToast({
+        type: 'success',
+        title: 'File Attached',
+        message: `${file.name} (${sizeStr}) is ready to publish to the Digital Library.`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'File Read Failed',
+        message: err?.message || 'Could not process the selected file.',
+      });
+    } finally {
+      setIsUploadingMatFile(false);
+    }
+  };
+
   const handleUploadMaterial = () => {
     if (!newMatTitle.trim()) {
       showToast({ type: 'warning', title: 'Validation Error', message: 'Module title is required.' });
       return;
     }
+    const matchedCourse = (courses || []).find((c) => c.code === newMatCourse);
+    const courseCode = newMatCourse || matchedCourse?.code || 'GENERAL';
+    const deptCode = matchedCourse?.departmentCode || courseCode.split(/\s+/)[0] || 'GEN';
     const newMaterial: CourseMaterial = {
-      id: `mat-0${materials.length + 1}`,
-      courseCode: newMatCourse,
+      id: `mat-${Date.now()}`,
+      courseCode,
       title: newMatTitle.trim(),
-      departmentCode: newMatCourse.substring(0, 3),
+      departmentCode: deptCode,
       type: newMatType,
-      fileSize: 'File pending',
+      fileSize: newMatFileSize || (newMatFileUrl ? 'External Link' : 'Note Only'),
+      fileUrl: newMatFileUrl || undefined,
+      fileName: newMatFileName || undefined,
       uploadedBy: persona?.fullName || session.fullName || 'Academic Staff',
       uploadDate: new Date().toISOString().split('T')[0],
       downloadCount: 0,
       description: newMatDesc.trim() || 'Official curriculum learning material.',
     };
     setMaterials((prev) => [newMaterial, ...prev]);
-    recordAudit('COURSE_MATERIAL_UPLOADED', 'ONLINE_LEARNING', newMatCourse);
+    recordAudit('COURSE_MATERIAL_UPLOADED', 'ONLINE_LEARNING', courseCode);
+    setNewMatFileUrl('');
+    setNewMatFileName('');
+    setNewMatFileSize('');
     
     // Save directly to Supabase course_materials database
     supabase
@@ -1164,13 +1241,7 @@ export const LearningView: React.FC = () => {
                 <Select
                   value={selectedDeptFilter}
                   onChange={(val) => setSelectedDeptFilter(val)}
-                  options={[
-                    { value: 'ALL', label: 'All Programmes' },
-                    { value: 'CHE', label: 'Community Health' },
-                    { value: 'MLT', label: 'Medical Laboratory' },
-                    { value: 'PHT', label: 'Pharmacy Tech' },
-                    { value: 'HIM', label: 'Health Information' },
-                  ]}
+                  options={liveDepartmentFilterOptions}
                 />
               </div>
               <div className="w-44">
@@ -1279,13 +1350,7 @@ export const LearningView: React.FC = () => {
                 <Select
                   value={cbtDeptFilter}
                   onChange={(val) => setCbtDeptFilter(val)}
-                  options={[
-                    { value: 'ALL', label: 'All Programmes' },
-                    { value: 'CHE', label: 'Community Health' },
-                    { value: 'MLT', label: 'Medical Laboratory' },
-                    { value: 'PHT', label: 'Pharmacy Tech' },
-                    { value: 'HIM', label: 'Health Information' },
-                  ]}
+                  options={liveDepartmentFilterOptions}
                 />
               </div>
               <div className="w-56">
@@ -1598,13 +1663,9 @@ export const LearningView: React.FC = () => {
               <label className="font-bold text-slate-900 block">Course Code:</label>
               <Select
                 value={newMatCourse}
+                placeholder={liveCourseOptions.length > 0 ? 'Select a course...' : 'Add courses in Departments first'}
                 onChange={(val) => setNewMatCourse(val)}
-                options={[
-                  { value: 'CHE 201', label: 'CHE 201 (Community Health)' },
-                  { value: 'MLT 201', label: 'MLT 201 (Med Laboratory)' },
-                  { value: 'PHT 201', label: 'PHT 201 (Pharmacy Tech)' },
-                  { value: 'HIM 201', label: 'HIM 201 (Health Info)' },
-                ]}
+                options={liveCourseOptions}
               />
             </div>
             <div className="space-y-1.5">
@@ -1619,6 +1680,64 @@ export const LearningView: React.FC = () => {
                 ]}
               />
             </div>
+          </div>
+
+          <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900 text-xs truncate">
+                  {newMatFileName ? `${newMatFileName} (${newMatFileSize})` : 'Attach Course File (PDF, DOCX, PPTX, Image)'}
+                </p>
+                <p className="text-[10px] text-slate-500">
+                  {newMatFileUrl
+                    ? 'File attached — students can open and download this resource directly.'
+                    : 'Max file size 8 MB. Or paste an external link below for large videos.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <input
+                  ref={matFileInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx,.ppt,.pptx,image/jpeg,image/png,image/webp"
+                  onChange={handleMaterialFileChange}
+                  className="hidden"
+                />
+                {newMatFileUrl && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="text-red-600 hover:bg-red-50"
+                    onClick={() => {
+                      setNewMatFileUrl('');
+                      setNewMatFileName('');
+                      setNewMatFileSize('');
+                    }}
+                  >
+                    Remove
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  isLoading={isUploadingMatFile}
+                  leftIcon={<Upload className="w-3.5 h-3.5" />}
+                  onClick={() => matFileInputRef.current?.click()}
+                >
+                  {newMatFileUrl ? 'Replace File' : 'Choose File'}
+                </Button>
+              </div>
+            </div>
+            {!newMatFileName && (
+              <input
+                type="url"
+                value={newMatFileUrl}
+                onChange={(e) => setNewMatFileUrl(e.target.value)}
+                placeholder="Or paste external resource / video URL (https://...)"
+                className="w-full h-8 px-2.5 text-[11px] bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+              />
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -1685,7 +1804,7 @@ export const LearningView: React.FC = () => {
                 setIsCreateExamModalOpen(false);
                 setNewExamForm({
                   title: '',
-                  courseCode: 'CHE 201',
+                  courseCode: liveCourseOptions[0]?.value || '',
                   targetBoard: 'Internal Assessment / CA',
                   durationMinutes: '45',
                   passMarkPercentage: '50',
@@ -1775,17 +1894,8 @@ export const LearningView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Select
               label="Associated Course"
-              options={
-                courses && courses.length > 0
-                  ? courses.map((c) => ({ value: c.code, label: `${c.code} - ${c.title}` }))
-                  : [
-                      { value: 'CHE 201', label: 'CHE 201 - Maternal & Child Health' },
-                      { value: 'MLT 201', label: 'MLT 201 - Haematology & Blood Transfusion' },
-                      { value: 'PHT 201', label: 'PHT 201 - Pharmacology & Dispensing' },
-                      { value: 'HIM 201', label: 'HIM 201 - Health Records Management' },
-                      { value: 'EHT 201', label: 'EHT 201 - Environmental Epidemiology' },
-                    ]
-              }
+              placeholder={liveCourseOptions.length > 0 ? 'Select course...' : 'Add courses in Departments first'}
+              options={liveCourseOptions}
               value={newQCourse}
               onChange={(val) => setNewQCourse(val)}
             />
