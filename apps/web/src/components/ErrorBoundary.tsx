@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button, Card } from '@campusone/ui';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { RouteSkeleton } from '../lib/lazyChunk.tsx';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -44,14 +45,7 @@ export class ErrorBoundary extends React.Component<
         this.state.message.includes('Importing a module script failed') ||
         this.state.message.includes('Loading chunk');
       if (isChunkRefresh) {
-        return (
-          <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans">
-            <div className="text-center space-y-2">
-              <div className="w-8 h-8 mx-auto rounded-[4px] bg-slate-200 animate-pulse" />
-              <p className="text-xs font-semibold text-slate-600">Updating to the latest version...</p>
-            </div>
-          </div>
-        );
+        return <RouteSkeleton />;
       }
       return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans">
