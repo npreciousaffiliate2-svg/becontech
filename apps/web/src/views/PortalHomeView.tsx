@@ -279,31 +279,59 @@ export const PortalHomeView: React.FC = () => {
         size="lg"
       >
         <div className="space-y-5 text-xs text-slate-700 leading-relaxed">
-          {Array.isArray(schoolProfile?.portalNotices) && schoolProfile.portalNotices.length > 0 ? (
-            <div className="divide-y divide-slate-200">
-              {schoolProfile.portalNotices.map((notice) => (
-                <div key={notice.id} className="space-y-1.5 py-4 first:pt-0 last:pb-0">
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                    <span className="font-semibold uppercase text-slate-700">
-                      {notice.unit || 'Office of the Registrar'}
-                    </span>
-                    <span>{notice.badge || notice.publishedDate || `${sessionYear} Session`}</span>
+          {(() => {
+            const hasCustomNotices =
+              Array.isArray(schoolProfile?.portalNotices) && schoolProfile.portalNotices.length > 0;
+            const appFeeText =
+              typeof schoolProfile?.applicationFeeKobo === 'number' && schoolProfile.applicationFeeKobo > 0
+                ? `₦${Math.round(schoolProfile.applicationFeeKobo / 100).toLocaleString()}`
+                : '';
+            const cutoffPct = schoolProfile?.minimumCutoffScore || 50;
+            const defaultPerSchoolNotices = [
+              {
+                id: 'default-admissions',
+                unit: 'Office of the Registrar',
+                badge: `${sessionYear} Session`,
+                title: isAdmissionsClosed
+                  ? `${sessionYear} Admission Applications Closed`
+                  : `${sessionYear} Admission & Online Screening Now Open`,
+                body: isAdmissionsClosed
+                  ? `Online admission applications for ${institutionName} (${sessionYear} academic session) are currently closed. Candidates who have already applied can check their admission status online using their Application Number or email address.`
+                  : `Applications are invited from suitably qualified candidates into accredited programmes at ${institutionName} for the ${sessionYear} academic session.${appFeeText ? ` Application form fee: ${appFeeText}.` : ''} Minimum entrance screening cutoff is ${cutoffPct}%. Complete your registration on the Online Application page and retain your Application Number for status checks.`,
+                publishedDate: `${sessionYear} Session`,
+              },
+              {
+                id: 'default-portal-guidance',
+                unit: 'Admissions & ICT Support',
+                badge: 'Candidate Notice',
+                title: 'Portal Guidelines & Official Contact Desk',
+                body: `Returning students and staff should sign in with their registered email address via the Login button.${schoolProfile?.campusAddress ? ` Campus Address: ${schoolProfile.campusAddress}.` : ''}${contactParts.length > 0 ? ` For official enquiries, contact ${contactParts.join(' or ')}.` : ''}`,
+                publishedDate: `${sessionYear} Session`,
+              },
+            ];
+            const displayNotices = hasCustomNotices
+              ? schoolProfile.portalNotices!
+              : defaultPerSchoolNotices;
+
+            return (
+              <div className="divide-y divide-slate-200">
+                {displayNotices.map((notice) => (
+                  <div key={notice.id} className="space-y-1.5 py-4 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <span className="font-semibold uppercase text-slate-700">
+                        {notice.unit || 'Office of the Registrar'}
+                      </span>
+                      <span>{notice.badge || notice.publishedDate || `${sessionYear} Session`}</span>
+                    </div>
+                    <h3 className="text-sm font-bold text-slate-900">{notice.title}</h3>
+                    <div className="text-xs text-slate-600 whitespace-pre-line leading-relaxed">
+                      {notice.body}
+                    </div>
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900">{notice.title}</h3>
-                  <div className="text-xs text-slate-600 whitespace-pre-line leading-relaxed">
-                    {notice.body}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="p-6 text-center rounded-[4px] border border-dashed border-slate-200 bg-slate-50/70 space-y-1.5">
-              <p className="text-sm font-bold text-slate-900">No Public Notices Yet</p>
-              <p className="text-xs text-slate-600 max-w-md mx-auto">
-                No public announcements have been published for the {sessionYear} academic session yet. Check back soon or contact the school admissions office.
-              </p>
-            </div>
-          )}
+                ))}
+              </div>
+            );
+          })()}
 
           <div className="flex justify-end pt-2 border-t border-slate-100">
             <Button

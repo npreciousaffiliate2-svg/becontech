@@ -729,6 +729,20 @@ export const CommunicationsView: React.FC = () => {
     setNotices((prev) =>
       prev.map((n) => (n.id === editingNotice.id ? { ...editingNotice } : n))
     );
+    if (Array.isArray(schoolProfile?.portalNotices) && schoolProfile.portalNotices.some((p) => p.id === editingNotice.id)) {
+      const nextPublic = schoolProfile.portalNotices.map((p) =>
+        p.id === editingNotice.id
+          ? {
+              ...p,
+              unit: editingNotice.category || p.unit,
+              badge: editingNotice.targetAudience || p.badge,
+              title: editingNotice.title,
+              body: editingNotice.bodyContent,
+            }
+          : p
+      );
+      void updateSchoolProfile({ portalNotices: nextPublic }).catch(() => {});
+    }
     if (selectedNoticeForView?.id === editingNotice.id) {
       setSelectedNoticeForView({ ...editingNotice });
     }
