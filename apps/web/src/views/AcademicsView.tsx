@@ -1223,12 +1223,11 @@ export const AcademicsView: React.FC = () => {
                     digitalSeal,
                     officeSubtitle: 'Office of the Academic Registrar • Transcripts & Records Division',
                     metaItems: [
-                      { label: 'Candidate Full Name', value: matchedRow?.studentName || 'Blessing Adeyemi', highlight: true },
-                      { label: 'Matriculation Number', value: transcriptMatric, highlight: true },
-                      { label: 'Programme of Study', value: 'Community Health Extension Worker (CHEW)' },
-                      { label: 'Cumulative GPA (CGPA)', value: `${(matchedRow?.cgpa || 3.85).toFixed(2)} / 4.00`, highlight: true },
-                      { label: 'Academic Standing', value: 'PASSED IN GOOD STANDING' },
-                      { label: 'Regulatory Board', value: 'CHPRBN Full Accreditation' },
+                      { label: 'Candidate Full Name', value: matchedRow?.studentName || 'No student selected', highlight: true },
+                      { label: 'Matriculation Number', value: transcriptMatric || '—', highlight: true },
+                      { label: 'Programme of Study', value: (matchedRow as any)?.programme || '—' },
+                      { label: 'Cumulative GPA (CGPA)', value: `${(matchedRow?.cgpa || 0).toFixed(2)} / 5.00`, highlight: true },
+                      { label: 'Academic Standing', value: matchedRow?.standing || 'PENDING' },
                     ],
                     tableColumns: [
                       { key: 'code', header: 'Course Code', highlight: true },
@@ -1238,32 +1237,19 @@ export const AcademicsView: React.FC = () => {
                       { key: 'grade', header: 'Letter Grade', align: 'center', highlight: true },
                       { key: 'remark', header: 'Standing', align: 'center' },
                     ],
-                    tableData: [
-                      {
-                        code: 'CHE 101',
-                        title: 'Introduction to Primary Healthcare',
-                        units: 3,
-                        score: `${matchedRow?.courseScores['CHE 101'].total ?? 80}%`,
-                        grade: matchedRow?.courseScores['CHE 101'].grade ?? 'A',
-                        remark: 'PASSED',
-                      },
-                      {
-                        code: 'CHE 102',
-                        title: 'Community Diagnosis & Field Survey',
-                        units: 3,
-                        score: `${matchedRow?.courseScores['CHE 102'].total ?? 68}%`,
-                        grade: matchedRow?.courseScores['CHE 102'].grade ?? 'B',
-                        remark: 'PASSED',
-                      },
-                      {
-                        code: 'CHE 103',
-                        title: 'Environmental Sanitation & Epidemiology',
-                        units: 4,
-                        score: `${matchedRow?.courseScores['CHE 103'].total ?? 72}%`,
-                        grade: matchedRow?.courseScores['CHE 103'].grade ?? 'A',
-                        remark: 'PASSED',
-                      },
-                    ],
+                    tableData: matchedRow
+                      ? Object.entries(matchedRow.courseScores || {}).map(([code, cs]: [string, any]) => {
+                          const courseMeta = (courses || []).find((c) => c.code === code);
+                          return {
+                            code,
+                            title: courseMeta?.title || code,
+                            units: courseMeta?.creditUnits || 3,
+                            score: `${cs?.total ?? 0}%`,
+                            grade: cs?.grade ?? '—',
+                            remark: Number(cs?.total || 0) >= 45 ? 'PASSED' : 'CARRYOVER',
+                          };
+                        })
+                      : [],
                     summaryNoteHtml:
                       '<strong>Grading Scale (4.00 Point System):</strong> A (70–100% = 4.0) &bull; B (60–69% = 3.0) &bull; C (50–59% = 2.0) &bull; D (45–49% = 1.0) &bull; F (0–44% = 0.0). Any alteration or erasure renders this transcript invalid.',
                     stampText: 'SEALED & VERIFIED',
@@ -1289,61 +1275,70 @@ export const AcademicsView: React.FC = () => {
             <p className="text-[11px] text-slate-500">Official Academic Transcript & Statement of Result</p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div>
-              <span className="text-slate-400 block text-[11px]">Student Name:</span>
-              <span className="font-bold text-slate-900">Blessing Adeyemi</span>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[11px]">Matriculation Number:</span>
-              <span className="font-bold text-[#0F7640]">{transcriptMatric}</span>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[11px]">Programme:</span>
-              <span className="font-semibold text-slate-800">Community Health Extension Worker (CHEW)</span>
-            </div>
-            <div>
-              <span className="text-slate-400 block text-[11px]">Graduating Status:</span>
-              <Badge variant="success" size="sm">Passed in Good Standing</Badge>
-            </div>
-          </div>
+          {(() => {
+            const modalRow = broadsheetData.find((b) => b.matricNumber === transcriptMatric);
+            const entries = modalRow ? Object.entries(modalRow.courseScores || {}) : [];
+            return (
+              <>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Student Name:</span>
+                    <span className="font-bold text-slate-900">{modalRow?.studentName || 'No student selected'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Matriculation Number:</span>
+                    <span className="font-bold text-[#0F7640]">{transcriptMatric || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Programme:</span>
+                    <span className="font-semibold text-slate-800">{(modalRow as any)?.programme || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Academic Standing:</span>
+                    <Badge variant={modalRow ? 'success' : 'neutral'} size="sm">
+                      {modalRow?.standing || 'Pending Results'}
+                    </Badge>
+                  </div>
+                </div>
 
-          <div className="border border-slate-200 rounded-[4px] overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                <tr>
-                  <th className="p-2">Code</th>
-                  <th className="p-2">Course Title</th>
-                  <th className="p-2 text-center">Units</th>
-                  <th className="p-2 text-center">Score</th>
-                  <th className="p-2 text-center">Grade</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                <tr>
-                  <td className="p-2 font-bold text-[#0F7640]">CHE 101</td>
-                  <td className="p-2">Introduction to Primary Healthcare</td>
-                  <td className="p-2 text-center">3</td>
-                  <td className="p-2 text-center">80%</td>
-                  <td className="p-2 text-center font-bold text-[#0F7640]">A</td>
-                </tr>
-                <tr>
-                  <td className="p-2 font-bold text-[#0F7640]">CHE 102</td>
-                  <td className="p-2">Community Diagnosis & Field Survey</td>
-                  <td className="p-2 text-center">3</td>
-                  <td className="p-2 text-center">68%</td>
-                  <td className="p-2 text-center font-bold text-[#093322]">B</td>
-                </tr>
-                <tr>
-                  <td className="p-2 font-bold text-[#0F7640]">CHE 103</td>
-                  <td className="p-2">Environmental Sanitation & Epidemiology</td>
-                  <td className="p-2 text-center">4</td>
-                  <td className="p-2 text-center">72%</td>
-                  <td className="p-2 text-center font-bold text-[#0F7640]">A</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                <div className="border border-slate-200 rounded-[4px] overflow-hidden">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                      <tr>
+                        <th className="p-2">Code</th>
+                        <th className="p-2">Course Title</th>
+                        <th className="p-2 text-center">Units</th>
+                        <th className="p-2 text-center">Score</th>
+                        <th className="p-2 text-center">Grade</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {entries.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="p-4 text-center text-slate-500">
+                            No published course scores recorded yet for this student.
+                          </td>
+                        </tr>
+                      ) : (
+                        entries.map(([code, cs]: [string, any]) => {
+                          const courseMeta = (courses || []).find((c) => c.code === code);
+                          return (
+                            <tr key={code}>
+                              <td className="p-2 font-bold text-[#0F7640]">{code}</td>
+                              <td className="p-2">{courseMeta?.title || code}</td>
+                              <td className="p-2 text-center">{courseMeta?.creditUnits || 3}</td>
+                              <td className="p-2 text-center">{cs?.total ?? 0}%</td>
+                              <td className="p-2 text-center font-bold text-[#0F7640]">{cs?.grade ?? '—'}</td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            );
+          })()}
         </div>
       </Modal>
 

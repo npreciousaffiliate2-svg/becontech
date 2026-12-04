@@ -48,9 +48,9 @@ export interface ClassScheduleItem {
   id: string;
   courseCode: string;
   courseTitle: string;
-  departmentCode: 'CHE' | 'MLT' | 'PHT' | 'HIM' | 'EHT' | 'GNS';
+  departmentCode: string;
   departmentName: string;
-  level: '100L' | '200L' | '300L';
+  level: string;
   sessionType: SessionType;
   day: DayOfWeek;
   startTime: string;
@@ -542,17 +542,30 @@ export const TimetableView: React.FC = () => {
   };
 
   /* ─── NEW SCHEDULE FORM STATES ─── */
-  const [newCourseCode, setNewCourseCode] = useState('CHE 204');
-  const [newCourseTitle, setNewCourseTitle] = useState('Reproductive Health & Family Planning');
-  const [newDeptCode, setNewDeptCode] = useState<'CHE' | 'MLT' | 'PHT' | 'HIM' | 'EHT'>('CHE');
-  const [newLevel, setNewLevel] = useState<'100L' | '200L' | '300L'>('200L');
+  const [newCourseCode, setNewCourseCode] = useState('');
+  const [newCourseTitle, setNewCourseTitle] = useState('');
+  const [newDeptCode, setNewDeptCode] = useState('');
+  const [newLevel, setNewLevel] = useState(schoolProfile?.academicLevels?.[0] || '100 Level');
   const [newType, setNewType] = useState<SessionType>('THEORY');
-  const [newDay, setNewDay] = useState<DayOfWeek>('Wednesday');
-  const [newStartTime, setNewStartTime] = useState('14:00');
-  const [newEndTime, setNewEndTime] = useState('16:00');
-  const [newVenueCode, setNewVenueCode] = useState('LT-01');
-  const [newInstructor, setNewInstructor] = useState('Dr. Kehinde Bello');
+  const [newDay, setNewDay] = useState<DayOfWeek>('Monday');
+  const [newStartTime, setNewStartTime] = useState('09:00');
+  const [newEndTime, setNewEndTime] = useState('11:00');
+  const [newVenueCode, setNewVenueCode] = useState('__NEW__');
+  const [newVenueCustomCode, setNewVenueCustomCode] = useState('');
+  const [newVenueCustomName, setNewVenueCustomName] = useState('');
+  const [newInstructor, setNewInstructor] = useState('');
   const [newUnits, setNewUnits] = useState(3);
+
+  const activeDepartments = useMemo(() => (departments || []).filter((d) => !d.isArchived), [departments]);
+  const liveLecturerOptions = useMemo(() => {
+    const activeStaff = (hrStaffMembers || []).filter(
+      (s: any) => s && s.fullName && s.employmentStatus !== 'EXITED'
+    );
+    return activeStaff.map((s: any) => ({
+      value: s.fullName,
+      label: s.departmentName ? `${s.fullName} (${s.departmentName})` : s.fullName,
+    }));
+  }, [hrStaffMembers]);
 
   /* ─── REAL-TIME CLASH DETECTION MATRIX ─── */
   const detectedClashes = useMemo(() => {
@@ -651,14 +664,48 @@ export const TimetableView: React.FC = () => {
       return;
     }
 
-    const selectedVenue = venues.find((v) => v.venueCode === newVenueCode);
-    const venueName = selectedVenue ? selectedVenue.venueName : 'Health Sciences Lecture Theatre 1';
+    let resolvedVenueCode = newVenueCode;
+    let venueName = '';
+    if (newVenueCode === '__NEW__' || !venues.some((v) => v.venueCode === newVenueCode)) {
+      const cleanName = newVenueCustomName.trim();
+      const cleanCode = newVenueCustomCode.trim().toUpperCase() || cleanName.slice(0, 6).toUpperCase().replace(/\s+/g, '-');
+      if (!cleanName) {
+        showToast({
+          type: 'warning',
+          title: 'Venue Required',
+          message: 'Select an existing venue or enter a new venue name.',
+        });
+        return;
+      }
+      resolvedVenueCode = cleanCode || `VEN-${venues.length + 1}`;
+      venueName = cleanName;
+      setVenues((prev) =>
+        prev.some((v) => v.venueCode === resolvedVenueCode)
+          ? prev
+          : [
+              ...prev,
+              {
+                id: `ven-${Date.now()}`,
+                venueCode: resolvedVenueCode,
+                venueName,
+                building: 'Main Campus',
+                capacity: 60,
+                amenities: [],
+                status: 'AVAILABLE',
+                currentClass: '',
+              },
+            ]
+      );
+    } else {
+      const selectedVenue = venues.find((v) => v.venueCode === newVenueCode)!;
+      venueName = selectedVenue.venueName;
+    }
 
     // Conflict check against prospective class
     const conflict = schedules.find(
       (s) =>
         s.day === newDay &&
-        s.venueCode === newVenueCode &&
+        s.venueCode === resolvedVenueCode &&
         s.startTime < newEndTime &&
         newStartTime < s.endTime
     );
@@ -672,32 +719,32 @@ export const TimetableView: React.FC = () => {
       return;
     }
 
+    const matchedDept = activeDepartments.find(
+      (d) => d.code === newDeptCode || d.name === newDeptCode
+    );
+    const resolvedDeptCode = matchedDept?.code || newDeptCode || 'GEN';
+    const resolvedDeptName = matchedDept?.name || newDeptCode || 'General';
+
     const newSch: ClassScheduleItem = {
-      id: `sch-0${schedules.length + 1}`,
+      id: `sch-${Date.now()}`,
       courseCode: newCourseCode.trim(),
       courseTitle: newCourseTitle.trim(),
-      departmentCode: newDeptCode,
-      departmentName:
-        newDeptCode === 'CHE'
-          ? 'Community Health'
-          : newDeptCode === 'MLT'
-          ? 'Medical Laboratory Tech'
-          : newDeptCode === 'PHT'
-          ? 'Pharmacy Technician'
-          : newDeptCode === 'HIM'
-          ? 'Health Information Mgmt'
-          : 'Environmental Health',
+      departmentCode: resolvedDeptCode,
+      departmentName: resolvedDeptName,
       level: newLevel,
       sessionType: newType,
       day: newDay,
       startTime: newStartTime,
       endTime: newEndTime,
-      venueCode: newVenueCode,
+      venueCode: resolvedVenueCode,
       venueName,
-      instructorName: newInstructor,
-      instructorId: 'BCHT/ACAD/001',
+      instructorName: newInstructor || 'Unassigned',
+      instructorId:
+        (hrStaffMembers || []).find((s: any) => s?.fullName === newInstructor)?.staffId ||
+        (hrStaffMembers || []).find((s: any) => s?.fullName === newInstructor)?.id ||
+        '',
       creditUnits: newUnits,
-      enrolledStudents: 65,
+      enrolledStudents: 0,
       clashDetected: false,
     };
 
@@ -1238,11 +1285,7 @@ export const TimetableView: React.FC = () => {
                   onChange={(val) => setDeptFilter(val)}
                   options={[
                     { value: 'ALL', label: 'All Departments' },
-                    { value: 'CHE', label: 'Community Health' },
-                    { value: 'MLT', label: 'Medical Laboratory' },
-                    { value: 'PHT', label: 'Pharmacy Tech' },
-                    { value: 'HIM', label: 'Health Information' },
-                    { value: 'EHT', label: 'Environmental Health' },
+                    ...activeDepartments.map((d) => ({ value: d.code, label: d.name })),
                   ]}
                 />
               </div>
@@ -1532,14 +1575,9 @@ export const TimetableView: React.FC = () => {
               <label className="font-bold text-slate-900 block">Department:</label>
               <Select
                 value={newDeptCode}
-                onChange={(val) => setNewDeptCode(val as any)}
-                options={[
-                  { value: 'CHE', label: 'Community Health' },
-                  { value: 'MLT', label: 'Medical Lab' },
-                  { value: 'PHT', label: 'Pharmacy Tech' },
-                  { value: 'HIM', label: 'Health Info' },
-                  { value: 'EHT', label: 'Env Health' },
-                ]}
+                onChange={(val) => setNewDeptCode(val)}
+                placeholder={activeDepartments.length > 0 ? 'Select department...' : 'Add departments first'}
+                options={activeDepartments.map((d) => ({ value: d.code, label: d.name }))}
               />
             </div>
             <div className="space-y-1.5">
@@ -1609,10 +1647,11 @@ export const TimetableView: React.FC = () => {
                 value={newVenueCode}
                 onChange={(val) => setNewVenueCode(val)}
                 options={[
-                  { value: 'LT-01', label: 'LT-01 — Health Sciences Theatre 1' },
-                  { value: 'LT-02', label: 'LT-02 — Diagnostic Sciences Hall 2' },
-                  { value: 'PH-01', label: 'PH-01 — Pharmacy Tech Hall P1' },
-                  { value: 'AUD-01', label: 'AUD-01 — College Main Auditorium' },
+                  ...venues.map((v) => ({
+                    value: v.venueCode,
+                    label: `${v.venueCode} — ${v.venueName}`,
+                  })),
+                  { value: '__NEW__', label: '+ Create New Venue / Hall' },
                 ]}
               />
             </div>
@@ -1621,15 +1660,36 @@ export const TimetableView: React.FC = () => {
               <Select
                 value={newInstructor}
                 onChange={(val) => setNewInstructor(val)}
-                options={[
-                  { value: 'Dr. Kehinde Bello', label: 'Dr. Kehinde Bello (Community Health)' },
-                  { value: 'Mr. Olumide Adebisi', label: 'Mr. Olumide Adebisi (Med Lab)' },
-                  { value: 'Pharm. Folashade Oladipo', label: 'Pharm. Folashade Oladipo (Pharmacy)' },
-                  { value: 'Mrs. Titilayo Adeleke', label: 'Mrs. Titilayo Adeleke (Health Info)' },
-                ]}
+                placeholder={liveLecturerOptions.length > 0 ? 'Select staff member...' : 'Add staff in Staff & HR first'}
+                options={liveLecturerOptions}
               />
             </div>
           </div>
+
+          {(newVenueCode === '__NEW__' || venues.length === 0) && (
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-800 block">New Venue Name:</label>
+                <input
+                  type="text"
+                  value={newVenueCustomName}
+                  onChange={(e) => setNewVenueCustomName(e.target.value)}
+                  placeholder="e.g. Lecture Hall A"
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold text-slate-800 block">Venue Code (Optional):</label>
+                <input
+                  type="text"
+                  value={newVenueCustomCode}
+                  onChange={(e) => setNewVenueCustomCode(e.target.value)}
+                  placeholder="e.g. LHA-01"
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#0F7640]"
+                />
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200">
             <Button variant="secondary" onClick={() => setIsAddScheduleModalOpen(false)}>

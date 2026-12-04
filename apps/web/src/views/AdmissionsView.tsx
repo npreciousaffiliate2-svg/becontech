@@ -1961,7 +1961,7 @@ export const AdmissionsView: React.FC = () => {
                     `,
                     stampText: `OFFICIAL ${schoolProfile?.institutionAcronym || 'SCH'} SEAL`,
                     signatures: [
-                      { title: 'Mrs. A. Adeleke', subtitle: 'Registrar & Secretary to Academic Board' },
+                      { title: 'Office of the Registrar', subtitle: 'Registrar & Secretary to Academic Board' },
                       { title: 'Head of Institution', subtitle: schoolProfile?.institutionName || 'Office of the Head' },
                     ],
                   });
@@ -2057,7 +2057,7 @@ export const AdmissionsView: React.FC = () => {
             <div className="pt-4 border-t border-slate-200 flex justify-between items-end">
               <div>
                 <div className="w-28 border-b border-slate-400 mb-1" />
-                <p className="font-bold text-slate-900">Mrs. A. Adeleke</p>
+                <p className="font-bold text-slate-900">Office of the Registrar</p>
                 <p className="text-[11px] text-slate-500">Registrar & Secretary to Academic Board</p>
               </div>
               <div className="text-right">

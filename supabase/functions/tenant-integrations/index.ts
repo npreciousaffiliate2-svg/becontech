@@ -71,6 +71,30 @@ Deno.serve(async (req: Request) => {
 
   const action = String(url.searchParams.get('action') || body.action || '').trim().toLowerCase();
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // PUBLIC READ-ONLY: School Departments & Programmes for /apply & /check-admission
+  // Strictly scoped to a single college_id, excludes archived departments, exposes zero private data.
+  // ═══════════════════════════════════════════════════════════════════════════
+  if (action === 'public-departments') {
+    const collegeId = String(body.collegeId || '').trim().toLowerCase();
+    if (!collegeId) {
+      return json(400, { success: false, error: { code: 'MISSING_COLLEGE_ID', message: 'collegeId is required.' } });
+    }
+    const { data: rows, error: deptErr } = await admin
+      .from('operational_records')
+      .select('payload')
+      .eq('college_id', collegeId)
+      .eq('record_kind', 'registry.departments')
+      .order('updated_at', { ascending: true });
+    if (deptErr) {
+      return json(500, { success: false, error: { code: 'DB_ERROR', message: deptErr.message } });
+    }
+    const departments = (rows || [])
+      .map((r: any) => r?.payload)
+      .filter((d: any) => d && typeof d === 'object' && !d.isArchived);
+    return json(200, { success: true, departments });
+  }
+
   // Helper: fetch a specific school's integration row (strictly isolated by college_id)
   async function getSchoolGateway(collegeId: string, gatewayType: string) {
     const { data } = await admin

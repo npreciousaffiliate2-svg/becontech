@@ -303,7 +303,7 @@ export const SupportView: React.FC = () => {
         id: 'faq-04',
         category: 'Hostel Accommodation',
         question: 'How do I complete hostel clearance and collect my room keys?',
-        answer: 'After payment of the hostel accommodation fee, visit the "My Accommodation" tab in the portal to download your official Bed Space Pass. Present this pass alongside your student identity card to the Hall Warden at Florence Nightingale or Sir Alexander Fleming Hall for room check-in and key assignment.',
+        answer: 'After payment of the hostel accommodation fee, visit the "My Accommodation" tab in the portal to download your official Bed Space Pass. Present this pass alongside your student identity card to your Hall Warden at your assigned Hall of Residence for room check-in and key assignment.',
       },
       {
         id: 'faq-05',

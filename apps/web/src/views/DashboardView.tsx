@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext.tsx';
+import { useSharedRecords } from '../lib/sharedRecords.ts';
 import { PERSONA_PROFILES } from '../context/personas.ts';
 import {
   Users,
@@ -42,10 +43,15 @@ export const DashboardView: React.FC = () => {
     ledgerEntries,
     schoolProfile,
     departments,
+    courses,
     candidates,
     updateCandidate,
     recordAudit,
   } = useApp();
+  const [liveStudents] = useSharedRecords<any>('sis.students', []);
+  const [liveHostelAllocations] = useSharedRecords<any>('hostels.allocations', []);
+  const [liveTimetableSlots] = useSharedRecords<any>('timetable.schedules', []);
+  const [liveClinicalPostings] = useSharedRecords<any>('clinical.postings', []);
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [linkedOneIdSession, setLinkedOneIdSession] = useState<{ idNumber?: string } | null>(null);
@@ -544,61 +550,90 @@ export const DashboardView: React.FC = () => {
       );
     }
 
+    const matchedStudentRecord = (liveStudents || []).find(
+      (s: any) =>
+        (s?.email && userEmail && String(s.email).toLowerCase() === userEmail) ||
+        (s?.matricNumber &&
+          currentPersona.matricNumber &&
+          String(s.matricNumber).toLowerCase() === String(currentPersona.matricNumber).toLowerCase())
+    );
+    const studentMatric = matchedStudentRecord?.matricNumber || currentPersona.matricNumber || 'Pending Matric';
+    const studentDept = matchedStudentRecord?.programme || matchedStudentRecord?.department || currentPersona.department || '';
+    const studentLevel = matchedStudentRecord?.level || schoolProfile?.academicLevels?.[0] || '100 Level';
+    const studentLedger = (ledgerEntries || []).filter(
+      (e) =>
+        (e.matricNumber && e.matricNumber.toLowerCase() === studentMatric.toLowerCase()) ||
+        (matchedStudentRecord?.id && e.studentId === matchedStudentRecord.id)
+    );
+    const paidKobo = studentLedger
+      .filter((e) => e.entryType === 'credit')
+      .reduce((acc, e) => acc + Number(e.amountKobo || 0), 0);
+    const debitKobo = studentLedger
+      .filter((e) => e.entryType === 'debit')
+      .reduce((acc, e) => acc + Number(e.amountKobo || 0), 0);
+    const balanceKobo = Math.max(0, debitKobo - paidKobo);
+    const myHostel = (liveHostelAllocations || []).find(
+      (a: any) => a?.matricNo && String(a.matricNo).toLowerCase() === studentMatric.toLowerCase()
+    );
+    const myClinical = (liveClinicalPostings || []).find(
+      (p: any) => p?.matricNo && String(p.matricNo).toLowerCase() === studentMatric.toLowerCase()
+    );
+
     const studentData = {
-      fullName: currentPersona.fullName || 'Blessing Adeyemi',
-      matricNumber: currentPersona.matricNumber || 'CHE/2026/0014',
-      department: currentPersona.department || 'Community Health Extension (CHEW)',
-      level: '200 Level',
+      fullName: matchedStudentRecord?.fullName || currentPersona.fullName || 'Student',
+      matricNumber: studentMatric,
+      department: studentDept,
+      level: studentLevel,
       session: `${schoolProfile?.activeSession || '2026/2027'} ${schoolProfile?.activeSemester || 'First Semester'}`,
-      status: 'Active Trainee (In Good Standing)',
-      cgpa: 3.82,
-      maxGpa: 4.00,
-      classRank: 'Top 5% of Class',
-      unitsCompleted: 34,
+      status: matchedStudentRecord?.status || 'Active Student',
+      cgpa: Number(matchedStudentRecord?.cgpa || 0),
+      maxGpa: 5.0,
+      classRank: matchedStudentRecord?.cgpa ? 'Recorded' : 'Pending Results',
+      unitsCompleted: 0,
       totalUnitsRequired: 72,
-      tuitionTotal: 210000,
-      tuitionPaid: 185000,
-      tuitionBalance: 25000,
-      bursaryStatus: 'PARTIAL_CLEARED',
-      overallAttendance: 88.5,
-      attendanceThreshold: 75.0,
-      attendanceStatus: 'CLEARED',
-      clinicalHospital: 'Assigned Placement Site',
-      clinicalWard: 'Maternal & Child Health / Immunization Clinic',
-      clinicalShift: 'Morning Duty (07:30 – 14:00)',
-      proceduresVerified: 14,
-      proceduresTotal: 20,
-      hostelHall: 'Florence Nightingale Hall (Block B)',
-      hostelRoom: 'Room 104 • Bed A',
-      hostelStatus: 'Keys Issued & Inventory Cleared',
+      tuitionTotal: Math.round(debitKobo / 100),
+      tuitionPaid: Math.round(paidKobo / 100),
+      tuitionBalance: Math.round(balanceKobo / 100),
+      bursaryStatus: balanceKobo === 0 && debitKobo > 0 ? 'CLEARED' : paidKobo > 0 ? 'PARTIAL_CLEARED' : 'PENDING',
+      overallAttendance: Number(matchedStudentRecord?.attendancePct || 0),
+      attendanceThreshold: Number(schoolProfile?.attendanceCutoffPct || 75),
+      attendanceStatus:
+        Number(matchedStudentRecord?.attendancePct || 0) >= Number(schoolProfile?.attendanceCutoffPct || 75)
+          ? 'CLEARED'
+          : 'PENDING',
+      clinicalHospital: myClinical?.siteName || 'Not yet posted',
+      clinicalWard: myClinical?.clinicalUnit || 'No active rotation assigned',
+      clinicalShift: myClinical?.shiftSchedule || '—',
+      proceduresVerified: Number(myClinical?.proceduresLogged || 0),
+      proceduresTotal: Number(myClinical?.proceduresRequired || 0),
+      hostelHall: myHostel?.blockName || 'Not allocated',
+      hostelRoom: myHostel ? `${myHostel.roomCode} • ${myHostel.bedSlot}` : 'No room assigned',
+      hostelStatus: myHostel?.status || 'Not allocated',
     };
 
-    const registeredCourses = [
-      { code: 'CHE 211', title: 'Reproductive Health & Family Planning', units: 3, caScore: 26, attendance: 92, status: 'On Track' },
-      { code: 'CHE 212', title: 'Maternal & Child Nutrition', units: 3, caScore: 24, attendance: 88, status: 'On Track' },
-      { code: 'CHE 213', title: 'Primary Healthcare Practical & Triage', units: 4, caScore: 28, attendance: 95, status: 'Exemplary' },
-      { code: 'CHE 214', title: 'Epidemiology of Communicable Diseases', units: 3, caScore: 22, attendance: 82, status: 'Cleared' },
-      { code: 'CHE 215', title: 'Community Health Mobilization', units: 3, caScore: 25, attendance: 85, status: 'Cleared' },
-    ];
+    const registeredCourses = (courses || [])
+      .filter((c) => !studentLevel || !c.level || c.level === studentLevel)
+      .slice(0, 8)
+      .map((c) => ({
+        code: c.code,
+        title: c.title,
+        units: c.creditUnits || 3,
+        caScore: 0,
+        attendance: 0,
+        status: 'Enrolled',
+      }));
 
-    const todayLectures = [
-      {
-        code: 'CHE 211',
-        title: 'Reproductive Health & Family Planning',
-        time: '10:00 AM – 12:00 PM',
-        venue: 'Lecture Hall 2 (LH-2)',
-        lecturer: 'Mr. Olumide Johnson',
-        status: 'Upcoming',
-      },
-      {
-        code: 'CHE 213',
-        title: 'Primary Healthcare Practical: Resuscitation Drill',
-        time: '02:00 PM – 04:00 PM',
-        venue: 'Clinical Skills Lab B',
-        lecturer: 'Dr. Kehinde Bello',
-        status: 'Scheduled',
-      },
-    ];
+    const todayLectures = (liveTimetableSlots || [])
+      .filter((s: any) => !studentLevel || !s.level || s.level === studentLevel)
+      .slice(0, 5)
+      .map((s: any) => ({
+        code: s.courseCode,
+        title: s.courseTitle,
+        time: `${s.startTime} – ${s.endTime}`,
+        venue: s.venueName || s.venueCode || 'TBA',
+        lecturer: s.instructorName || 'TBA',
+        status: s.day || 'Scheduled',
+      }));
 
     return (
       <div className="flex flex-col gap-6 font-sans">
@@ -1092,10 +1127,22 @@ export const DashboardView: React.FC = () => {
    * 2. LECTURER & FACULTY WORKSPACE DASHBOARD (INSTR)
    * ────────────────────────────────────────────────────────────────────────── */
   if (activeRole === 'INSTR') {
-    const facultyCourses = [
-      { code: 'CHE 211', title: 'Reproductive Health & Family Planning', enrolled: 48, caSubmitted: 48, caTotal: 48, attendanceSessions: 18, nextLecture: 'Today 10:00 AM' },
-      { code: 'CHE 213', title: 'Primary Healthcare Practical: Resuscitation Drill', enrolled: 48, caSubmitted: 24, caTotal: 48, attendanceSessions: 14, nextLecture: 'Today 02:00 PM' },
-    ];
+    const lecturerNameLower = String(currentPersona.fullName || '').trim().toLowerCase();
+    const assignedCourses = (courses || []).filter(
+      (c) => lecturerNameLower && String(c.lecturer || '').trim().toLowerCase() === lecturerNameLower
+    );
+    const facultyCourses = assignedCourses.map((c) => {
+      const nextSlot = (liveTimetableSlots || []).find((s: any) => s?.courseCode === c.code);
+      return {
+        code: c.code,
+        title: c.title,
+        enrolled: (liveStudents || []).filter((st: any) => !c.level || st?.level === c.level).length,
+        caSubmitted: 0,
+        caTotal: 0,
+        attendanceSessions: 0,
+        nextLecture: nextSlot ? `${nextSlot.day} ${nextSlot.startTime}` : 'Not scheduled',
+      };
+    });
 
     return (
       <div className="flex flex-col gap-6 font-sans">

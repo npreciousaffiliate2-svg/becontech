@@ -59,10 +59,17 @@ export interface RoomOccupant {
   phone: string;
 }
 
+export interface HostelHall {
+  id: string;
+  code: string;
+  name: string;
+  gender: HostelGender;
+}
+
 export interface HostelRoom {
   id: string;
   roomCode: string;
-  blockCode: 'FNH' | 'MSH' | 'SAF' | 'AKH';
+  blockCode: string;
   blockName: string;
   gender: HostelGender;
   floor: string;
@@ -82,7 +89,7 @@ export interface BedAllocation {
   gender: HostelGender;
   department: string;
   level: string;
-  blockCode: 'FNH' | 'MSH' | 'SAF' | 'AKH';
+  blockCode: string;
   blockName: string;
   roomCode: string;
   bedSlot: string;
@@ -550,22 +557,43 @@ export const HostelsView: React.FC = () => {
   const [isCheckInModalOpen, setIsCheckInModalOpen] = useState(false);
   const [selectedCheckInCandidate, setSelectedCheckInCandidate] = useState<BedAllocation | null>(null);
 
+  const [savedHalls, setSavedHalls] = useSharedRecords<HostelHall>('hostels.halls', []);
+
+  // Derive live halls from school's saved halls + any existing rooms (zero hardcoded halls)
+  const allHalls = React.useMemo<HostelHall[]>(() => {
+    const map = new Map<string, HostelHall>();
+    savedHalls.forEach((h) => {
+      if (h.code && h.name) map.set(h.code, h);
+    });
+    rooms.forEach((r) => {
+      if (r.blockCode && r.blockName && !map.has(r.blockCode)) {
+        map.set(r.blockCode, {
+          id: `hall-${r.blockCode}`,
+          code: r.blockCode,
+          name: r.blockName,
+          gender: r.gender,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [savedHalls, rooms]);
+
   /* ─── FORM STATES: NEW ALLOCATION ─── */
-  const [newAllocMatric, setNewAllocMatric] = useState('CHE/2026/0142');
-  const [newAllocStudentName, setNewAllocStudentName] = useState('Amina Yusuf');
+  const [newAllocMatric, setNewAllocMatric] = useState('');
+  const [newAllocStudentName, setNewAllocStudentName] = useState('');
   const [newAllocGender, setNewAllocGender] = useState<HostelGender>('FEMALE');
-  const [newAllocProgramme, setNewAllocProgramme] = useState('Community Health Extension Worker (CHEW)');
-  const [newAllocRoomCode, setNewAllocRoomCode] = useState('FNH-102');
-  const [newAllocBedSlot, setNewAllocBedSlot] = useState('Bed D');
-  const [newAllocKeyTag, setNewAllocKeyTag] = useState('KEY-FNH-102-D');
+  const [newAllocProgramme, setNewAllocProgramme] = useState('');
+  const [newAllocRoomCode, setNewAllocRoomCode] = useState('');
+  const [newAllocBedSlot, setNewAllocBedSlot] = useState('Bed A');
+  const [newAllocKeyTag, setNewAllocKeyTag] = useState('');
 
   /* ─── FORM STATES: NEW MAINTENANCE TICKET ─── */
-  const [newMntBlock, setNewMntBlock] = useState('Florence Nightingale Hall');
-  const [newMntRoom, setNewMntRoom] = useState('FNH-101');
+  const [newMntBlock, setNewMntBlock] = useState('');
+  const [newMntRoom, setNewMntRoom] = useState('');
   const [newMntCategory, setNewMntCategory] = useState<'Plumbing' | 'Electrical' | 'Solar Power / Inverter' | 'Structural / Joinery' | 'Water Supply'>('Plumbing');
   const [newMntSeverity, setNewMntSeverity] = useState<MaintenanceSeverity>('NORMAL');
   const [newMntDesc, setNewMntDesc] = useState('');
-  const [newMntArtisan, setNewMntArtisan] = useState('Works Dept - Plumber Alao');
+  const [newMntArtisan, setNewMntArtisan] = useState('');
 
   /* ─── ROOM MANAGEMENT CRUD STATES ─── */
   const [isAddRoomOpen, setIsAddRoomOpen] = useState(false);
@@ -577,28 +605,61 @@ export const HostelsView: React.FC = () => {
 
   const [newRoomForm, setNewRoomForm] = useState({
     roomCode: '',
-    blockCode: 'FNH' as 'FNH' | 'MSH' | 'SAF' | 'AKH',
+    blockCode: '__NEW__',
+    newHallName: '',
+    newHallCode: '',
+    newHallGender: 'FEMALE' as HostelGender,
     floor: 'Ground Floor',
     roomType: 'QUAD_4BED' as RoomType,
     capacity: 4,
-    amenities: '24/7 Solar Inverter, Ensuite Bathroom, Study Carrel',
+    amenities: '',
   });
 
   const handleAddRoom = (e: React.FormEvent) => {
     e.preventDefault();
-    const hallMap = {
-      FNH: { name: 'Florence Nightingale Hall', gender: 'FEMALE' as const },
-      MSH: { name: 'Mary Seacole Hall', gender: 'FEMALE' as const },
-      SAF: { name: 'Sir Alexander Fleming Hall', gender: 'MALE' as const },
-      AKH: { name: 'Aminu Kano Hall', gender: 'MALE' as const },
-    };
-    const hallInfo = hallMap[newRoomForm.blockCode] || hallMap.FNH;
+    let hallCode = newRoomForm.blockCode;
+    let hallName = '';
+    let hallGender: HostelGender = newRoomForm.newHallGender;
+
+    if (hallCode === '__NEW__' || !allHalls.some((h) => h.code === hallCode)) {
+      const cleanHallName = newRoomForm.newHallName.trim();
+      if (!cleanHallName) {
+        showToast({
+          type: 'warning',
+          title: 'Hall Name Required',
+          message: 'Enter a Hall of Residence name for your school.',
+        });
+        return;
+      }
+      hallName = cleanHallName;
+      hallCode =
+        newRoomForm.newHallCode.trim().toUpperCase() ||
+        cleanHallName
+          .split(/\s+/)
+          .map((w) => w[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 4) ||
+        `H${allHalls.length + 1}`;
+      const createdHall: HostelHall = {
+        id: `hall-${Date.now()}`,
+        code: hallCode,
+        name: hallName,
+        gender: hallGender,
+      };
+      setSavedHalls((prev) => (prev.some((h) => h.code === hallCode) ? prev : [...prev, createdHall]));
+    } else {
+      const matched = allHalls.find((h) => h.code === hallCode)!;
+      hallName = matched.name;
+      hallGender = matched.gender;
+    }
+
     const newRoom: HostelRoom = {
       id: `rm-${Date.now()}`,
-      roomCode: newRoomForm.roomCode,
-      blockCode: newRoomForm.blockCode,
-      blockName: hallInfo.name,
-      gender: hallInfo.gender,
+      roomCode: newRoomForm.roomCode.trim(),
+      blockCode: hallCode,
+      blockName: hallName,
+      gender: hallGender,
       floor: newRoomForm.floor,
       roomType: newRoomForm.roomType,
       capacity: Number(newRoomForm.capacity) || 4,
@@ -611,11 +672,14 @@ export const HostelsView: React.FC = () => {
     setIsAddRoomOpen(false);
     setNewRoomForm({
       roomCode: '',
-      blockCode: 'FNH',
+      blockCode: hallCode,
+      newHallName: '',
+      newHallCode: '',
+      newHallGender: 'FEMALE',
       floor: 'Ground Floor',
       roomType: 'QUAD_4BED',
       capacity: 4,
-      amenities: '24/7 Solar Inverter, Ensuite Bathroom, Study Carrel',
+      amenities: '',
     });
     showToast({
       type: 'success',
@@ -1420,10 +1484,10 @@ export const HostelsView: React.FC = () => {
                     onChange={(val) => setHallFilter(val)}
                     options={[
                       { value: 'ALL', label: 'All Residence Halls' },
-                      { value: 'FNH', label: 'Florence Nightingale (Female)' },
-                      { value: 'MSH', label: 'Mary Seacole Hall (Female)' },
-                      { value: 'SAF', label: 'Sir Alexander Fleming (Male)' },
-                      { value: 'AKH', label: 'Aminu Kano Hall (Male)' },
+                      ...allHalls.map((h) => ({
+                        value: h.code,
+                        label: `${h.name} (${h.gender === 'FEMALE' ? 'Female' : 'Male'})`,
+                      })),
                     ]}
                   />
                 </div>
@@ -1477,10 +1541,7 @@ export const HostelsView: React.FC = () => {
                     onChange={(val) => setAllocHallFilter(val)}
                     options={[
                       { value: 'ALL', label: 'All Halls' },
-                      { value: 'FNH', label: 'Florence Nightingale' },
-                      { value: 'MSH', label: 'Mary Seacole Hall' },
-                      { value: 'SAF', label: 'Sir Alexander Fleming' },
-                      { value: 'AKH', label: 'Aminu Kano Hall' },
+                      ...allHalls.map((h) => ({ value: h.code, label: h.name })),
                     ]}
                   />
                 </div>
@@ -1966,13 +2027,13 @@ export const HostelsView: React.FC = () => {
               <label className="font-bold text-slate-900 block">Residence Hall Block:</label>
               <Select
                 value={newMntBlock}
-                onChange={(val) => setNewMntBlock(val)}
-                options={[
-                  { value: 'Florence Nightingale Hall', label: 'Florence Nightingale Hall' },
-                  { value: 'Mary Seacole Hall', label: 'Mary Seacole Hall' },
-                  { value: 'Sir Alexander Fleming Hall', label: 'Sir Alexander Fleming Hall' },
-                  { value: 'Aminu Kano Hall', label: 'Aminu Kano Hall' },
-                ]}
+                onChange={(val) => {
+                  setNewMntBlock(val);
+                  const firstInBlock = rooms.find((r) => r.blockName === val);
+                  if (firstInBlock) setNewMntRoom(firstInBlock.roomCode);
+                }}
+                placeholder={allHalls.length > 0 ? 'Select hall...' : 'Add rooms/halls first'}
+                options={allHalls.map((h) => ({ value: h.name, label: h.name }))}
               />
             </div>
             <div className="space-y-1.5">
@@ -1980,13 +2041,10 @@ export const HostelsView: React.FC = () => {
               <Select
                 value={newMntRoom}
                 onChange={(val) => setNewMntRoom(val)}
-                options={[
-                  { value: 'FNH-101', label: 'FNH-101' },
-                  { value: 'FNH-102', label: 'FNH-102' },
-                  { value: 'MSH-201', label: 'MSH-201' },
-                  { value: 'SAF-101', label: 'SAF-101' },
-                  { value: 'AKH-201', label: 'AKH-201' },
-                ]}
+                placeholder={rooms.length > 0 ? 'Select room...' : 'No rooms created yet'}
+                options={rooms
+                  .filter((r) => !newMntBlock || r.blockName === newMntBlock)
+                  .map((r) => ({ value: r.roomCode, label: `${r.roomCode} — ${r.blockName}` }))}
               />
             </div>
           </div>
@@ -2065,7 +2123,7 @@ export const HostelsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Room Code"
-              placeholder="e.g. FNH-105 or SAF-204"
+              placeholder="e.g. BLK-A-101"
               value={newRoomForm.roomCode}
               onChange={(e) => setNewRoomForm({ ...newRoomForm, roomCode: e.target.value })}
               required
@@ -2073,15 +2131,43 @@ export const HostelsView: React.FC = () => {
             <Select
               label="Hall of Residence"
               options={[
-                { value: 'FNH', label: 'Florence Nightingale Hall (Female)' },
-                { value: 'MSH', label: 'Mary Seacole Hall (Female)' },
-                { value: 'SAF', label: 'Sir Alexander Fleming Hall (Male)' },
-                { value: 'AKH', label: 'Aminu Kano Hall (Male)' },
+                ...allHalls.map((h) => ({
+                  value: h.code,
+                  label: `${h.name} (${h.gender === 'FEMALE' ? 'Female' : 'Male'})`,
+                })),
+                { value: '__NEW__', label: '+ Create New Hall of Residence' },
               ]}
               value={newRoomForm.blockCode}
-              onChange={(val) => setNewRoomForm({ ...newRoomForm, blockCode: val as any })}
+              onChange={(val) => setNewRoomForm({ ...newRoomForm, blockCode: val })}
             />
           </div>
+
+          {(newRoomForm.blockCode === '__NEW__' || allHalls.length === 0) && (
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px] grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Input
+                label="New Hall Name"
+                placeholder="e.g. Unity Female Hall"
+                value={newRoomForm.newHallName}
+                onChange={(e) => setNewRoomForm({ ...newRoomForm, newHallName: e.target.value })}
+                required
+              />
+              <Input
+                label="Hall Code (Optional)"
+                placeholder="e.g. UFH"
+                value={newRoomForm.newHallCode}
+                onChange={(e) => setNewRoomForm({ ...newRoomForm, newHallCode: e.target.value })}
+              />
+              <Select
+                label="Hall Gender"
+                value={newRoomForm.newHallGender}
+                onChange={(val) => setNewRoomForm({ ...newRoomForm, newHallGender: val as HostelGender })}
+                options={[
+                  { value: 'FEMALE', label: 'Female' },
+                  { value: 'MALE', label: 'Male' },
+                ]}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Select

@@ -1655,7 +1655,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loadRecords<AdmissionCandidateItem>('admissions.candidates'),
         loadRecords<{ id: string; url: string }>('registry.avatars'),
       ]);
-      if (remoteDepartments && remoteDepartments.length > 0) setDepartmentsState(remoteDepartments);
+      if (remoteDepartments && remoteDepartments.length > 0) {
+        setDepartmentsState(remoteDepartments);
+      } else {
+        // Public guest fallback (/apply, /check-admission, /portal) via tenant-isolated Edge Function
+        try {
+          const { data: pubRes } = await supabase.functions.invoke('tenant-integrations', {
+            body: { action: 'public-departments', collegeId: resolvedCollegeId },
+          });
+          if (Array.isArray(pubRes?.departments) && pubRes.departments.length > 0) {
+            setDepartmentsState(pubRes.departments as DepartmentItem[]);
+          }
+        } catch (err) {
+          console.warn('[CampusOne] Public departments lookup unavailable:', err);
+        }
+      }
       if (remoteCourses && remoteCourses.length > 0) setCoursesState(remoteCourses);
       if (remoteCandidates && remoteCandidates.length > 0) {
         setCandidatesState((prev) => {

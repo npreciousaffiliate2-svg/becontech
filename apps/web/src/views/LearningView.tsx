@@ -1562,11 +1562,14 @@ export const LearningView: React.FC = () => {
               data={
                 (isStaff
                   ? studentAttempts
-                  : studentAttempts.filter(
-                      (r) =>
-                        r.matricNumber === 'BCHT/2026/0142' ||
-                        r.studentName.toLowerCase().includes('blessing')
-                    )
+                  : studentAttempts.filter((r) => {
+                      const myMatric = String(persona?.matricNumber || '').trim().toLowerCase();
+                      const myName = String(persona?.fullName || '').trim().toLowerCase();
+                      return (
+                        (myMatric && String(r.matricNumber || '').trim().toLowerCase() === myMatric) ||
+                        (myName && String(r.studentName || '').trim().toLowerCase() === myName)
+                      );
+                    })
                 ).filter((r) => {
                   if (resultSearchQuery.trim()) {
                     const s = resultSearchQuery.toLowerCase();
