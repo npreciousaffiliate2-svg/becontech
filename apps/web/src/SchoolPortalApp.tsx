@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ToastProvider } from '@campusone/ui';
 import { AppProvider } from './context/AppContext.tsx';
@@ -33,11 +33,60 @@ const AdmissionStatusView = lazyWithRetry(() => import('./views/AdmissionStatusV
 const PortalHomeView = lazyWithRetry(() => import('./views/PortalHomeView.tsx').then((m) => ({ default: m.PortalHomeView })));
 const ApplyView = lazyWithRetry(() => import('./views/ApplyView.tsx').then((m) => ({ default: m.ApplyView })));
 
+const CORE_PREFETCHERS = [
+  () => import('./views/DashboardView.tsx'),
+  () => import('./views/DepartmentsView.tsx'),
+  () => import('./views/AdmissionsView.tsx'),
+  () => import('./views/StudentsView.tsx'),
+  () => import('./views/BursaryView.tsx'),
+  () => import('./views/StaffView.tsx'),
+  () => import('./views/AcademicsView.tsx'),
+  () => import('./views/AdminView.tsx'),
+  () => import('./views/AttendanceView.tsx'),
+  () => import('./views/LearningView.tsx'),
+  () => import('./views/TimetableView.tsx'),
+  () => import('./views/CommunicationsView.tsx'),
+];
+
 const SchoolPortalApp: React.FC = () => {
+  // Warm browser module cache during idle time after initial paint so sidebar clicks open instantaneously
+  useEffect(() => {
+    let cancelled = false;
+    const warmChunks = () => {
+      if (cancelled) return;
+      CORE_PREFETCHERS.forEach((load, idx) => {
+        window.setTimeout(() => {
+          if (!cancelled) {
+            load().catch(() => {});
+          }
+        }, idx * 120);
+      });
+    };
+
+    const idleApi = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof idleApi.requestIdleCallback === 'function') {
+      const idleId = idleApi.requestIdleCallback(warmChunks, { timeout: 2000 });
+      return () => {
+        cancelled = true;
+        idleApi.cancelIdleCallback?.(idleId);
+      };
+    }
+
+    const timerId = window.setTimeout(warmChunks, 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, []);
+
   return (
     <ToastProvider>
       <AppProvider>
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <BrowserRouter future={{ v7_relativeSplatPath: true }}>
           <Suspense fallback={<RouteSkeleton />}>
             <Routes>
               {/* Public Portal, Auth & Legal Routes */}

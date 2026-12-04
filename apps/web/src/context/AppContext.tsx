@@ -1700,14 +1700,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
 
-      // Immediately restore cached role if available so reloads never flicker or drop session
+      // Immediately restore cached role if available so reloads never flicker or block on network
       let cachedRole: RoleCode | null = null;
       try {
         const stored = localStorage.getItem('campusone_auth_role') as RoleCode | null;
         if (stored) cachedRole = stored;
       } catch {}
+      const requestedSchoolParam =
+        typeof window !== 'undefined'
+          ? (new URLSearchParams(window.location.search).get('school') || '').trim().toLowerCase()
+          : '';
       if (cachedRole) {
         setAuthenticatedRole(cachedRole);
+        // Unblock shell render immediately for returning sessions while verifying profile in the background
+        if (!requestedSchoolParam) {
+          window.clearTimeout(safetyTimer);
+          setAuthReady(true);
+        }
       }
 
       try {
@@ -1780,9 +1789,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (active) setAuthReady(true);
     };
 
+    let initialHandled = false;
     supabase.auth
       .getSession()
-      .then(({ data }) => resolveSessionRole(data.session))
+      .then(({ data }) => {
+        if (initialHandled) return;
+        initialHandled = true;
+        return resolveSessionRole(data.session);
+      })
       .catch(() => {
         if (active) {
           window.clearTimeout(safetyTimer);
@@ -1800,7 +1814,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           localStorage.removeItem('campusone_auth_role');
         } catch {}
         setAuthReady(true);
-      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+      } else if (event === 'INITIAL_SESSION') {
+        if (initialHandled) return;
+        initialHandled = true;
+        void resolveSessionRole(supaSession);
+      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
         void resolveSessionRole(supaSession);
       }
     });

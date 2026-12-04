@@ -2,13 +2,16 @@ import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar.tsx';
 import { Topbar } from './Topbar.tsx';
-import { PortalHomeView } from '../../views/PortalHomeView.tsx';
 import { useApp } from '../../context/AppContext.tsx';
 import { useToast } from '@campusone/ui';
 import { SAVE_ERROR_EVENT } from '../../lib/sharedRecords.ts';
-import { RouteSkeleton } from '../../lib/lazyChunk.tsx';
+import { lazyWithRetry, RouteSkeleton } from '../../lib/lazyChunk.tsx';
 import { supabase } from '../../lib/supabase.ts';
 import { ShieldAlert, LogOut, Wrench, RefreshCw, Clock, Phone, Mail, Megaphone, X } from 'lucide-react';
+
+const PortalHomeView = lazyWithRetry(() =>
+  import('../../views/PortalHomeView.tsx').then((m) => ({ default: m.PortalHomeView }))
+);
 
 export const AppLayout: React.FC = () => {
   const location = useLocation();
@@ -199,12 +202,16 @@ export const AppLayout: React.FC = () => {
   }, [isAuthenticated, schoolProfile?.sessionTimeoutMins]);
 
   if (!authReady) {
-    return <div className="min-h-screen bg-slate-50" />;
+    return <RouteSkeleton />;
   }
 
   if (!isAuthenticated) {
     if (location.pathname === '/') {
-      return <PortalHomeView />;
+      return (
+        <Suspense fallback={<RouteSkeleton />}>
+          <PortalHomeView />
+        </Suspense>
+      );
     }
     return <Navigate to="/login" replace />;
   }
@@ -477,7 +484,7 @@ export const AppLayout: React.FC = () => {
               )}
             </div>
           ) : (
-            <Suspense fallback={<RouteSkeleton />}>
+            <Suspense key={location.pathname.split('/')[1] || 'dashboard'} fallback={<RouteSkeleton />}>
               <Outlet />
             </Suspense>
           )}

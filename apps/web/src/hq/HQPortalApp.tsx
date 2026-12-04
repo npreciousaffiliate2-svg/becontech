@@ -985,7 +985,7 @@ const HQShell: React.FC = () => {
 
 export const HQPortalApp: React.FC = () => (
   <ToastProvider>
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <BrowserRouter future={{ v7_relativeSplatPath: true }}>
       <HQShell />
     </BrowserRouter>
   </ToastProvider>
