@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
-import { useSharedRecords } from '../lib/sharedRecords.ts';
 import {
   Card,
   Button,
@@ -168,86 +167,184 @@ export const AdminView: React.FC = () => {
     setEditSchoolForm(schoolProfile);
   }, [schoolProfile]);
 
-  /* ─── DATA: ROLES & PERMISSIONS ─── */
-  const [roles, setRoles] = useSharedRecords<UserRoleItem>('admin.roles', [
-    {
-      id: 'rol-01',
-      roleCode: 'SUPER_ADMIN',
-      roleTitle: 'College Provost & Chief Executive',
-      description: 'College leadership, school activity records, and academic oversight.',
-      assignedUsersCount: 1,
-      accessTier: 'SYSTEM_SUPER_ADMIN',
-      permissionsCount: 48,
-      keyPermissions: ['audit:read_all', 'system:manage', 'broadsheet:publish', 'payroll:authorize', 'fees:configure'],
-      isSystemImmutable: true,
-    },
-    {
-      id: 'rol-02',
-      roleCode: 'REGISTRAR',
-      roleTitle: 'Registrar & Academic Secretary',
-      description: 'Admissions management, matriculation registers, academic calendars, and official circulars.',
-      assignedUsersCount: 2,
-      accessTier: 'EXECUTIVE_ADMIN',
-      permissionsCount: 36,
-      keyPermissions: ['admissions:approve', 'matric:assign', 'notices:publish', 'records:verify', 'transcripts:issue'],
-      isSystemImmutable: true,
-    },
-    {
-      id: 'rol-03',
-      roleCode: 'BURSAR',
-      roleTitle: 'College Bursar & Finance Officer',
-      description: 'Double-entry master fee ledger, Paystack/Remita reconciliation, receipts, and staff CONPCASS payroll.',
-      assignedUsersCount: 3,
-      accessTier: 'FINANCE_BURSARY',
-      permissionsCount: 32,
-      keyPermissions: ['fin:write', 'bursary:reconcile', 'payroll:execute', 'receipts:issue', 'refunds:approve'],
-      isSystemImmutable: true,
-    },
-    {
-      id: 'rol-04',
-      roleCode: 'HOD_DEAN',
-      roleTitle: 'Head of Academic Department (HOD)',
-      description: 'Departmental faculty assignment, course curriculum, clinical posting schedules, and CA score approvals.',
-      assignedUsersCount: 5,
-      accessTier: 'ACADEMIC_FACULTY',
-      permissionsCount: 24,
-      keyPermissions: ['scores:approve', 'postings:allocate', 'timetable:edit', 'faculty:assign', 'dossier:read'],
-      isSystemImmutable: false,
-    },
-    {
-      id: 'rol-05',
-      roleCode: 'EXAMS_OFFICER',
-      roleTitle: 'College Examination Officer',
-      description: 'Examination docket clearances, CBT practice test management, broadsheet generation, and grade locking.',
-      assignedUsersCount: 2,
-      accessTier: 'EXECUTIVE_ADMIN',
-      permissionsCount: 28,
-      keyPermissions: ['exams:clear', 'dockets:issue', 'grades:lock', 'broadsheet:generate', 'cbt:manage'],
-      isSystemImmutable: true,
-    },
-    {
-      id: 'rol-06',
-      roleCode: 'LECTURER_PRECEPTOR',
-      roleTitle: 'Lecturer & Clinical Preceptor',
-      description: 'Lecture attendance register, CA continuous assessment entry, and hospital clinical rotation logs.',
-      assignedUsersCount: 44,
-      accessTier: 'ACADEMIC_FACULTY',
-      permissionsCount: 16,
-      keyPermissions: ['attendance:mark', 'scores:input', 'postings:evaluate', 'lms:upload', 'curriculum:read'],
-      isSystemImmutable: false,
-    },
-    {
-      id: 'rol-07',
-      roleCode: 'HALL_WARDEN',
-      roleTitle: 'Hall Warden & Matron',
-      description: 'Hostel room inventory, bed space verification, student check-in register, and defect repair reporting.',
-      assignedUsersCount: 4,
-      accessTier: 'EXECUTIVE_ADMIN',
-      permissionsCount: 18,
-      keyPermissions: ['hostels:allocate', 'keys:issue', 'checkin:verify', 'maintenance:report', 'assets:audit'],
-      isSystemImmutable: false,
-    },
-  ]);
+  /* ─── DATA: LIVE PLATFORM RBAC ROLES & ASSIGNED USER COUNTS ─── */
+  const [roleUserCounts, setRoleUserCounts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    let active = true;
+    const loadRoleCounts = async () => {
+      try {
+        const { data } = await supabase
+          .from('profiles')
+          .select('role, status')
+          .eq('college_id', activeCollegeId);
+        if (!active || !Array.isArray(data)) return;
+        const counts: Record<string, number> = {};
+        data.forEach((row: any) => {
+          const st = String(row?.status || 'ACTIVE').toUpperCase();
+          if (st === 'SUSPENDED' || st === 'EXITED') return;
+          const r = String(row?.role || '').toUpperCase();
+          if (r) counts[r] = (counts[r] || 0) + 1;
+        });
+        setRoleUserCounts(counts);
+      } catch {
+        // Non-blocking
+      }
+    };
+    void loadRoleCounts();
+    return () => {
+      active = false;
+    };
+  }, [activeCollegeId]);
+
+  const roles: UserRoleItem[] = React.useMemo(
+    () => [
+      {
+        id: 'rol-sadmin',
+        roleCode: 'SADMIN',
+        roleTitle: 'Super Administrator',
+        description: 'Full institutional governance, user provisioning, payment/email gateways, audit logs, and impersonation.',
+        assignedUsersCount: roleUserCounts['SADMIN'] || 0,
+        accessTier: 'SYSTEM_SUPER_ADMIN',
+        permissionsCount: 48,
+        keyPermissions: ['system:manage', 'users:provision', 'audit:read_all', 'gateways:configure', 'impersonate:any'],
+        isSystemImmutable: true,
+      },
+      {
+        id: 'rol-provost',
+        roleCode: 'PROVOST',
+        roleTitle: 'Provost / Principal / Rector',
+        description: 'Executive institutional leadership, final broadsheet ratification, payroll approval, and oversight.',
+        assignedUsersCount: roleUserCounts['PROVOST'] || 0,
+        accessTier: 'EXECUTIVE_ADMIN',
+        permissionsCount: 42,
+        keyPermissions: ['audit:read_all', 'broadsheet:ratify', 'payroll:approve', 'admissions:approve', 'users:provision'],
+        isSystemImmutable: true,
+      },
+      {
+        id: 'rol-registrar',
+        roleCode: 'REGISTRAR',
+        roleTitle: 'Registrar & Academic Secretary',
+        description: 'Admissions approval, matriculation registers, academic calendars, transcripts, and official circulars.',
+        assignedUsersCount: roleUserCounts['REGISTRAR'] || 0,
+        accessTier: 'EXECUTIVE_ADMIN',
+        permissionsCount: 36,
+        keyPermissions: ['admissions:approve', 'matric:assign', 'notices:publish', 'transcripts:issue', 'users:provision'],
+        isSystemImmutable: true,
+      },
+      {
+        id: 'rol-bursar',
+        roleCode: 'BURSAR',
+        roleTitle: 'Bursar / Finance Officer',
+        description: 'Master fee ledger, Paystack/Flutterwave reconciliation, receipts, debtor notices, and staff payroll.',
+        assignedUsersCount: roleUserCounts['BURSAR'] || 0,
+        accessTier: 'FINANCE_BURSARY',
+        permissionsCount: 32,
+        keyPermissions: ['fin:write', 'bursary:reconcile', 'payroll:execute', 'receipts:issue', 'fees:configure'],
+        isSystemImmutable: true,
+      },
+      {
+        id: 'rol-admoff',
+        roleCode: 'ADMOFF',
+        roleTitle: 'Admissions Officer',
+        description: 'Applicant screening, O-Level verification, entrance CBT management, and admission offer issuance.',
+        assignedUsersCount: roleUserCounts['ADMOFF'] || 0,
+        accessTier: 'EXECUTIVE_ADMIN',
+        permissionsCount: 24,
+        keyPermissions: ['admissions:screen', 'cbt:manage', 'offers:issue', 'walkin:register'],
+        isSystemImmutable: false,
+      },
+      {
+        id: 'rol-hod',
+        roleCode: 'HOD',
+        roleTitle: 'Head of Department (HOD)',
+        description: 'Departmental faculty oversight, course curriculum, timetable scheduling, and CA/exam score endorsement.',
+        assignedUsersCount: roleUserCounts['HOD'] || 0,
+        accessTier: 'ACADEMIC_FACULTY',
+        permissionsCount: 26,
+        keyPermissions: ['scores:approve', 'courses:manage', 'timetable:edit', 'attendance:review', 'faculty:view'],
+        isSystemImmutable: false,
+      },
+      {
+        id: 'rol-examoff',
+        roleCode: 'EXAMOFF',
+        roleTitle: 'Examination Officer',
+        description: 'Examination dockets, attendance clearance verification, broadsheet compilation, and grade locking.',
+        assignedUsersCount: roleUserCounts['EXAMOFF'] || 0,
+        accessTier: 'EXECUTIVE_ADMIN',
+        permissionsCount: 28,
+        keyPermissions: ['exams:clear', 'dockets:issue', 'grades:lock', 'broadsheet:publish', 'cbt:manage'],
+        isSystemImmutable: true,
+      },
+      {
+        id: 'rol-lect',
+        roleCode: 'LECT',
+        roleTitle: 'Lecturer / Academic Faculty',
+        description: 'Daily class attendance register, CA & exam score entry, LMS course materials, and CBT practice tests.',
+        assignedUsersCount: roleUserCounts['LECT'] || 0,
+        accessTier: 'ACADEMIC_FACULTY',
+        permissionsCount: 16,
+        keyPermissions: ['attendance:mark', 'scores:input', 'lms:upload', 'cbt:author', 'curriculum:read'],
+        isSystemImmutable: false,
+      },
+      {
+        id: 'rol-clinic',
+        roleCode: 'CLINIC',
+        roleTitle: 'Clinical / SIWES Coordinator',
+        description: 'Partner hospital/SIWES site directory, trainee rotation allocations, and clinical logbook verification.',
+        assignedUsersCount: roleUserCounts['CLINIC'] || 0,
+        accessTier: 'ACADEMIC_FACULTY',
+        permissionsCount: 18,
+        keyPermissions: ['postings:allocate', 'sites:manage', 'logbook:verify', 'clearance:issue'],
+        isSystemImmutable: false,
+      },
+      {
+        id: 'rol-ict',
+        roleCode: 'ICT',
+        roleTitle: 'ICT Administrator',
+        description: 'Portal support desk, system configuration assistance, CBT infrastructure, and user account troubleshooting.',
+        assignedUsersCount: roleUserCounts['ICT'] || 0,
+        accessTier: 'EXECUTIVE_ADMIN',
+        permissionsCount: 22,
+        keyPermissions: ['support:manage', 'cbt:monitor', 'portal:configure', 'audit:read'],
+        isSystemImmutable: false,
+      },
+      {
+        id: 'rol-lib',
+        roleCode: 'LIB',
+        roleTitle: 'Librarian / Resources Officer',
+        description: 'Digital learning materials repository, reading lists, and academic resource access.',
+        assignedUsersCount: roleUserCounts['LIB'] || 0,
+        accessTier: 'ACADEMIC_FACULTY',
+        permissionsCount: 12,
+        keyPermissions: ['lms:upload', 'materials:publish', 'catalogue:manage'],
+        isSystemImmutable: false,
+      },
+      {
+        id: 'rol-stu',
+        roleCode: 'STU',
+        roleTitle: 'Student / Admission Applicant',
+        description: 'Self-service student & applicant portal: fee payments, receipts, results, attendance, LMS, and UseOneID.',
+        assignedUsersCount: roleUserCounts['STU'] || 0,
+        accessTier: 'ACADEMIC_FACULTY',
+        permissionsCount: 10,
+        keyPermissions: ['profile:self', 'fees:pay_own', 'results:read_own', 'lms:access', 'cbt:take'],
+        isSystemImmutable: true,
+      },
+      {
+        id: 'rol-spon',
+        roleCode: 'SPON',
+        roleTitle: 'Parent / Sponsor',
+        description: 'Read-only access to ward fee invoices, payment receipts, attendance standing, and published results.',
+        assignedUsersCount: roleUserCounts['SPON'] || 0,
+        accessTier: 'FINANCE_BURSARY',
+        permissionsCount: 6,
+        keyPermissions: ['fees:pay_ward', 'receipts:read_ward', 'results:read_ward'],
+        isSystemImmutable: true,
+      },
+    ],
+    [roleUserCounts]
+  );
 
   /* ─── DATA: LIVE INTEGRATION GATEWAYS (HYDRATED FROM SUPABASE) ─── */
   const [gatewaySettings, setGatewaySettings] = useState<IntegrationGatewaySetting[]>([
@@ -876,7 +973,7 @@ export const AdminView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              7 Roles
+              {roles.length} Roles
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#0F7640] font-semibold">Configured</span>

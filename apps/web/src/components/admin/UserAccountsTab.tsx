@@ -53,7 +53,7 @@ export const UserAccountsTab: React.FC = () => {
     fullName: '',
     email: '',
     password: '',
-    role: 'LECT',
+    role: 'ICT',
     departmentCode: '',
     matricNumber: '',
     phone: '',
@@ -495,6 +495,9 @@ export const UserAccountsTab: React.FC = () => {
         size="lg"
       >
         <form onSubmit={handleCreateUser} className="space-y-4">
+          <div className="p-3 rounded-[4px] bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+            <strong className="text-slate-900">When to use this form:</strong> Use this for standalone <strong>Admin, ICT, or Parent/Sponsor</strong> accounts, or to issue a portal login for an already-registered user. To onboard new staff with payroll &amp; department records, use <strong>Staff &amp; HR</strong>; to enroll a new student, use <strong>Students</strong>.
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Full Name"
