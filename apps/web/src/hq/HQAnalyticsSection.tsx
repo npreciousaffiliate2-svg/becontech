@@ -1234,6 +1234,7 @@ export const HQAnalyticsSection: React.FC<HQAnalyticsSectionProps> = ({
                         <button
                           key={m.key}
                           type="button"
+                          onClick={() => setHoveredTrendIdx(idx)}
                           onMouseEnter={() => setHoveredTrendIdx(idx)}
                           onMouseLeave={() => setHoveredTrendIdx(null)}
                           className={`text-[11px] font-medium text-center transition-colors cursor-pointer ${

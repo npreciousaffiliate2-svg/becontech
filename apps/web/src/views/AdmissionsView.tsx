@@ -39,8 +39,10 @@ import {
   ShieldCheck,
   ShieldAlert,
   Fingerprint,
+  Upload,
 } from 'lucide-react';
 import { escapeHtml, exportToCsv, printInstitutionalDocument, requestDocumentDigitalSeal } from '../utils/documentExport.ts';
+import { optimizeImage } from '../utils/imageOptimizer.ts';
 import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/common/PersonAvatar.tsx';
 import { StateLgaSelect } from '../components/common/StateLgaSelect.tsx';
 import { UseOneIDLookup, UseOneIDButton } from '../components/ui/index.ts';
@@ -313,10 +315,71 @@ export const AdmissionsView: React.FC = () => {
     chemistryGrade: 'C4',
     physicsGrade: 'C5',
     avatarUrl: '',
+    olevelDocumentUrl: '',
+    olevelDocumentName: '',
     oneIdNumber: '',
     oneIdVerified: false,
     nin: '',
   });
+  const [isUploadingWalkinResult, setIsUploadingWalkinResult] = useState(false);
+  const walkinResultFileRef = React.useRef<HTMLInputElement>(null);
+
+  const handleWalkinResultUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    const isImage = file.type.startsWith('image/');
+    if (!isPdf && !isImage) {
+      showToast({
+        type: 'warning',
+        title: 'Unsupported File Type',
+        message: 'Upload the exam result slip as PDF, JPG, PNG, or WebP.',
+      });
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      showToast({
+        type: 'warning',
+        title: 'File Too Large',
+        message: 'Result file must be 4 MB or smaller.',
+      });
+      return;
+    }
+    setIsUploadingWalkinResult(true);
+    try {
+      let dataUrl = '';
+      if (isImage) {
+        const optimized = await optimizeImage(file, { maxWidth: 1400, maxHeight: 1400, quality: 0.85 });
+        dataUrl = optimized.dataUrl;
+      } else {
+        dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Could not read PDF file.'));
+          reader.readAsDataURL(file);
+        });
+      }
+      setNewAppForm((prev) => ({
+        ...prev,
+        olevelDocumentUrl: dataUrl,
+        olevelDocumentName: file.name,
+      }));
+      showToast({
+        type: 'success',
+        title: 'Exam Result Attached',
+        message: `${file.name} attached to this candidate's application.`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Upload Failed',
+        message: err?.message || 'Could not process the result file.',
+      });
+    } finally {
+      setIsUploadingWalkinResult(false);
+    }
+  };
 
   // Master candidates registry is loaded from central AppContext
 
@@ -425,6 +488,8 @@ export const AdmissionsView: React.FC = () => {
       applicationFeeRef: `PAY-APP-${Date.now().toString().slice(-6)}`,
       acceptanceFeePaid: false,
       avatarUrl: newAppForm.avatarUrl || undefined,
+      olevelDocumentUrl: newAppForm.olevelDocumentUrl || undefined,
+      olevelDocumentName: newAppForm.olevelDocumentName || undefined,
       oneIdNumber: newAppForm.oneIdNumber || undefined,
       oneIdVerified: newAppForm.oneIdVerified,
       nin: newAppForm.nin || undefined,
@@ -1761,6 +1826,53 @@ export const AdmissionsView: React.FC = () => {
                 onChange={(val) => setNewAppForm({ ...newAppForm, physicsGrade: val })}
                 options={['A1', 'B2', 'B3', 'C4', 'C5', 'C6', 'D7', 'E8', 'F9'].map((g) => ({ value: g, label: g }))}
               />
+            </div>
+            <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="w-4 h-4 text-[#0F7640] shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-slate-800 truncate">
+                    {newAppForm.olevelDocumentName || 'Upload Exam Result Slip / Statement of Result (Optional)'}
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    {newAppForm.olevelDocumentUrl
+                      ? 'Attached to candidate dossier — will be stored with their admission record.'
+                      : 'Accepted formats: PDF, JPG, PNG, WebP (Max 4 MB)'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <input
+                  ref={walkinResultFileRef}
+                  type="file"
+                  accept=".pdf,image/jpeg,image/png,image/webp"
+                  onChange={handleWalkinResultUpload}
+                  className="hidden"
+                />
+                {newAppForm.olevelDocumentUrl && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="text-red-600 hover:bg-red-50"
+                    onClick={() =>
+                      setNewAppForm((prev) => ({ ...prev, olevelDocumentUrl: '', olevelDocumentName: '' }))
+                    }
+                  >
+                    Remove
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  isLoading={isUploadingWalkinResult}
+                  leftIcon={<Upload className="w-3.5 h-3.5" />}
+                  onClick={() => walkinResultFileRef.current?.click()}
+                >
+                  {newAppForm.olevelDocumentUrl ? 'Replace Result' : 'Upload Result'}
+                </Button>
+              </div>
             </div>
           </div>
 

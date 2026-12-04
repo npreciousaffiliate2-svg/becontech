@@ -315,6 +315,7 @@ export const ApplyView: React.FC = () => {
     if (data.fullName) setFullName(data.fullName);
     if (data.email) setRegEmail(data.email);
     if (data.phone) setPhone(data.phone);
+    if (data.address) setHomeAddress(data.address);
     if (data.stateOfOrigin) setStateOfOrigin(data.stateOfOrigin);
     if (data.lga) setLga(data.lga);
     if (data.avatarUrl) setAvatarUrl(data.avatarUrl);
