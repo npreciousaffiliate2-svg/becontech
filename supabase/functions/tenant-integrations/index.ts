@@ -370,28 +370,55 @@ Deno.serve(async (req: Request) => {
     return json(200, matched || { found: false });
   }
 
-  // 4. PER-SCHOOL EMAIL DISPATCH (Resend API using that school's own key & sender)
+  // 4. PER-SCHOOL EMAIL DISPATCH (School's own Resend key OR HQ Master Resend fallback with school branding)
   if (action === 'dispatch-email') {
     const actor = await verifySchoolStaffAuth();
     if (!actor || actor.role === 'STU' || actor.role === 'SPON') {
       return json(403, { success: false, error: { code: 'FORBIDDEN', message: 'Staff authorization required.' } });
     }
-    const to = Array.isArray(body.to) ? body.to : [String(body.to || '').trim()].filter(Boolean);
+    const to = Array.isArray(body.to)
+      ? body.to.map((e: unknown) => String(e || '').trim().toLowerCase()).filter((e: string) => e.includes('@'))
+      : [String(body.to || '').trim().toLowerCase()].filter((e: string) => e.includes('@'));
     const subject = String(body.subject || '').trim();
     const html = String(body.html || body.text || '').trim();
     if (!to.length || !subject || !html) {
       return json(400, { success: false, error: { code: 'PARAMS_REQUIRED', message: 'to, subject, and html/text are required.' } });
     }
 
+    const brand = await getSchoolBranding(actor.collegeId);
     const gw = await getSchoolGateway(actor.collegeId, 'email_resend');
-    const apiKey = String(gw?.secret_key || '').trim();
-    const fromEmail = String(gw?.sender_email || '').trim();
-    const fromName = String(gw?.sender_name || actor.collegeId.toUpperCase()).trim();
-    if (!gw?.is_enabled || !apiKey || !fromEmail) {
-      return json(503, {
-        success: false,
-        error: { code: 'EMAIL_GATEWAY_NOT_CONFIGURED', message: `Email gateway is not configured for ${actor.collegeId}.` },
-      });
+    const schoolApiKey = gw?.is_enabled ? String(gw?.secret_key || '').trim() : '';
+
+    let apiKey = schoolApiKey;
+    let fromHeader = '';
+    let replyTo: string | undefined;
+
+    if (apiKey && String(gw?.sender_email || '').trim()) {
+      const fromEmail = String(gw.sender_email).trim();
+      const fromName = String(gw.sender_name || brand.institutionName || actor.collegeId.toUpperCase()).trim();
+      fromHeader = `${fromName} <${fromEmail}>`;
+      replyTo = brand.officialEmail || fromEmail;
+    } else {
+      const platformGw = await getPlatformResendGateway();
+      if (!platformGw) {
+        return json(503, {
+          success: false,
+          error: { code: 'EMAIL_GATEWAY_NOT_CONFIGURED', message: `Email gateway is not configured for ${actor.collegeId}.` },
+        });
+      }
+      apiKey = platformGw.apiKey;
+      fromHeader = `${brand.institutionName} <${platformGw.senderEmail}>`;
+      replyTo = brand.officialEmail || undefined;
+    }
+
+    const payload: Record<string, unknown> = {
+      from: fromHeader,
+      to,
+      subject,
+      html,
+    };
+    if (replyTo && replyTo.includes('@')) {
+      payload.reply_to = replyTo;
     }
 
     const sendRes = await fetch('https://api.resend.com/emails', {
@@ -400,20 +427,15 @@ Deno.serve(async (req: Request) => {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        from: `${fromName} <${fromEmail}>`,
-        to,
-        subject,
-        html,
-      }),
+      body: JSON.stringify(payload),
     });
     const sendJson = await sendRes.json();
     if (!sendRes.ok) {
-      await logIntegrationEvent(actor.collegeId, 'email_resend', 'email.send', 'FAILED', to.join(', '), sendJson?.message || 'Rejected');
+      await logIntegrationEvent(actor.collegeId, 'email_resend', 'email.broadcast', 'FAILED', to.slice(0, 5).join(', '), sendJson?.message || 'Rejected');
       return json(502, { success: false, error: { code: 'EMAIL_PROVIDER_ERROR', message: sendJson?.message || 'Resend rejected email.' } });
     }
-    await logIntegrationEvent(actor.collegeId, 'email_resend', 'email.send', 'SUCCESS', to.join(', '));
-    return json(200, { success: true, data: { id: sendJson.id, collegeId: actor.collegeId } });
+    await logIntegrationEvent(actor.collegeId, 'email_resend', 'email.broadcast', 'SUCCESS', `${to.length} recipient(s)`);
+    return json(200, { success: true, data: { id: sendJson.id, sentCount: to.length, collegeId: actor.collegeId } });
   }
 
   // 5. PER-SCHOOL SMS DISPATCH (Termii API using that school's own key & sender ID)

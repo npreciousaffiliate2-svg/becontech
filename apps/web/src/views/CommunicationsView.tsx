@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
+import { supabase } from '../lib/supabase.ts';
 import {
   Card,
   Button,
@@ -44,15 +45,7 @@ import { escapeHtml, printInstitutionalDocument } from '../utils/documentExport.
 
 /* ─── TYPE DEFINITIONS ─── */
 export type ChannelType = 'SMS_AND_INAPP' | 'SMS_ONLY' | 'EMAIL_ONLY' | 'INAPP_ONLY';
-export type AudienceType =
-  | 'ALL_STUDENTS'
-  | 'CHEW_200L'
-  | 'MLT_200L'
-  | 'PHT_200L'
-  | 'DEBTORS_ONLY'
-  | 'CLINICAL_POSTING_TRAINEES'
-  | 'ALL_FACULTY'
-  | 'SPONSORS';
+export type AudienceType = string;
 export type NoticePriority = 'EMERGENCY' | 'STATUTORY_DIRECTIVE' | 'EXAM_NOTICE' | 'GENERAL_MEMO';
 export type DeliveryStatus = 'DELIVERED' | 'QUEUED' | 'SENT' | 'FAILED_DND';
 
@@ -113,7 +106,9 @@ export interface NotificationTrigger {
 export const CommunicationsView: React.FC = () => {
   const { tab } = useParams<{ tab?: string }>();
   const navigate = useNavigate();
-  const { session, isDense, recordAudit, schoolProfile, updateSchoolProfile, activeCollegeId, addNotification } = useApp();
+  const { session, isDense, recordAudit, schoolProfile, updateSchoolProfile, activeCollegeId, addNotification, departments } = useApp();
+  const [sisStudents] = useSharedRecords<any>('sis.students', []);
+  const [hrStaff] = useSharedRecords<any>('staff.members', []);
   const isStaff = session.activeRole !== 'STU' && session.activeRole !== 'SPON';
   const isStudent = !isStaff;
   const { showToast } = useToast();
@@ -372,13 +367,12 @@ export const CommunicationsView: React.FC = () => {
     },
   ]);
 
-  /* ─── COMPOSER FORM STATES ─── */
-  const [broadcastTitle, setBroadcastTitle] = useState('Official College Academic Notice');
+  /* ─── COMPOSER FORM STATES (ZERO HARDCODED DEMO TEXT) ─── */
+  const [broadcastTitle, setBroadcastTitle] = useState('');
   const [targetAudience, setTargetAudience] = useState<AudienceType>('ALL_STUDENTS');
-  const [deliveryChannel, setDeliveryChannel] = useState<ChannelType>('SMS_AND_INAPP');
-  const [messageText, setMessageText] = useState(
-    'College Notice: All students are advised that clinical posting allocations and examination clearance schedules are now published on the student portal. Office of the Registrar.'
-  );
+  const [deliveryChannel, setDeliveryChannel] = useState<ChannelType>('EMAIL_ONLY');
+  const [messageText, setMessageText] = useState('');
+  const [isDispatching, setIsDispatching] = useState(false);
 
   /* ─── SEARCH & FILTER STATES ─── */
   const [batchSearch, setBatchSearch] = useState('');
@@ -402,15 +396,82 @@ export const CommunicationsView: React.FC = () => {
   const [newNoticeBody, setNewNoticeBody] = useState('');
   const [newNoticePublicPortal, setNewNoticePublicPortal] = useState(true);
 
-  /* ─── RECIPIENT COUNT CALCULATOR (REAL COUNTS ONLY — ZERO HARDCODED NUMBERS) ─── */
-  const audienceCount = useMemo(() => {
-    const totalFromBroadcasts = broadcasts.reduce((max, b) => Math.max(max, Number(b.recipientCount) || 0), 0);
-    return totalFromBroadcasts;
-  }, [targetAudience, broadcasts]);
+  /* ─── LIVE PER-SCHOOL AUDIENCE OPTIONS & RECIPIENTS (ONE BRAIN — ZERO HARDCODED COUNTS) ─── */
+  const activeStaff = useMemo(
+    () => (hrStaff || []).filter((s: any) => s && s.employmentStatus !== 'EXITED'),
+    [hrStaff]
+  );
+
+  const debtorStudents = useMemo(
+    () =>
+      (sisStudents || []).filter(
+        (s: any) =>
+          s &&
+          (s.feeStatus === 'UNPAID' ||
+            s.feeStatus === 'PARTIAL' ||
+            s.feeStatus === 'OVERDUE' ||
+            s.bursaryStatus === 'OVERDUE' ||
+            s.bursaryStatus === 'PARTIAL')
+      ),
+    [sisStudents]
+  );
+
+  const audienceOptions = useMemo(() => {
+    const base = [
+      { value: 'ALL_STUDENTS', label: `All Registered Students (${(sisStudents || []).length})` },
+      { value: 'ALL_FACULTY', label: `All Staff & Faculty (${activeStaff.length})` },
+      { value: 'DEBTORS_ONLY', label: `Fee Defaulters & Debtors (${debtorStudents.length})` },
+      { value: 'ALL_USERS', label: `All Students & Staff (${(sisStudents || []).length + activeStaff.length})` },
+    ];
+    const deptOpts = (departments || []).map((d) => {
+      const count = (sisStudents || []).filter(
+        (s: any) => String(s.departmentCode || '').toUpperCase() === String(d.code || '').toUpperCase()
+      ).length;
+      return {
+        value: `DEPT_${d.code}`,
+        label: `${d.name} (${count})`,
+      };
+    });
+    return [...base, ...deptOpts];
+  }, [sisStudents, activeStaff, debtorStudents, departments]);
+
+  const resolvedRecipients = useMemo(() => {
+    const toStudentRec = (s: any) => ({
+      name: s.fullName || s.name || 'Student',
+      email: String(s.email || '').trim().toLowerCase(),
+      phone: String(s.phone || '').trim(),
+      role: s.programme || s.departmentName || 'Student',
+    });
+    const toStaffRec = (s: any) => ({
+      name: s.fullName || 'Staff Member',
+      email: String(s.email || '').trim().toLowerCase(),
+      phone: String(s.phone || '').trim(),
+      role: s.designation || 'Staff',
+    });
+
+    if (targetAudience === 'ALL_STUDENTS') return (sisStudents || []).map(toStudentRec);
+    if (targetAudience === 'ALL_FACULTY') return activeStaff.map(toStaffRec);
+    if (targetAudience === 'DEBTORS_ONLY') return debtorStudents.map(toStudentRec);
+    if (targetAudience === 'ALL_USERS') {
+      return [...(sisStudents || []).map(toStudentRec), ...activeStaff.map(toStaffRec)];
+    }
+    if (targetAudience.startsWith('DEPT_')) {
+      const code = targetAudience.slice(5).toUpperCase();
+      return (sisStudents || [])
+        .filter((s: any) => String(s.departmentCode || '').toUpperCase() === code)
+        .map(toStudentRec);
+    }
+    return [];
+  }, [targetAudience, sisStudents, activeStaff, debtorStudents]);
+
+  const audienceCount = resolvedRecipients.length;
 
   /* ─── SMS BILLING ESTIMATOR ─── */
   const smsSegments = Math.ceil(Math.max(1, messageText.length) / 160);
-  const estimatedCostKobo = audienceCount * smsSegments * 400; // ₦4.00 per SMS segment
+  const estimatedCostKobo =
+    deliveryChannel === 'SMS_ONLY' || deliveryChannel === 'SMS_AND_INAPP'
+      ? audienceCount * smsSegments * 400
+      : 0;
 
   /* ─── FILTERED LISTS ─── */
   const filteredBroadcasts = broadcasts.filter((b) => {
@@ -448,29 +509,124 @@ export const CommunicationsView: React.FC = () => {
   });
 
   /* ─── ACTION HANDLERS ─── */
-  const handleDispatchBroadcast = (e: React.FormEvent) => {
+  const handleDispatchBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!messageText.trim()) {
       showToast({ type: 'warning', title: 'Empty Message', message: 'Please enter message content before dispatching.' });
       return;
     }
 
+    const title = broadcastTitle.trim() || `Official Notice — ${schoolProfile?.institutionName || 'School Portal'}`;
+    const batchRef = `BCST-${new Date().getFullYear()}-${String(broadcasts.length + 1).padStart(4, '0')}`;
+    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 16);
+    const validEmails = Array.from(new Set(resolvedRecipients.map((r) => r.email).filter((em) => em && em.includes('@'))));
+
+    let emailSentCount = 0;
+    let emailError = '';
+
+    if (deliveryChannel === 'EMAIL_ONLY') {
+      if (validEmails.length === 0) {
+        showToast({
+          type: 'warning',
+          title: 'No Email Recipients Found',
+          message: 'There are 0 contacts with a valid email address in the selected target audience.',
+        });
+        return;
+      }
+
+      setIsDispatching(true);
+      try {
+        const { data: authData } = await supabase.auth.getSession();
+        const token = authData.session?.access_token;
+        const supabaseUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || 'https://fkurdkmokuvifgzrdlvm.supabase.co').replace(/\/$/, '');
+        const anonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
+        const primaryColor = schoolProfile?.primaryColor || '#0F7640';
+        const schoolName = schoolProfile?.institutionName || 'School Portal';
+        const htmlBody = `<div style="font-family:Inter,Arial,sans-serif;max-width:580px;margin:0 auto;color:#0f172a;line-height:1.6;">
+          <div style="border-bottom:3px solid ${escapeHtml(primaryColor)};padding-bottom:12px;margin-bottom:16px;">
+            <h2 style="margin:0;color:${escapeHtml(primaryColor)};font-size:18px;">${escapeHtml(schoolName)}</h2>
+            <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Official Institutional Broadcast • Ref: ${escapeHtml(batchRef)}</p>
+          </div>
+          <h3 style="margin:0 0 10px;font-size:15px;color:#0f172a;">${escapeHtml(title)}</h3>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:16px;white-space:pre-line;font-size:13px;">${escapeHtml(messageText.trim())}</div>
+          <p style="margin-top:16px;font-size:11px;color:#64748b;">Sent by ${escapeHtml(session.fullName || 'Administration')} — ${escapeHtml(schoolName)}.</p>
+        </div>`;
+
+        // Dispatch in batches of 40 recipients per Resend call
+        for (let i = 0; i < validEmails.length; i += 40) {
+          const chunk = validEmails.slice(i, i + 40);
+          const res = await fetch(`${supabaseUrl}/functions/v1/tenant-integrations?action=dispatch-email`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(anonKey ? { apikey: anonKey } : {}),
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({
+              action: 'dispatch-email',
+              to: chunk,
+              subject: `${title} — ${schoolName}`,
+              html: htmlBody,
+            }),
+          });
+          const resJson = await res.json().catch(() => null);
+          if (res.ok && resJson?.success) {
+            emailSentCount += chunk.length;
+          } else {
+            emailError = resJson?.error?.message || `Email gateway returned HTTP ${res.status}`;
+            break;
+          }
+        }
+      } catch (err: any) {
+        emailError = err?.message || 'Could not reach email dispatch gateway.';
+      } finally {
+        setIsDispatching(false);
+      }
+    }
+
     const newBatch: BroadcastBatch = {
-      id: `bat-0${broadcasts.length + 1}`,
-      batchRef: `BCST-2026-00${broadcasts.length + 90}`,
-      title: broadcastTitle.trim() || 'Official College Broadcast',
+      id: `bat-${Date.now()}`,
+      batchRef,
+      title,
       channel: deliveryChannel,
       audience: targetAudience,
-      recipientCount: audienceCount,
+      recipientCount: deliveryChannel === 'EMAIL_ONLY' ? validEmails.length : audienceCount,
       messagePreview: messageText.trim(),
-      dispatchedAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      dispatchedBy: session.fullName || 'College officer',
-      deliveryRate: deliveryChannel === 'INAPP_ONLY' ? 'In-app notice saved' : 'Not sent',
+      dispatchedAt: timestamp,
+      dispatchedBy: session.fullName || 'Administration',
+      deliveryRate:
+        deliveryChannel === 'INAPP_ONLY'
+          ? 'In-app published'
+          : deliveryChannel === 'EMAIL_ONLY'
+          ? emailSentCount > 0
+            ? `${Math.round((emailSentCount / Math.max(1, validEmails.length)) * 100)}% (${emailSentCount}/${validEmails.length})`
+            : 'Failed'
+          : 'Saved (SMS gateway pending)',
       costKobo: 0,
     };
 
     setBroadcasts((prev) => [newBatch, ...prev]);
-    if (deliveryChannel === 'INAPP_ONLY' || deliveryChannel === 'SMS_AND_INAPP') {
+
+    if (deliveryChannel === 'EMAIL_ONLY' && validEmails.length > 0) {
+      const logRows: DeliveryLogItem[] = resolvedRecipients
+        .filter((r) => r.email && r.email.includes('@'))
+        .slice(0, 50)
+        .map((r, idx) => ({
+          id: `log-${Date.now()}-${idx}`,
+          dispatchId: batchRef,
+          recipientName: r.name,
+          recipientContact: r.email,
+          recipientRole: r.role,
+          channel: 'Email',
+          messageSummary: title,
+          status: emailSentCount > 0 ? 'DELIVERED' : 'FAILED_DND',
+          gatewayResponse: emailSentCount > 0 ? '200 OK • Sent via Resend' : emailError || 'Delivery failed',
+          timestamp,
+        }));
+      setDeliveryLogs((prev) => [...logRows, ...prev]);
+    }
+
+    if (deliveryChannel === 'INAPP_ONLY' || deliveryChannel === 'SMS_AND_INAPP' || deliveryChannel === 'EMAIL_ONLY') {
       void addNotification({
         collegeId: activeCollegeId,
         title: newBatch.title,
@@ -481,18 +637,33 @@ export const CommunicationsView: React.FC = () => {
     }
     recordAudit('BROADCAST_DISPATCHED', 'COM_BROADCAST', newBatch.batchRef, {
       audience: targetAudience,
-      count: audienceCount,
+      count: newBatch.recipientCount,
       channel: deliveryChannel,
+      emailSentCount,
     });
 
-    const external = deliveryChannel !== 'INAPP_ONLY';
-    showToast({
-      type: external ? 'warning' : 'success',
-      title: external ? 'Notice saved' : 'Notice published',
-      message: external
-        ? 'The notice is in the college register. Email and SMS were not sent because no live gateway is configured.'
-        : `In-app notice saved for ${audienceCount} recipients.`,
-    });
+    if (deliveryChannel === 'EMAIL_ONLY') {
+      showToast({
+        type: emailSentCount > 0 ? 'success' : 'danger',
+        title: emailSentCount > 0 ? 'Email Broadcast Sent' : 'Email Dispatch Failed',
+        message:
+          emailSentCount > 0
+            ? `Sent branded email to ${emailSentCount} recipient(s) via Resend.`
+            : emailError || 'Could not send email broadcast.',
+      });
+    } else if (deliveryChannel === 'INAPP_ONLY') {
+      showToast({
+        type: 'success',
+        title: 'Notice Published',
+        message: `In-app notice published for ${audienceCount} recipient(s).`,
+      });
+    } else {
+      showToast({
+        type: 'info',
+        title: 'Notice Saved',
+        message: 'Saved to your notice register. Connect a Termii SMS key in Settings -> Payment & Email Setup to send live SMS.',
+      });
+    }
   };
 
   const handlePublishNotice = () => {
@@ -1065,16 +1236,7 @@ export const CommunicationsView: React.FC = () => {
                       <Select
                         value={targetAudience}
                         onChange={(v) => setTargetAudience(v as AudienceType)}
-                        options={[
-                          { value: 'ALL_STUDENTS', label: 'All Registered Students (1,248)' },
-                          { value: 'CHEW_200L', label: 'Community Health 200L (124)' },
-                          { value: 'MLT_200L', label: 'Medical Laboratory 200L (110)' },
-                          { value: 'PHT_200L', label: 'Pharmacy Technician 200L (95)' },
-                          { value: 'CLINICAL_POSTING_TRAINEES', label: 'Placement / Practical Students' },
-                          { value: 'DEBTORS_ONLY', label: 'Fee Defaulters & Debtors (142)' },
-                          { value: 'ALL_FACULTY', label: 'Academic Faculty & Staff (44)' },
-                          { value: 'SPONSORS', label: 'Parents & Financial Sponsors (640)' },
-                        ]}
+                        options={audienceOptions}
                       />
                     </div>
 
@@ -1123,7 +1285,7 @@ export const CommunicationsView: React.FC = () => {
                   </div>
 
                   <div className="flex justify-end pt-2">
-                    <Button size="sm" type="submit" leftIcon={<Send className="w-3.5 h-3.5" />} className="bg-[#0F7640] hover:bg-[#093322]">
+                    <Button size="sm" type="submit" isLoading={isDispatching} leftIcon={<Send className="w-3.5 h-3.5" />} className="bg-[#0F7640] hover:bg-[#093322]">
                       Dispatch Notification
                     </Button>
                   </div>
