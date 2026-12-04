@@ -102,9 +102,34 @@ export const AcademicsView: React.FC = () => {
     }
   }, [courses, selectedCourse]);
 
-  // One Brain: Enrolled students from SIS merged with saved score records
+  // One Brain: Enrolled students from SIS & active teaching staff from Staff & HR
   const [sisStudents] = useSharedRecords<any>('sis.students', []);
+  const [hrStaffMembers] = useSharedRecords<any>('staff.members', []);
   const [savedScores, setSavedScores] = useSharedRecords<StudentScoreRecord>('academics.scores', []);
+
+  const formatContactDuration = (hours: number) => {
+    const num = Number(hours || 0);
+    if (!num || num <= 0) return '0m';
+    const totalMins = Math.round(num * 60);
+    const h = Math.floor(totalMins / 60);
+    const m = totalMins % 60;
+    if (h === 0) return `${m}m`;
+    if (m === 0) return `${h}h`;
+    return `${h}h ${m}m`;
+  };
+
+  const lecturerOptions = useMemo(() => {
+    const names = new Set<string>();
+    (hrStaffMembers || [])
+      .filter((s: any) => s && s.employmentStatus !== 'EXITED' && s.employmentType !== 'ADMINISTRATIVE')
+      .forEach((s: any) => {
+        if (s.fullName) names.add(String(s.fullName).trim());
+      });
+    (courses || []).forEach((c) => {
+      if (c.lecturer && c.lecturer !== 'TBD') names.add(String(c.lecturer).trim());
+    });
+    return Array.from(names).map((name) => ({ value: name, label: name }));
+  }, [hrStaffMembers, courses]);
 
   const scores: StudentScoreRecord[] = useMemo(() => {
     const byMatric = new Map<string, StudentScoreRecord>();
@@ -321,8 +346,8 @@ export const AcademicsView: React.FC = () => {
       level: newCourseForm.level,
       semester: newCourseForm.semester,
       creditUnits: parseInt(newCourseForm.creditUnits) || 3,
-      theoryHours: parseInt(newCourseForm.theoryHours) || 2,
-      practicalHours: parseInt(newCourseForm.practicalHours) || 3,
+      theoryHours: parseFloat(newCourseForm.theoryHours) || 0,
+      practicalHours: parseFloat(newCourseForm.practicalHours) || 0,
       lecturer: newCourseForm.lecturer,
     };
 
@@ -906,125 +931,146 @@ export const AcademicsView: React.FC = () => {
             <Button
               size="sm"
               leftIcon={<Printer className="w-3.5 h-3.5" />}
+              disabled={broadsheetData.length === 0}
               onClick={() => setSelectedTranscript(true)}
             >
               Print Official Transcript
             </Button>
           </div>
 
-          {/* Transcript Document View */}
-          <div className="bg-white p-6 sm:p-8 rounded-[4px] border border-slate-200 shadow-sm space-y-6 font-sans">
-            {/* Official Letterhead */}
-            <div className="border-b-2 border-[#0F7640] pb-4 flex flex-col items-center text-center">
-              <img
-                src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
-                alt="College Crest"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
-                }}
-                className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
-              />
-              <h2 className="text-base font-extrabold text-slate-900 uppercase tracking-wider">
-                {schoolProfile?.institutionName || 'Official School Portal'}
-              </h2>
-              <p className="text-[11px] text-slate-600">
-                {schoolProfile?.campusAddress || ''}
-              </p>
-              <p className="text-[10px] text-slate-500">
-                Official Statement of Academic Record & Transcript
-              </p>
-            </div>
+          {/* Transcript Document View (100% Live — Zero Hardcoded Demo Student) */}
+          {(() => {
+            const activeRow =
+              broadsheetData.find((b) => b.matricNumber === transcriptMatric) || broadsheetData[0] || null;
+            if (!activeRow) {
+              return (
+                <div className="bg-white p-10 rounded-[4px] border border-slate-200 shadow-sm text-center space-y-2">
+                  <FileText className="w-8 h-8 text-slate-300 mx-auto" />
+                  <h3 className="text-sm font-bold text-slate-900">No Student Transcript Available Yet</h3>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    Enroll students and enter course scores under <strong>Score Entry</strong> to automatically generate official per-student academic transcripts here.
+                  </p>
+                </div>
+              );
+            }
+            const matchedSis = (sisStudents || []).find(
+              (s: any) => String(s.matricNumber || s.id || '').toLowerCase() === activeRow.matricNumber.toLowerCase()
+            );
+            const courseEntries = Object.entries(activeRow.courseScores || {});
+            const issuedDate = new Date().toLocaleDateString('en-GB', {
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            });
+            return (
+              <div className="bg-white p-6 sm:p-8 rounded-[4px] border border-slate-200 shadow-sm space-y-6 font-sans">
+                {/* Official Letterhead */}
+                <div className="border-b-2 border-[#0F7640] pb-4 flex flex-col items-center text-center">
+                  <img
+                    src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
+                    alt="School Crest"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                    }}
+                    className="w-14 h-14 mx-auto mb-2 rounded-[4px] object-contain shadow-xs"
+                  />
+                  <h2 className="text-base font-extrabold text-slate-900 uppercase tracking-wider">
+                    {schoolProfile?.institutionName || 'Official School Portal'}
+                  </h2>
+                  <p className="text-[11px] text-slate-600">
+                    {schoolProfile?.campusAddress || ''}
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    Official Statement of Academic Record &amp; Transcript
+                  </p>
+                </div>
 
-            {/* Candidate Metadata Block */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 bg-slate-50 rounded-[4px] border border-slate-200 text-xs">
-              <div>
-                <span className="text-[11px] text-slate-400 block font-medium">Trainee Name</span>
-                <span className="font-bold text-slate-900">Blessing Adeyemi</span>
-              </div>
-              <div>
-                <span className="text-[11px] text-slate-400 block font-medium">Matriculation</span>
-                <span className="font-extrabold text-[#0F7640]">{transcriptMatric}</span>
-              </div>
-              <div>
-                <span className="text-[11px] text-slate-400 block font-medium">Programme</span>
-                <span className="font-semibold text-slate-800">Community Health (CHEW)</span>
-              </div>
-              <div>
-                <span className="text-[11px] text-slate-400 block font-medium">Cumulative GPA</span>
-                <span className="font-extrabold text-slate-900 text-sm">4.25 / 5.00</span>
-              </div>
-            </div>
+                {/* Candidate Metadata Block */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 bg-slate-50 rounded-[4px] border border-slate-200 text-xs">
+                  <div>
+                    <span className="text-[11px] text-slate-400 block font-medium">Student Name</span>
+                    <span className="font-bold text-slate-900">{activeRow.studentName}</span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-400 block font-medium">Matriculation</span>
+                    <span className="font-extrabold text-[#0F7640]">{activeRow.matricNumber}</span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-400 block font-medium">Programme</span>
+                    <span className="font-semibold text-slate-800">
+                      {matchedSis?.programme || matchedSis?.departmentName || 'Enrolled Programme'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-slate-400 block font-medium">Cumulative GPA</span>
+                    <span className="font-extrabold text-slate-900 text-sm">
+                      {activeRow.cgpa.toFixed(2)} / 5.00
+                    </span>
+                  </div>
+                </div>
 
-            {/* Semester Course Table */}
-            <div className="space-y-2">
-              <span className="font-bold text-slate-900 text-xs uppercase tracking-wider block">
-                {broadsheetSemester} Semester {schoolProfile?.activeSession || "2026/2027"} Results
-              </span>
-              <div className="border border-slate-200 rounded-[4px] overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                    <tr>
-                      <th className="px-3 py-2">Course Code</th>
-                      <th className="px-3 py-2">Course Title</th>
-                      <th className="px-3 py-2 text-center">Credit Units</th>
-                      <th className="px-3 py-2 text-center">Score</th>
-                      <th className="px-3 py-2 text-center">Grade</th>
-                      <th className="px-3 py-2 text-right">Quality Points</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    <tr>
-                      <td className="px-3 py-2.5 font-bold text-[#0F7640]">CHE 101</td>
-                      <td className="px-3 py-2.5 text-slate-800">Introduction to Primary Healthcare</td>
-                      <td className="px-3 py-2.5 text-center font-semibold">3</td>
-                      <td className="px-3 py-2.5 text-center font-bold">80%</td>
-                      <td className="px-3 py-2.5 text-center font-extrabold text-[#0F7640]">A</td>
-                      <td className="px-3 py-2.5 text-right font-bold">15.0</td>
-                    </tr>
-                    <tr>
-                      <td className="px-3 py-2.5 font-bold text-[#0F7640]">CHE 102</td>
-                      <td className="px-3 py-2.5 text-slate-800">Community Diagnosis & Field Survey</td>
-                      <td className="px-3 py-2.5 text-center font-semibold">3</td>
-                      <td className="px-3 py-2.5 text-center font-bold">68%</td>
-                      <td className="px-3 py-2.5 text-center font-extrabold text-[#093322]">B</td>
-                      <td className="px-3 py-2.5 text-right font-bold">12.0</td>
-                    </tr>
-                    <tr>
-                      <td className="px-3 py-2.5 font-bold text-[#0F7640]">CHE 103</td>
-                      <td className="px-3 py-2.5 text-slate-800">Environmental Sanitation & Epidemiology</td>
-                      <td className="px-3 py-2.5 text-center font-semibold">4</td>
-                      <td className="px-3 py-2.5 text-center font-bold">72%</td>
-                      <td className="px-3 py-2.5 text-center font-extrabold text-[#0F7640]">A</td>
-                      <td className="px-3 py-2.5 text-right font-bold">20.0</td>
-                    </tr>
-                  </tbody>
-                  <tfoot className="bg-slate-50 border-t border-slate-200 font-bold text-slate-900">
-                    <tr>
-                      <td colSpan={2} className="px-3 py-2 text-right">Semester Totals:</td>
-                      <td className="px-3 py-2 text-center">10 Units</td>
-                      <td colSpan={2} className="px-3 py-2 text-right">SGPA:</td>
-                      <td className="px-3 py-2 text-right text-[#0F7640]">4.70</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </div>
+                {/* Semester Course Table */}
+                <div className="space-y-2">
+                  <span className="font-bold text-slate-900 text-xs uppercase tracking-wider block">
+                    {broadsheetSemester} {schoolProfile?.activeSession || `${new Date().getFullYear()}/${new Date().getFullYear() + 1}`} Results
+                  </span>
+                  <div className="border border-slate-200 rounded-[4px] overflow-hidden">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                        <tr>
+                          <th className="px-3 py-2">Course Code</th>
+                          <th className="px-3 py-2">Course Title</th>
+                          <th className="px-3 py-2 text-center">Credit Units</th>
+                          <th className="px-3 py-2 text-center">Score</th>
+                          <th className="px-3 py-2 text-center">Grade</th>
+                          <th className="px-3 py-2 text-right">Quality Points</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {courseEntries.map(([code, cs]) => {
+                          const courseMeta = curriculumCourses.find((c) => c.code === code);
+                          const units = courseMeta?.creditUnits || 3;
+                          return (
+                            <tr key={code}>
+                              <td className="px-3 py-2.5 font-bold text-[#0F7640]">{code}</td>
+                              <td className="px-3 py-2.5 text-slate-800">{courseMeta?.title || code}</td>
+                              <td className="px-3 py-2.5 text-center font-semibold">{units}</td>
+                              <td className="px-3 py-2.5 text-center font-bold">{cs.total}%</td>
+                              <td className="px-3 py-2.5 text-center font-extrabold text-[#0F7640]">{cs.grade}</td>
+                              <td className="px-3 py-2.5 text-right font-bold">{Number(cs.points || 0).toFixed(1)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot className="bg-slate-50 border-t border-slate-200 font-bold text-slate-900">
+                        <tr>
+                          <td colSpan={2} className="px-3 py-2 text-right">Semester Totals:</td>
+                          <td className="px-3 py-2 text-center">{activeRow.totalUnits} Units</td>
+                          <td colSpan={2} className="px-3 py-2 text-right">SGPA:</td>
+                          <td className="px-3 py-2 text-right text-[#0F7640]">{activeRow.gpa.toFixed(2)}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
 
-            {/* Official Certification Footer */}
-            <div className="pt-6 border-t border-slate-200 flex justify-between items-end text-xs">
-              <div>
-                <div className="w-32 border-b border-slate-400 mb-1" />
-                <p className="font-bold text-slate-900">Mrs. A. Adeleke</p>
-                <p className="text-[11px] text-slate-500">Academic Registrar</p>
-                <p className="text-[10px] text-slate-400">Date Issued: 13 November 2026</p>
+                {/* Official Certification Footer */}
+                <div className="pt-6 border-t border-slate-200 flex justify-between items-end text-xs">
+                  <div>
+                    <div className="w-32 border-b border-slate-400 mb-1" />
+                    <p className="font-bold text-slate-900">Office of the Academic Registrar</p>
+                    <p className="text-[11px] text-slate-500">{schoolProfile?.institutionName || 'Academic Registry'}</p>
+                    <p className="text-[10px] text-slate-400">Date Issued: {issuedDate}</p>
+                  </div>
+                  <div className="text-right">
+                    <span className="inline-block px-3 py-1 border-2 border-dashed border-[#0F7640] rounded-[4px] font-bold text-[#0F7640] text-[10px] uppercase">
+                      OFFICIAL {schoolProfile?.institutionAcronym || 'SCHOOL'} SEAL
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div className="text-right">
-                <span className="inline-block px-3 py-1 border-2 border-dashed border-[#0F7640] rounded-[4px] font-bold text-[#0F7640] text-[10px] uppercase">
-                  OFFICIAL {schoolProfile?.institutionAcronym || "COLLEGE"} SEAL
-                </span>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1033,7 +1079,7 @@ export const AcademicsView: React.FC = () => {
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-[4px] border border-slate-200 shadow-sm">
             <span className="font-bold text-slate-900 text-sm">
-              College Health Technology Curriculum ({curriculumCourses.length} Accredited Courses)
+              {schoolProfile?.institutionName || 'Academic'} Curriculum ({curriculumCourses.length} Courses)
             </span>
             <Button
               size="sm"
@@ -1089,7 +1135,7 @@ export const AcademicsView: React.FC = () => {
                   align: 'center' as const,
                   render: (c: CurriculumCourse) => (
                     <span className="text-xs text-slate-600 font-semibold">
-                      {c.theoryHours}h / {c.practicalHours}h
+                      {formatContactDuration(c.theoryHours)} / {formatContactDuration(c.practicalHours)}
                     </span>
                   ),
                 },
@@ -1378,25 +1424,29 @@ export const AcademicsView: React.FC = () => {
             />
           </div>
 
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Theory (hrs — e.g. 0.5 = 30m)"
+              type="number"
+              step="0.25"
+              min="0"
+              value={newCourseForm.theoryHours}
+              onChange={(e) => setNewCourseForm({ ...newCourseForm, theoryHours: e.target.value })}
+            />
+            <Input
+              label="Lab / Practical (hrs)"
+              type="number"
+              step="0.25"
+              min="0"
+              value={newCourseForm.practicalHours}
+              onChange={(e) => setNewCourseForm({ ...newCourseForm, practicalHours: e.target.value })}
+            />
+          </div>
+
           <Select
             label="Assigned Lecturer"
-            placeholder="Search & select lecturer..."
-            options={Array.from(
-              new Set([
-                ...curriculumCourses.map((c) => c.lecturer),
-                'Dr. K. Bello',
-                'Mrs. R. Ajayi',
-                'Mr. D. Alabi',
-                'Nurse E. Okon',
-                'Mr. O. Adebisi',
-                'Dr. S. Nnamdi',
-                'Pharm. F. Oladipo',
-                'Mrs. T. Adeleke',
-                'Sanitarian B. Ibrahim',
-              ])
-            )
-              .filter(Boolean)
-              .map((name) => ({ value: name, label: name }))}
+            placeholder={lecturerOptions.length > 0 ? 'Select lecturer from Staff & HR...' : 'Add lecturers in Staff & HR first'}
+            options={lecturerOptions}
             value={newCourseForm.lecturer}
             onChange={(val) => setNewCourseForm({ ...newCourseForm, lecturer: val })}
           />
@@ -1458,43 +1508,31 @@ export const AcademicsView: React.FC = () => {
                 required
               />
               <Input
-                label="Theory Hours"
+                label="Theory (hrs — e.g. 0.5 = 30m)"
                 type="number"
+                step="0.25"
+                min="0"
                 value={String(editingCourse.theoryHours)}
                 onChange={(e) =>
-                  setEditingCourse({ ...editingCourse, theoryHours: parseInt(e.target.value) || 0 })
+                  setEditingCourse({ ...editingCourse, theoryHours: parseFloat(e.target.value) || 0 })
                 }
               />
               <Input
-                label="Practical Hours"
+                label="Lab / Practical (hrs)"
                 type="number"
+                step="0.25"
+                min="0"
                 value={String(editingCourse.practicalHours)}
                 onChange={(e) =>
-                  setEditingCourse({ ...editingCourse, practicalHours: parseInt(e.target.value) || 0 })
+                  setEditingCourse({ ...editingCourse, practicalHours: parseFloat(e.target.value) || 0 })
                 }
               />
             </div>
 
             <Select
               label="Assigned Lecturer"
-              placeholder="Search & select lecturer..."
-              options={Array.from(
-                new Set([
-                  ...curriculumCourses.map((c) => c.lecturer),
-                  editingCourse.lecturer,
-                  'Dr. K. Bello',
-                  'Mrs. R. Ajayi',
-                  'Mr. D. Alabi',
-                  'Nurse E. Okon',
-                  'Mr. O. Adebisi',
-                  'Dr. S. Nnamdi',
-                  'Pharm. F. Oladipo',
-                  'Mrs. T. Adeleke',
-                  'Sanitarian B. Ibrahim',
-                ])
-              )
-                .filter(Boolean)
-                .map((name) => ({ value: name, label: name }))}
+              placeholder={lecturerOptions.length > 0 ? 'Select lecturer from Staff & HR...' : 'Add lecturers in Staff & HR first'}
+              options={lecturerOptions}
               value={editingCourse.lecturer}
               onChange={(val) => setEditingCourse({ ...editingCourse, lecturer: val })}
             />

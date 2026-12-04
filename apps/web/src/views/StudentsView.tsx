@@ -59,9 +59,9 @@ interface Student {
   programme: string;
   level: string;
   session: string;
-  bloodGroup: 'O+' | 'A+' | 'B+' | 'AB+' | 'O-' | 'A-';
-  genotype: 'AA' | 'AS' | 'AC';
-  hepatitisBStatus: 'VACCINATED' | 'PENDING' | 'DOSE_1_ONLY';
+  bloodGroup: 'UNKNOWN' | 'O+' | 'A+' | 'B+' | 'AB+' | 'O-' | 'A-' | 'B-' | 'AB-';
+  genotype: 'UNKNOWN' | 'AA' | 'AS' | 'AC' | 'SS' | 'SC';
+  hepatitisBStatus: 'UNKNOWN' | 'VACCINATED' | 'PENDING' | 'DOSE_1_ONLY';
   clinicalClearance: 'CLEARED' | 'PENDING' | 'INELIGIBLE';
   cgpa: number;
   academicStanding: 'Good Standing' | 'Dean’s Honor List' | 'Academic Warning';
@@ -478,9 +478,9 @@ export const StudentsView: React.FC = () => {
     stateOfOrigin: 'Oyo',
     lga: 'Ibadan North',
     homeAddress: '',
-    bloodGroup: 'O+',
-    genotype: 'AA',
-    hepatitisBStatus: 'PENDING',
+    bloodGroup: 'UNKNOWN',
+    genotype: 'UNKNOWN',
+    hepatitisBStatus: 'UNKNOWN',
     avatarUrl: '',
   });
 
@@ -2205,40 +2205,45 @@ export const StudentsView: React.FC = () => {
             {isHealthCollege && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Select
-                  label="Blood Group"
+                  label="Blood Group (Optional)"
                   options={[
+                    { value: 'UNKNOWN', label: 'Not Known / Pending Test' },
                     { value: 'O+', label: 'O+' },
-                    { value: 'A+', label: 'A+' },
-                    { value: 'B+', label: 'B+' },
-                    { value: 'AB+', label: 'AB+' },
                     { value: 'O-', label: 'O-' },
+                    { value: 'A+', label: 'A+' },
                     { value: 'A-', label: 'A-' },
+                    { value: 'B+', label: 'B+' },
                     { value: 'B-', label: 'B-' },
+                    { value: 'AB+', label: 'AB+' },
                     { value: 'AB-', label: 'AB-' },
                   ]}
-                  value={editingStudent.bloodGroup}
+                  value={editingStudent.bloodGroup || 'UNKNOWN'}
                   onChange={(val) => setEditingStudent({ ...editingStudent, bloodGroup: val as any })}
                 />
 
                 <Select
-                  label="Genotype"
+                  label="Genotype (Optional)"
                   options={[
+                    { value: 'UNKNOWN', label: 'Not Known / Pending Test' },
                     { value: 'AA', label: 'AA' },
                     { value: 'AS', label: 'AS' },
-                    { value: 'SS', label: 'SS' },
                     { value: 'AC', label: 'AC' },
+                    { value: 'SS', label: 'SS' },
+                    { value: 'SC', label: 'SC' },
                   ]}
-                  value={editingStudent.genotype}
+                  value={editingStudent.genotype || 'UNKNOWN'}
                   onChange={(val) => setEditingStudent({ ...editingStudent, genotype: val as any })}
                 />
 
                 <Select
-                  label="Hepatitis B Vaccination"
+                  label="Hepatitis B (Optional)"
                   options={[
+                    { value: 'UNKNOWN', label: 'Not Known / Not Tested' },
                     { value: 'VACCINATED', label: 'Vaccinated (HBsAg Negative)' },
+                    { value: 'DOSE_1_ONLY', label: 'Dose 1 Only' },
                     { value: 'PENDING', label: 'Pending Vaccination' },
                   ]}
-                  value={editingStudent.hepatitisBStatus}
+                  value={editingStudent.hepatitisBStatus || 'UNKNOWN'}
                   onChange={(val) => setEditingStudent({ ...editingStudent, hepatitisBStatus: val as any })}
                 />
               </div>
@@ -2724,33 +2729,41 @@ export const StudentsView: React.FC = () => {
           {isHealthCollege && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Select
-                label="Blood Group"
+                label="Blood Group (Optional)"
                 options={[
+                  { value: 'UNKNOWN', label: 'Not Known / Pending Test' },
                   { value: 'O+', label: 'O+' },
-                  { value: 'A+', label: 'A+' },
-                  { value: 'B+', label: 'B+' },
-                  { value: 'AB+', label: 'AB+' },
                   { value: 'O-', label: 'O-' },
+                  { value: 'A+', label: 'A+' },
                   { value: 'A-', label: 'A-' },
+                  { value: 'B+', label: 'B+' },
+                  { value: 'B-', label: 'B-' },
+                  { value: 'AB+', label: 'AB+' },
+                  { value: 'AB-', label: 'AB-' },
                 ]}
                 value={newStudentForm.bloodGroup}
                 onChange={(val) => setNewStudentForm({ ...newStudentForm, bloodGroup: val })}
               />
               <Select
-                label="Genotype"
+                label="Genotype (Optional)"
                 options={[
+                  { value: 'UNKNOWN', label: 'Not Known / Pending Test' },
                   { value: 'AA', label: 'AA' },
                   { value: 'AS', label: 'AS' },
                   { value: 'AC', label: 'AC' },
+                  { value: 'SS', label: 'SS' },
+                  { value: 'SC', label: 'SC' },
                 ]}
                 value={newStudentForm.genotype}
                 onChange={(val) => setNewStudentForm({ ...newStudentForm, genotype: val })}
               />
               <Select
-                label="Hepatitis B"
+                label="Hepatitis B (Optional)"
                 options={[
+                  { value: 'UNKNOWN', label: 'Not Known / Not Tested' },
                   { value: 'VACCINATED', label: 'Vaccinated' },
-                  { value: 'PENDING', label: 'Pending' },
+                  { value: 'DOSE_1_ONLY', label: 'Dose 1 Only' },
+                  { value: 'PENDING', label: 'Pending Vaccination' },
                 ]}
                 value={newStudentForm.hepatitisBStatus}
                 onChange={(val) => setNewStudentForm({ ...newStudentForm, hepatitisBStatus: val })}
