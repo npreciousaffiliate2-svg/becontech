@@ -465,6 +465,7 @@ export const StaffView: React.FC = () => {
     setIsProvisioningStaff(true);
     const newStaff: StaffMember = {
       id: `stf-${Date.now().toString().slice(-6)}`,
+      ...(activeCampusId !== 'ALL' ? { campusId: activeCampusId } : campuses.length > 0 ? { campusId: (campuses.find((c) => c.isMain) || campuses[0]).id } : {}),
       staffId: `${schoolProfile?.institutionAcronym || 'SCH'}/ACAD/${String(staffMembers.length + 1).padStart(4, '0')}`,
       fullName: newStaffName.trim(),
       credentials: newStaffCredentials.trim() || 'BSc, MSc',

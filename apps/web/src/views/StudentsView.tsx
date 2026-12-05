@@ -752,6 +752,7 @@ export const StudentsView: React.FC = () => {
 
     const newStudent: Student = {
       id: `stu-${Date.now().toString().slice(-6)}`,
+      ...(activeCampusId !== 'ALL' ? { campusId: activeCampusId } : campuses.length > 0 ? { campusId: (campuses.find((c) => c.isMain) || campuses[0]).id } : {}),
       matricNumber,
       fullName: newStudentForm.fullName,
       email: newStudentForm.email,

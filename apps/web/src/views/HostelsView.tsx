@@ -1808,7 +1808,7 @@ export const HostelsView: React.FC = () => {
               <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-[4px] flex items-center justify-between">
                 <div>
                   <span className="text-xs font-semibold text-emerald-800 uppercase block">Hostel Maintenance Levy:</span>
-                  <span className="text-[11px] text-emerald-600">Double-entry verified by College Bursary</span>
+                  <span className="text-[11px] text-emerald-600">Verified by School Bursary</span>
                 </div>
                 <div className="text-right">
                   <span className="text-sm font-extrabold text-[#0F7640] block font-sans">
@@ -1867,7 +1867,7 @@ export const HostelsView: React.FC = () => {
                       <div class="callout-green" style="display:flex; justify-content:space-between; align-items:center;">
                         <div>
                           <div style="font-weight:800; text-transform:uppercase;">Hostel Maintenance Levy Clearance</div>
-                          <div style="font-size:10px;">Double-entry verified by College Bursary</div>
+                          <div style="font-size:10px;">Verified by School Bursary</div>
                         </div>
                         <div style="text-align:right;">
                           <div style="font-size:13px; font-weight:800; color:#0F7640;">${formatNaira(selectedAllocationForPass.feeAmountKobo)} PAID</div>

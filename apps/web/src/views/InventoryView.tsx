@@ -267,13 +267,15 @@ export const InventoryView: React.FC = () => {
     const now = new Date().toISOString();
 
     if (editingItem) {
+      // Quantity is intentionally locked on edit to prevent silent stock tampering;
+      // all stock changes must go through Receive Stock (+ In), Issue Stock (- Issue), or Approved Requisitions.
       const updated: InventoryItem = {
         ...editingItem,
         sku: itemForm.sku.trim().toUpperCase(),
         name: itemForm.name.trim(),
         category: itemForm.category,
         unit: itemForm.unit.trim() || 'Units',
-        quantity: Math.max(0, Number(itemForm.quantity) || 0),
+        quantity: editingItem.quantity,
         reorderLevel: Math.max(0, Number(itemForm.reorderLevel) || 0),
         unitCostKobo: nairaToKobo(Math.max(0, Number(itemForm.unitCostNaira) || 0)),
         location: itemForm.location.trim() || 'Central Store',
@@ -456,13 +458,13 @@ export const InventoryView: React.FC = () => {
       schoolProfile,
       officeSubtitle: 'Central Store, Procurement & Asset Control Unit',
       metaItems: [
-        { label: 'Total Tracked SKUs', value: String(scopedItems.length), highlight: true },
+        { label: 'Total Tracked Items', value: String(scopedItems.length), highlight: true },
         { label: 'Low / Out-of-Stock Items', value: String(lowStockItems.length) },
         { label: 'Total Asset Valuation', value: formatNaira(totalValuationKobo), highlight: true },
         { label: 'Prepared By', value: persona?.fullName || session.fullName || 'Administrator' },
       ],
       tableColumns: [
-        { key: 'sku', header: 'SKU', highlight: true },
+        { key: 'sku', header: 'Item Code', highlight: true },
         { key: 'name', header: 'Item / Asset Name', bold: true },
         { key: 'category', header: 'Category' },
         { key: 'location', header: 'Store / Location' },
@@ -484,7 +486,7 @@ export const InventoryView: React.FC = () => {
   const stockColumns = [
     {
       key: 'sku',
-      header: 'SKU & Item',
+      header: 'Item & Code',
       render: (i: InventoryItem) => (
         <div>
           <span className="font-bold text-slate-900 block">{i.name}</span>
@@ -568,14 +570,16 @@ export const InventoryView: React.FC = () => {
           >
             <Edit2 size={14} />
           </button>
-          <button
-            type="button"
-            onClick={() => setDeleteTarget(i)}
-            className="p-1.5 rounded-[4px] text-slate-500 hover:text-red-600 hover:bg-red-50"
-            aria-label={`Delete ${i.name}`}
-          >
-            <Trash2 size={14} />
-          </button>
+          {canApprove && (
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(i)}
+              className="p-1.5 rounded-[4px] text-slate-500 hover:text-red-600 hover:bg-red-50"
+              aria-label={`Delete ${i.name}`}
+            >
+              <Trash2 size={14} />
+            </button>
+          )}
         </div>
       ),
     },
@@ -762,7 +766,7 @@ export const InventoryView: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4 border border-slate-200 rounded-[4px] shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tracked SKUs</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tracked Items</span>
             <Package className="w-4 h-4 text-[#0F7640]" />
           </div>
           <p className="text-2xl font-extrabold text-slate-900 mt-2">{scopedItems.length.toLocaleString()}</p>
@@ -953,7 +957,7 @@ export const InventoryView: React.FC = () => {
         <form onSubmit={handleSaveItem} className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Input
-              label="Item Code / SKU"
+              label="Item Code"
               value={itemForm.sku}
               onChange={(e) => setItemForm({ ...itemForm, sku: e.target.value })}
               required
@@ -984,11 +988,12 @@ export const InventoryView: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Input
-              label="Quantity"
+              label={editingItem ? 'Quantity (Locked)' : 'Opening Qty'}
               type="number"
               value={itemForm.quantity}
               onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })}
-              required
+              disabled={Boolean(editingItem)}
+              required={!editingItem}
             />
             <Input
               label="Unit"

@@ -22,8 +22,7 @@ function escapeCsvCell(value: unknown): string {
 }
 
 /**
- * Industry-standard RFC 4180 CSV parser & downloader with UTF-8 BOM
- * so Microsoft Excel and Google Sheets render Naira (₦) and special characters cleanly.
+ * Standard CSV exporter with Excel-safe formatting so Naira (₦) and special characters open cleanly.
  */
 export function exportToCsv<T = any>({ filename, columns, data }: ExportCsvOptions<T>): void {
   const headerRow = columns.map((col) => escapeCsvCell(col.header)).join(',');

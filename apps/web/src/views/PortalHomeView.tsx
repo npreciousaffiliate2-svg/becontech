@@ -296,16 +296,31 @@ export const PortalHomeView: React.FC = () => {
                   ? `${sessionYear} Admission Applications Closed`
                   : `${sessionYear} Admission & Online Screening Now Open`,
                 body: isAdmissionsClosed
-                  ? `Online admission applications for ${institutionName} (${sessionYear} academic session) are currently closed. Candidates who have already applied can check their admission status online using their Application Number or email address.`
-                  : `Applications are invited from suitably qualified candidates into accredited programmes at ${institutionName} for the ${sessionYear} academic session.${appFeeText ? ` Application form fee: ${appFeeText}.` : ''} Minimum entrance screening cutoff is ${cutoffPct}%. Complete your registration on the Online Application page and retain your Application Number for status checks.`,
+                  ? [
+                      `Online admission applications for ${institutionName} (${sessionYear} academic session) are currently closed.`,
+                      '',
+                      '• Candidates who have already applied can check their status on the Check Admission Status page using their Application Number or email address.',
+                    ].join('\n')
+                  : [
+                      `Applications are invited from suitably qualified candidates into accredited programmes at ${institutionName} for the ${sessionYear} academic session.`,
+                      '',
+                      ...(appFeeText ? [`• Application Form Fee: ${appFeeText}`] : []),
+                      `• Minimum Entrance Screening Cutoff: ${cutoffPct}%`,
+                      '• Registration: Complete your form on the Online Application page and keep your Application Number safe for status checks.',
+                    ].join('\n'),
                 publishedDate: `${sessionYear} Session`,
               },
               {
                 id: 'default-portal-guidance',
-                unit: 'Admissions & ICT Support',
+                unit: 'Admissions & Support Desk',
                 badge: 'Candidate Notice',
                 title: 'Portal Guidelines & Official Contact Desk',
-                body: `Returning students and staff should sign in with their registered email address via the Login button.${schoolProfile?.campusAddress ? ` Campus Address: ${schoolProfile.campusAddress}.` : ''}${contactParts.length > 0 ? ` For official enquiries, contact ${contactParts.join(' or ')}.` : ''}`,
+                body: [
+                  'Returning students and staff should sign in with their registered email address using the Login button above.',
+                  '',
+                  ...(schoolProfile?.campusAddress ? [`• Campus Address: ${schoolProfile.campusAddress}`] : []),
+                  ...(contactParts.length > 0 ? [`• Official Enquiries: ${contactParts.join('  |  ')}`] : []),
+                ].join('\n'),
                 publishedDate: `${sessionYear} Session`,
               },
             ];

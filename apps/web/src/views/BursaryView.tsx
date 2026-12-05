@@ -1699,7 +1699,7 @@ export const BursaryView: React.FC = () => {
           <p className="text-xs text-slate-500 mt-0.5 font-sans">
             {isStudent
               ? 'Personal tuition account balance, payment history, official digital receipts, and online settlement.'
-              : 'Student fee accounts, double-entry financial ledger, official receipts, fee schedules, and debtor management.'}
+              : 'Student fee accounts, official fee ledger, payment receipts, fee schedules, and debtor management.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -2931,7 +2931,7 @@ export const BursaryView: React.FC = () => {
                     referenceNo: gatewayRef,
                     issuedDate: paidDate,
                     schoolProfile,
-                    officeSubtitle: 'Bursary & Treasury Directorate • Double-Entry Verified Receipt',
+                    officeSubtitle: 'Bursary & Accounts Office • Official Verified Receipt',
                     metaItems: [
                       { label: 'Trainee Paid By', value: selectedReceipt.studentName, highlight: true },
                       { label: 'Matriculation Number', value: selectedReceipt.matricNumber, highlight: true },
@@ -2957,7 +2957,7 @@ export const BursaryView: React.FC = () => {
                       },
                     ],
                     summaryNoteHtml: `
-                      <strong>Verification &amp; Audit Notice:</strong> This receipt is cryptographically signed and registered in the College bursary system.
+                      <strong>Verification &amp; Audit Notice:</strong> This receipt is officially verified and recorded in the school bursary register.
                       Verification Hash: <strong>${selectedReceipt.qrVerificationHash || gatewayRef}</strong> &bull; Issuer: ${selectedReceipt.issuer || 'Bursary Department'}.
                     `,
                     stampText: 'OFFICIALLY PAID & CLEARED',
