@@ -22,6 +22,7 @@ import {
   ShieldAlert,
   FileCheck,
   LifeBuoy,
+  Package,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 
@@ -282,6 +283,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 { name: 'Maintenance & Repairs', path: '/hostels/maintenance' },
               ],
         },
+        ...(!isStudent
+          ? [
+              {
+                name: 'Inventory & Assets',
+                path: '/inventory',
+                icon: <Package size={19} />,
+                subItems: [
+                  { name: 'Stock & Asset Register', path: '/inventory/stock' },
+                  { name: 'Stock In / Issue Log', path: '/inventory/movements' },
+                  { name: 'Department Requisitions', path: '/inventory/requisitions' },
+                  { name: 'Low-Stock & Valuation', path: '/inventory/reports' },
+                ],
+              },
+            ]
+          : []),
         {
           name: isStudent ? 'My Timetable' : 'Timetable',
           path: '/timetable',

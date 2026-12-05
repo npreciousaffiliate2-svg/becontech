@@ -97,7 +97,7 @@ const Barcode: React.FC<{ value: string; className?: string }> = ({ className = 
 };
 
 export const StudentsView: React.FC = () => {
-  const { isDense, recordAudit, schoolProfile, departments, candidates, receipts, session, persona, resolveAvatarUrl, registerPersonAvatar } = useApp();
+  const { isDense, recordAudit, schoolProfile, planLimits, campuses, activeCampusId, departments, candidates, receipts, session, persona, resolveAvatarUrl, registerPersonAvatar } = useApp();
   const isStudent = session.activeRole === 'STU' || session.activeRole === 'SPON';
   const isHealthCollege = schoolProfile?.institutionType === 'HEALTH_COLLEGE';
   const studentMatric = persona?.matricNumber || 'CHE/2026/0014';
@@ -702,6 +702,14 @@ export const StudentsView: React.FC = () => {
   // Handle New Student Registration
   const handleAddNewStudent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!planLimits.isCustomPricing && students.length >= planLimits.maxStudents) {
+      showToast({
+        type: 'danger',
+        title: 'Student Plan Limit Reached',
+        message: `Your ${planLimits.planName} allows up to ${planLimits.maxStudents.toLocaleString()} enrolled students. Upgrade in Settings → Plan & Billing to enroll more students.`,
+      });
+      return;
+    }
     if (!newStudentForm.fullName || !newStudentForm.email || !newStudentForm.phone) {
       showToast({
         type: 'danger',
@@ -833,6 +841,11 @@ export const StudentsView: React.FC = () => {
     : students;
 
   const filteredStudents = scopedStudents.filter((s) => {
+    if (activeCampusId !== 'ALL' && campuses.length > 0) {
+      const mainCampus = campuses.find((c) => c.isMain) || campuses[0];
+      const studentCampusId = (s as any).campusId || mainCampus?.id;
+      if (studentCampusId && studentCampusId !== activeCampusId) return false;
+    }
     const q = searchQuery.toLowerCase();
     const matchesSearch =
       s.fullName.toLowerCase().includes(q) ||

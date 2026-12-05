@@ -19,6 +19,7 @@ const ClinicalPostingsView = lazyWithRetry(() => import('./views/ClinicalPosting
 const LearningView = lazyWithRetry(() => import('./views/LearningView.tsx').then((m) => ({ default: m.LearningView })));
 const StaffView = lazyWithRetry(() => import('./views/StaffView.tsx').then((m) => ({ default: m.StaffView })));
 const HostelsView = lazyWithRetry(() => import('./views/HostelsView.tsx').then((m) => ({ default: m.HostelsView })));
+const InventoryView = lazyWithRetry(() => import('./views/InventoryView.tsx').then((m) => ({ default: m.InventoryView })));
 const TimetableView = lazyWithRetry(() => import('./views/TimetableView.tsx').then((m) => ({ default: m.TimetableView })));
 const CommunicationsView = lazyWithRetry(() => import('./views/CommunicationsView.tsx').then((m) => ({ default: m.CommunicationsView })));
 const ReportsView = lazyWithRetry(() => import('./views/ReportsView.tsx').then((m) => ({ default: m.ReportsView })));
@@ -267,6 +268,22 @@ const SchoolPortalApp: React.FC = () => {
                   element={
                     <ProtectedRoute path="/hostels" moduleName="Hostel & Accommodation">
                       <HostelsView />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/inventory"
+                  element={
+                    <ProtectedRoute path="/inventory" moduleName="Inventory & Asset Management">
+                      <InventoryView />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/inventory/:tab"
+                  element={
+                    <ProtectedRoute path="/inventory" moduleName="Inventory & Asset Management">
+                      <InventoryView />
                     </ProtectedRoute>
                   }
                 />

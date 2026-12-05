@@ -43,6 +43,7 @@ import { AuditEventRecord } from '@campusone/contracts';
 import { supabase } from '../lib/supabase.ts';
 import { optimizeImage } from '../utils/imageOptimizer.ts';
 import { SchoolSubscriptionCard } from '../components/admin/SchoolSubscriptionCard.tsx';
+import { MultiCampusManagerCard } from '../components/admin/MultiCampusManagerCard.tsx';
 import { exportToCsv } from '../utils/documentExport.ts';
 import { UserAccountsTab } from '../components/admin/UserAccountsTab.tsx';
 import { setTenantUseOneIdConfig } from '../lib/useOneIdService.ts';
@@ -1992,6 +1993,9 @@ export const AdminView: React.FC = () => {
               </div>
             </div>
           </Card>
+
+          {/* Multi-Campus & Branch Registry */}
+          <MultiCampusManagerCard />
         </div>
       )}
 

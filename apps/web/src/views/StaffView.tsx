@@ -111,6 +111,9 @@ export const StaffView: React.FC = () => {
     isDense,
     recordAudit,
     schoolProfile,
+    planLimits,
+    campuses,
+    activeCampusId,
     departments,
     updateDepartment,
     courses,
@@ -434,6 +437,15 @@ export const StaffView: React.FC = () => {
   };
 
   const handleAddStaff = async () => {
+    const activeStaffCount = staffMembers.filter((s) => s.employmentStatus !== 'EXITED').length;
+    if (!planLimits.isCustomPricing && activeStaffCount >= planLimits.maxStaff) {
+      showToast({
+        type: 'danger',
+        title: 'Staff Plan Limit Reached',
+        message: `Your ${planLimits.planName} allows up to ${planLimits.maxStaff.toLocaleString()} staff accounts. Upgrade in Settings → Plan & Billing to add more staff.`,
+      });
+      return;
+    }
     if (!newStaffName.trim() || !newStaffEmail.trim()) {
       showToast({ type: 'warning', title: 'Validation Error', message: 'Staff name and official email are required.' });
       return;
@@ -642,6 +654,11 @@ export const StaffView: React.FC = () => {
 
   /* ─── DERIVED FILTERED LISTS ─── */
   const filteredStaff = staffMembers.filter((s) => {
+    if (activeCampusId !== 'ALL' && campuses.length > 0) {
+      const mainCampus = campuses.find((c) => c.isMain) || campuses[0];
+      const staffCampusId = (s as any).campusId || mainCampus?.id;
+      if (staffCampusId && staffCampusId !== activeCampusId) return false;
+    }
     if (deptFilter !== 'ALL' && s.departmentCode !== deptFilter) return false;
     if (employmentFilter !== 'ALL' && s.employmentType !== employmentFilter) return false;
     if (directorySearch.trim()) {

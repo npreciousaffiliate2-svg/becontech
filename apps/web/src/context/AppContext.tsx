@@ -186,6 +186,25 @@ export interface AdmissionCandidateItem {
   avatarUrl?: string;
 }
 
+export interface CampusBranch {
+  id: string;
+  code: string;
+  name: string;
+  address: string;
+  city?: string;
+  phone?: string;
+  coordinator?: string;
+  isMain?: boolean;
+}
+
+export interface PlanLimitsInfo {
+  planName: string;
+  maxStudents: number;
+  maxStaff: number;
+  customDomainAllowed: boolean;
+  isCustomPricing: boolean;
+}
+
 export interface AppContextType {
   session: UserSession;
   persona: PersonaProfile;
@@ -229,6 +248,13 @@ export interface AppContextType {
   institutionProfile: InstitutionProfileConfig;
   schoolProfile: SchoolProfile;
   schoolSubscription: SchoolSubscriptionInfo | null;
+  planLimits: PlanLimitsInfo;
+  campuses: CampusBranch[];
+  activeCampusId: string;
+  setActiveCampusId: (campusId: string) => void;
+  addCampus: (campus: Omit<CampusBranch, 'id'>) => CampusBranch;
+  updateCampus: (id: string, updates: Partial<CampusBranch>) => void;
+  deleteCampus: (id: string) => void;
   updateSchoolProfile: (updates: Partial<SchoolProfile>) => Promise<void>;
   addAcademicLevel: (levelName: string) => void;
   removeAcademicLevel: (levelName: string) => void;
@@ -969,6 +995,69 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authenticatedRole, setAuthenticatedRole] = useState<RoleCode | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
+  const [planLimits, setPlanLimits] = useState<PlanLimitsInfo>({
+    planName: 'Standard Plan',
+    maxStudents: 500,
+    maxStaff: 40,
+    customDomainAllowed: true,
+    isCustomPricing: false,
+  });
+
+  const [campuses, setCampusesState] = useState<CampusBranch[]>([]);
+  const [activeCampusId, setActiveCampusIdState] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem('campusone_active_campus') || 'ALL';
+    } catch {
+      return 'ALL';
+    }
+  });
+
+  const setActiveCampusId = (campusId: string) => {
+    setActiveCampusIdState(campusId || 'ALL');
+    try {
+      sessionStorage.setItem('campusone_active_campus', campusId || 'ALL');
+    } catch {}
+  };
+
+  const addCampus = (campus: Omit<CampusBranch, 'id'>): CampusBranch => {
+    const created: CampusBranch = {
+      ...campus,
+      id: `campus-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setCampusesState((prev) => {
+      const normalized = created.isMain
+        ? prev.map((c) => ({ ...c, isMain: false }))
+        : prev;
+      const next = [...normalized, created];
+      void persistRecords('registry.campuses', next);
+      return next;
+    });
+    return created;
+  };
+
+  const updateCampus = (id: string, updates: Partial<CampusBranch>) => {
+    setCampusesState((prev) => {
+      const next = prev.map((c) => {
+        if (c.id === id) return { ...c, ...updates };
+        if (updates.isMain) return { ...c, isMain: false };
+        return c;
+      });
+      void persistRecords('registry.campuses', next);
+      return next;
+    });
+  };
+
+  const deleteCampus = (id: string) => {
+    setCampusesState((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      void persistRecords('registry.campuses', next);
+      return next;
+    });
+    if (activeCampusId === id) {
+      setActiveCampusId('ALL');
+    }
+  };
+
   const [impersonatedRole, setImpersonatedRole] = useState<RoleCode | null>(() => {
     try {
       const saved = sessionStorage.getItem('campusone_impersonated_role');
@@ -1524,8 +1613,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             amountKobo: Number(s.amount_kobo || 0),
             currentPeriodEnd: s.current_period_end || null,
           });
+          if (s.plan_id) {
+            const { data: planRow } = await supabase
+              .from('saas_plans')
+              .select('name, max_students, max_staff, custom_domain_allowed, is_custom_pricing')
+              .eq('id', s.plan_id)
+              .maybeSingle();
+            if (planRow) {
+              setPlanLimits({
+                planName: String((planRow as any).name || 'Active Plan'),
+                maxStudents: Number((planRow as any).max_students || (tenantRes.data as any)?.max_students || 500),
+                maxStaff: Number((planRow as any).max_staff || 40),
+                customDomainAllowed: Boolean((planRow as any).custom_domain_allowed ?? true),
+                isCustomPricing: Boolean((planRow as any).is_custom_pricing),
+              });
+            }
+          }
         } else {
           setSchoolSubscription(null);
+          if ((tenantRes.data as any)?.max_students) {
+            setPlanLimits((prev) => ({
+              ...prev,
+              maxStudents: Number((tenantRes.data as any).max_students || prev.maxStudents),
+            }));
+          }
         }
 
         await hydrateProfiles();
@@ -1649,12 +1760,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         console.warn('[CampusOne] Supabase live hydration fallback active:', err);
       }
 
-      const [remoteDepartments, remoteCourses, remoteCandidates, remoteAvatars] = await Promise.all([
+      const [remoteDepartments, remoteCourses, remoteCandidates, remoteAvatars, remoteCampuses] = await Promise.all([
         loadRecords<DepartmentItem>('registry.departments'),
         loadRecords<CurriculumCourseItem>('registry.courses'),
         loadRecords<AdmissionCandidateItem>('admissions.candidates'),
         loadRecords<{ id: string; url: string }>('registry.avatars'),
+        loadRecords<CampusBranch>('registry.campuses'),
       ]);
+      if (remoteCampuses && remoteCampuses.length > 0) {
+        setCampusesState(remoteCampuses);
+      } else {
+        setCampusesState([]);
+      }
       if (remoteDepartments && remoteDepartments.length > 0) {
         setDepartmentsState(remoteDepartments);
       } else {
@@ -2825,6 +2942,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         institutionProfile,
         schoolProfile,
         schoolSubscription,
+        planLimits,
+        campuses,
+        activeCampusId,
+        setActiveCampusId,
+        addCampus,
+        updateCampus,
+        deleteCampus,
         updateSchoolProfile,
         addAcademicLevel,
         removeAcademicLevel,
