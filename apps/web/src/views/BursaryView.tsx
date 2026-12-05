@@ -2350,7 +2350,7 @@ export const BursaryView: React.FC = () => {
                     {feeItems.map((item) => (
                       <tr key={item.id} className="hover:bg-slate-50/70">
                         <td className="py-2.5 px-4">
-                          <span className="font-semibold text-slate-900 block">{item.title}</span>
+                          <span className="font-semibold text-slate-900 block">{item.title || (item as any).name || 'Fee Item'}</span>
                           <span className="text-[11px] text-slate-400">
                             {item.mandatory ? 'Mandatory' : 'Optional'}
                           </span>
@@ -2358,7 +2358,9 @@ export const BursaryView: React.FC = () => {
                         <td className="py-2.5 px-4 font-bold text-slate-900">
                           {formatNaira(item.amountKobo)}
                         </td>
-                        <td className="py-2.5 px-4 text-slate-600">{item.targetScope}</td>
+                        <td className="py-2.5 px-4 text-slate-600">
+                          {item.targetScope || ((item as any).departmentCode === 'ALL' ? 'All Students' : (item as any).departmentCode || 'All Students')}
+                        </td>
                         <td className="py-2.5 px-4">
                           <button
                             type="button"
@@ -2375,7 +2377,7 @@ export const BursaryView: React.FC = () => {
                             }`}
                           >
                             {item.allowInstallments
-                              ? `Installments (Min ${item.minInstallmentPercent}% • ${item.maxInstallments}x)`
+                              ? `Installments (Min ${item.minInstallmentPercent ?? 50}% • ${item.maxInstallments ?? 2}x)`
                               : 'Full Payment Only'}
                           </button>
                         </td>

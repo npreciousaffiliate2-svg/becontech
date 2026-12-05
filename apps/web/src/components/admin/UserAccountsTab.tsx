@@ -460,6 +460,7 @@ export const UserAccountsTab: React.FC = () => {
               },
             ]}
             data={filteredUsers}
+            searchable={false}
             keyExtractor={(u) => u.id}
             isDense={isDense}
           />

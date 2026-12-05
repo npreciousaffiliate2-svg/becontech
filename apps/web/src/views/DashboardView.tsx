@@ -1178,27 +1178,37 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
 
-        {/* 4 Scoped Faculty Stat Cards */}
+        {/* 4 Scoped Faculty Stat Cards (Live Derived) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Assigned Courses</span>
-            <div className="mt-2 text-2xl font-extrabold text-slate-900">2 Courses</div>
-            <p className="mt-1 text-xs text-slate-500 font-medium">96 Enrolled Trainees Total</p>
+            <div className="mt-2 text-2xl font-extrabold text-slate-900">
+              {facultyCourses.length} {facultyCourses.length === 1 ? 'Course' : 'Courses'}
+            </div>
+            <p className="mt-1 text-xs text-slate-500 font-medium">
+              {facultyCourses.reduce((sum: number, c: any) => sum + Number(c.enrolledCount || 0), 0)} Enrolled Trainees Total
+            </p>
           </div>
           <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Today's Lectures</span>
-            <div className="mt-2 text-2xl font-extrabold text-[#0F7640]">2 Sessions</div>
-            <p className="mt-1 text-xs text-emerald-600 font-medium">LH-2 & Skills Lab B</p>
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Active Departments</span>
+            <div className="mt-2 text-2xl font-extrabold text-[#0F7640]">
+              {(departments || []).filter((d) => !d.isArchived).length}
+            </div>
+            <p className="mt-1 text-xs text-emerald-600 font-medium">Live institutional registry</p>
           </div>
           <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">CA Scores Pending</span>
-            <div className="mt-2 text-2xl font-extrabold text-amber-600">24 Trainees</div>
-            <p className="mt-1 text-xs text-amber-700 font-medium">CHE 213 Practical CA1</p>
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">CA Grading Queue</span>
+            <div className="mt-2 text-2xl font-extrabold text-amber-600">
+              {facultyCourses.length > 0 ? `${facultyCourses.length} Active` : 'None Pending'}
+            </div>
+            <p className="mt-1 text-xs text-amber-700 font-medium">Continuous Assessment &amp; Exams</p>
           </div>
           <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Average Attendance</span>
-            <div className="mt-2 text-2xl font-extrabold text-teal-700">89.4%</div>
-            <p className="mt-1 text-xs text-teal-600 font-medium">&ge; 75% NBTE Compliance</p>
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Attendance Threshold</span>
+            <div className="mt-2 text-2xl font-extrabold text-teal-700">
+              {schoolProfile?.attendanceCutoffPct ?? 75}%
+            </div>
+            <p className="mt-1 text-xs text-teal-600 font-medium">Minimum Exam Eligibility Rule</p>
           </div>
         </div>
 
@@ -1363,17 +1373,32 @@ export const DashboardView: React.FC = () => {
 
   const recentPayments = useMemo(
     () =>
-      receipts.slice(0, 6).map((r) => ({
-        date: r.paidAt ? new Date(r.paidAt).toLocaleDateString('en-NG', { dateStyle: 'medium' }) : 'Recent',
-        student: r.studentName || 'Student',
-        program: r.matricNumber || 'Portal Payment',
-        item: `Receipt #${r.receiptNumber || 'Verified'}`,
-        channel:
-          r.paymentMethod === 'bank_transfer_direct'
+      receipts.slice(0, 6).map((r) => {
+        const rawMethod = String(r.paymentMethod || 'Online').trim().toUpperCase();
+        const formattedMethod =
+          rawMethod === 'BANK_TRANSFER' || rawMethod === 'BANK_TRANSFER_DIRECT'
             ? 'Bank Transfer'
-            : String(r.paymentMethod || 'Online').toUpperCase(),
-        amount: formatKobo(Number(r.amountKobo) || 0),
-      })),
+            : rawMethod === 'PAYSTACK'
+            ? 'Paystack'
+            : rawMethod === 'REMITA'
+            ? 'Remita'
+            : rawMethod === 'FLUTTERWAVE'
+            ? 'Flutterwave'
+            : rawMethod === 'CASH'
+            ? 'Cash'
+            : rawMethod
+                .replace(/_/g, ' ')
+                .toLowerCase()
+                .replace(/\b\w/g, (ch) => ch.toUpperCase());
+        return {
+          date: r.paidAt ? new Date(r.paidAt).toLocaleDateString('en-NG', { dateStyle: 'medium' }) : 'Recent',
+          student: r.studentName || 'Student',
+          program: [r.programme, r.level].filter(Boolean).join(' • ') || r.matricNumber || 'Portal Payment',
+          item: `Receipt #${r.receiptNumber || 'Verified'}`,
+          channel: formattedMethod,
+          amount: formatKobo(Number(r.amountKobo) || 0),
+        };
+      }),
     [receipts]
   );
 

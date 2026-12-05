@@ -449,9 +449,29 @@ export const AdminView: React.FC = () => {
           setGatewaySettings((prev) =>
             prev.map((def) => {
               const matched = gwData.find((row: any) => row.gateway_type === def.gateway_type);
-              return matched
-                ? { ...def, ...matched }
-                : { ...def, id: activeCollegeId === 'bethsaida' ? def.id : `${activeCollegeId}-${def.gateway_type}`, college_id: activeCollegeId, is_enabled: false, public_key: '', secret_key: '', webhook_secret: '' };
+              if (matched) return { ...def, ...matched };
+              if (activeCollegeId === 'bethsaida') {
+                return { ...def, college_id: activeCollegeId, is_enabled: false, public_key: '', secret_key: '', webhook_secret: '' };
+              }
+              return {
+                ...def,
+                id: `${activeCollegeId}-${def.gateway_type}`,
+                college_id: activeCollegeId,
+                is_enabled: false,
+                public_key: '',
+                secret_key: '',
+                webhook_secret: '',
+                sender_email:
+                  def.gateway_type === 'email_resend'
+                    ? (schoolProfile?.officialEmail || `admissions@${activeCollegeId}.edu.ng`)
+                    : '',
+                sender_name:
+                  def.gateway_type === 'email_resend'
+                    ? (schoolProfile?.institutionName || activeCollegeId.toUpperCase())
+                    : def.gateway_type === 'sms_termii'
+                    ? (schoolProfile?.institutionAcronym || activeCollegeId.toUpperCase()).slice(0, 11)
+                    : '',
+              };
             })
           );
           gwData.forEach((gw) => {

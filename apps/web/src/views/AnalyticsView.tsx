@@ -612,7 +612,9 @@ export const AnalyticsView: React.FC = () => {
               {hospitalData.length > 0 ? `${Math.round(hospitalData.reduce((s, h) => s + h.logbookCompletionPct, 0) / hospitalData.length)}%` : '0%'}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-amber-700 font-semibold">{hospitalData.length} Active Sites</span>
+              <span className="text-amber-700 font-semibold">
+                {hospitalData.length} {hospitalData.length === 1 ? 'Active Site' : 'Active Sites'}
+              </span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">Live placement status</span>
             </div>
@@ -751,7 +753,11 @@ export const AnalyticsView: React.FC = () => {
                   </div>
                   <span className="hidden sm:inline text-slate-300">•</span>
                   <span className="text-slate-500 text-[11px] sm:text-xs">
-                    Billed: {formatNaira(totalBilledKobo)} ({recoveryPct}% recovery)
+                    Billed: {formatNaira(totalBilledKobo || feeRecoveryData.reduce((s, f) => s + f.totalBilledKobo, 0))} (
+                    {(() => {
+                      const effBilled = totalBilledKobo || feeRecoveryData.reduce((s, f) => s + f.totalBilledKobo, 0);
+                      return effBilled > 0 ? Math.min(100, Math.round((totalCollectedKobo / effBilled) * 100)) : recoveryPct;
+                    })()}% recovery)
                   </span>
                 </div>
               }

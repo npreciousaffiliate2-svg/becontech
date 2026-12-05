@@ -1392,7 +1392,7 @@ export const LearningView: React.FC = () => {
                     {t.title}
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    {pluralize(t.totalQuestions, 'Question')} • {pluralize(t.durationMinutes, 'Minute')} • Pass Mark: {t.passMarkPercentage}%
+                    {pluralize(Number(t.totalQuestions ?? (t as any).questionCount ?? 0), 'Question')} • {pluralize(Number(t.durationMinutes ?? 30), 'Minute')} • Pass Mark: {Number(t.passMarkPercentage ?? (t as any).passMarkPercent ?? 50)}%
                   </p>
                 </div>
 

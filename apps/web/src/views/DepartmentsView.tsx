@@ -1069,7 +1069,11 @@ export const DepartmentsView: React.FC = () => {
                 );
               })
               .map((p) => {
-              const quotaPercent = Math.round((p.studentsCount / p.boardQuota) * 100);
+              const enrolledCount = Number(p.studentsCount ?? (p as any).enrolledCount ?? 0);
+              const quotaCount = Number(p.boardQuota || 0);
+              const quotaPercent = quotaCount > 0 ? Math.round((enrolledCount / quotaCount) * 100) : 0;
+              const durationText = p.duration || ((p as any).durationYears ? `${(p as any).durationYears} Years` : 'Full-Time');
+              const credentialText = p.credentialAwarded || (p as any).awardType || 'National Diploma';
               return (
                 <div
                   key={p.id}
@@ -1104,11 +1108,11 @@ export const DepartmentsView: React.FC = () => {
                     <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100 text-xs">
                       <div>
                         <span className="text-slate-400 block text-[11px]">Duration</span>
-                        <span className="font-semibold text-slate-800">{p.duration}</span>
+                        <span className="font-semibold text-slate-800">{durationText}</span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Credential</span>
-                        <span className="font-semibold text-slate-800">{p.credentialAwarded}</span>
+                        <span className="font-semibold text-slate-800">{credentialText}</span>
                       </div>
                       <div>
                         <span className="text-slate-400 block text-[11px]">Regulatory Council</span>
@@ -1124,7 +1128,7 @@ export const DepartmentsView: React.FC = () => {
                       <div className="flex justify-between text-xs">
                         <span className="text-slate-500 font-medium">Current Enrollment</span>
                         <span className="font-bold text-slate-900">
-                          {p.studentsCount} / {p.boardQuota} ({quotaPercent}%)
+                          {enrolledCount} / {quotaCount} ({quotaPercent}%)
                         </span>
                       </div>
                       <div className="h-1.5 w-full bg-slate-100 rounded-[4px] overflow-hidden">

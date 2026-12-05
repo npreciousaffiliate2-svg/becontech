@@ -170,10 +170,10 @@ export const ReportsView: React.FC = () => {
       departmentName: s.programme || s.departmentName || 'General',
       level: s.level || '100L',
       cgpa: s.cgpa ? String(s.cgpa) : '0.00',
-      feeClearanceStatus: s.feeStatus === 'PAID' ? 'CLEARED' : 'PENDING',
-      logbookStatus: s.clinicalClearance === 'CLEARED' ? 'VERIFIED' : 'PENDING',
+      feeClearanceStatus: ['PAID', 'CLEARED'].includes(String(s.feesStatus || s.feeStatus || '').toUpperCase()) ? 'CLEARED' : 'PENDING',
+      logbookStatus: ['CLEARED', 'VERIFIED'].includes(String(s.clinicalClearance || '').toUpperCase()) ? 'VERIFIED' : 'PENDING',
       councilIndexNo: s.councilIndexNo || 'Pending',
-      boardEligibility: s.feeStatus === 'PAID' ? 'QUALIFIED' : 'BARRED',
+      boardEligibility: ['PAID', 'CLEARED'].includes(String(s.feesStatus || s.feeStatus || '').toUpperCase()) ? 'QUALIFIED' : 'BARRED',
     }));
   }, [savedRosterCandidates, sisStudents]);
 
@@ -447,7 +447,7 @@ export const ReportsView: React.FC = () => {
       align: 'center' as const,
       nowrap: true,
       render: (c: CandidateRosterItem) => (
-        <span className="font-bold text-slate-900 text-xs font-sans">{c.cgpa} / 4.00</span>
+        <span className="font-bold text-slate-900 text-xs font-sans">{c.cgpa} / 5.00</span>
       ),
     },
     {
@@ -1113,7 +1113,7 @@ export const ReportsView: React.FC = () => {
                   metaItems: [
                     { label: 'Academic Session', value: schoolProfile?.activeSession || '2026/2027', highlight: true },
                     { label: 'Qualified Candidates', value: `${qualified.length} Cleared Trainees`, highlight: true },
-                    { label: 'Minimum CGPA Threshold', value: '2.00 / 4.00 Met' },
+                    { label: 'Minimum CGPA Threshold', value: '2.00 / 5.00 Met' },
                     { label: 'Bursary & Logbooks', value: '100% Verified' },
                   ],
                   tableColumns: [

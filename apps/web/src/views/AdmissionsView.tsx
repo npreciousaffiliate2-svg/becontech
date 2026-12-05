@@ -532,9 +532,12 @@ export const AdmissionsView: React.FC = () => {
       c.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.applicationNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.phone.includes(searchQuery);
+    const selectedDeptObj = tenantDepartments.find((d) => d.code === selectedDeptFilter);
     const matchesDept =
       selectedDeptFilter === 'ALL' ||
       c.department === selectedDeptFilter ||
+      (selectedDeptObj && c.department === selectedDeptObj.name) ||
+      String(c.programmeCode || '').toUpperCase() === selectedDeptFilter.toUpperCase() ||
       tenantProgrammes.find((p) => p.code === c.programmeCode)?.departmentCode === selectedDeptFilter ||
       tenantProgrammes.find((p) => p.code === c.programmeCode)?.departmentName === selectedDeptFilter;
     const matchesProg =

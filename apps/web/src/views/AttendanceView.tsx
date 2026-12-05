@@ -1215,9 +1215,20 @@ export const AttendanceView: React.FC = () => {
                     </div>
                     <div>
                       <span className="text-slate-400 block text-[10px] uppercase">Clearance Status</span>
-                      <span className="font-extrabold text-[#13A348] text-xs block">
-                        CLEARED FOR ALL EXAMINATIONS
-                      </span>
+                      {(() => {
+                        const cutoff = schoolProfile?.attendanceCutoffPct ?? 75;
+                        const pct = selectedDocketStudent.totalSessions > 0
+                          ? Math.round((selectedDocketStudent.attendedSessions / selectedDocketStudent.totalSessions) * 100)
+                          : 0;
+                        const attOk = (selectedDocketStudent.totalSessions > 0 && pct >= cutoff) || selectedDocketStudent.waiverGranted;
+                        const feeOk = selectedDocketStudent.bursaryStatus === 'CLEARED';
+                        const isFullyCleared = attOk && feeOk;
+                        return (
+                          <span className={`font-extrabold text-xs block ${isFullyCleared ? 'text-[#13A348]' : 'text-[#F83A20]'}`}>
+                            {isFullyCleared ? 'CLEARED FOR ALL EXAMINATIONS' : !attOk ? 'BARRED — BELOW ATTENDANCE CUTOFF' : 'PENDING BURSARY CLEARANCE'}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>
@@ -1301,8 +1312,8 @@ export const AttendanceView: React.FC = () => {
               <div className="mt-6 pt-4 border-t border-slate-200 grid grid-cols-2 items-end">
                 <div>
                   <span className="text-[10px] text-slate-400 block uppercase">Bursary Clearance Stamp</span>
-                  <div className="w-28 h-10 border border-dashed border-emerald-600 rounded-[4px] flex items-center justify-center text-[10px] font-bold text-[#0F7640] bg-emerald-50/50 mt-1">
-                    FEES CLEARED
+                  <div className={`w-28 h-10 border border-dashed rounded-[4px] flex items-center justify-center text-[10px] font-bold mt-1 ${selectedDocketStudent.bursaryStatus === 'CLEARED' ? 'border-emerald-600 text-[#0F7640] bg-emerald-50/50' : 'border-amber-500 text-amber-700 bg-amber-50/60'}`}>
+                    {selectedDocketStudent.bursaryStatus === 'CLEARED' ? 'FEES CLEARED' : 'FEES PENDING'}
                   </div>
                 </div>
                 <div className="text-right">

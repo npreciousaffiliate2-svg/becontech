@@ -955,7 +955,7 @@ export const StaffView: React.FC = () => {
       nowrap: true,
       render: (l: LeaveRecord) => (
         <div>
-          <span className="font-bold text-slate-900 block">{pluralize(l.durationDays, 'Working Day')}</span>
+          <span className="font-bold text-slate-900 block">{pluralize(Number(l.durationDays ?? (l as any).days ?? 1), 'Working Day')}</span>
           <span className="text-[11px] text-slate-500">{l.startDate} to {l.endDate}</span>
         </div>
       ),
@@ -1931,7 +1931,7 @@ export const StaffView: React.FC = () => {
               </div>
               <div>
                 <span className="text-slate-400 block text-[11px]">Duration</span>
-                <span className="font-bold text-slate-900">{selectedLeave.durationDays} Working Days</span>
+                <span className="font-bold text-slate-900">{pluralize(Number(selectedLeave.durationDays ?? (selectedLeave as any).days ?? 1), 'Working Day')}</span>
               </div>
               <div>
                 <span className="text-slate-400 block text-[11px]">Period</span>

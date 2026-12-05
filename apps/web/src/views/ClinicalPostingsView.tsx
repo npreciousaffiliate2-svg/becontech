@@ -781,11 +781,13 @@ export const ClinicalPostingsView: React.FC = () => {
       header: 'Trainees Hosted / Quota',
       nowrap: true,
       render: (s: PostingSite) => {
-        const pct = Math.round((s.allocatedCount / s.capacity) * 100);
+        const allocated = Number(s.allocatedCount ?? (s as any).activePostings ?? 0);
+        const cap = Number(s.capacity || 0);
+        const pct = cap > 0 ? Math.round((allocated / cap) * 100) : 0;
         return (
           <div>
             <div className="flex items-center gap-1.5 font-bold text-slate-900">
-              <span>{s.allocatedCount} of {s.capacity}</span>
+              <span>{allocated} of {cap}</span>
               <span className="text-xs text-slate-500 font-normal">({pct}%)</span>
             </div>
             <div className="w-24 bg-slate-200 h-1.5 rounded-[4px] overflow-hidden mt-1">

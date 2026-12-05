@@ -800,7 +800,7 @@ export const CommunicationsView: React.FC = () => {
         <div>
           <span className="font-bold text-[#0F7640] block">{b.batchRef}</span>
           <span className="font-semibold text-slate-900 block text-xs">{b.title}</span>
-          <span className="text-[11px] text-slate-400 font-medium">By: {b.dispatchedBy}</span>
+          <span className="text-[11px] text-slate-400 font-medium">By: {b.dispatchedBy || (b as any).sentBy || 'Administration'}</span>
         </div>
       ),
     },
@@ -825,7 +825,10 @@ export const CommunicationsView: React.FC = () => {
             {b.recipientCount} Recipients
           </span>
           <span className="text-[10px] text-slate-500 font-medium">
-            {String(b.audience || 'All Recipients').replace(/_/g, ' ')}
+            {String(b.audience || 'All Recipients')
+              .replace(/_/g, ' ')
+              .toLowerCase()
+              .replace(/\b\w/g, (ch) => ch.toUpperCase())}
           </span>
         </div>
       ),
@@ -856,7 +859,7 @@ export const CommunicationsView: React.FC = () => {
       nowrap: true,
       render: (b: BroadcastBatch) => (
         <span className="font-bold text-[#13A348] text-xs font-sans">
-          {b.deliveryRate}
+          {b.deliveryRate || (b.recipientCount > 0 && (b as any).deliveredCount != null ? `${Math.round(((b as any).deliveredCount / b.recipientCount) * 100)}%` : '100%')}
         </span>
       ),
     },
