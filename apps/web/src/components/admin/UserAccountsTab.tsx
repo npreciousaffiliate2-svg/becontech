@@ -54,7 +54,7 @@ export const UserAccountsTab: React.FC = () => {
     fullName: '',
     email: '',
     password: '',
-    role: 'ICT',
+    role: 'INSTR',
     departmentCode: '',
     matricNumber: '',
     phone: '',
@@ -63,7 +63,46 @@ export const UserAccountsTab: React.FC = () => {
   const [offboardTarget, setOffboardTarget] = useState<ManagedUserRow | null>(null);
   const [offboardStatus, setOffboardStatus] = useState<'EXITED' | 'SUSPENDED'>('EXITED');
   const [offboardReason, setOffboardReason] = useState('');
+  const [roleTarget, setRoleTarget] = useState<ManagedUserRow | null>(null);
+  const [nextRole, setNextRole] = useState<string>('INSTR');
+  const [nextDeptCode, setNextDeptCode] = useState<string>('');
+  const [roleReason, setRoleReason] = useState<string>('');
   const [resettingEmail, setResettingEmail] = useState<string | null>(null);
+
+  const handleUpdateUserRole = async () => {
+    if (!roleTarget) return;
+    setIsSubmitting(true);
+    try {
+      const { ok, json } = await callManageSchoolUsers({
+        subAction: 'UPDATE_ROLE',
+        collegeId: activeCollegeId,
+        id: roleTarget.id,
+        email: roleTarget.email,
+        role: nextRole,
+        departmentCode: nextDeptCode || null,
+        reason: roleReason.trim() || 'Role promotion / reassignment',
+      });
+      if (!ok) {
+        throw new Error(json?.error?.message || 'Could not update user role.');
+      }
+      showToast({
+        type: 'success',
+        title: 'Role Updated & Audited',
+        message: `${roleTarget.full_name} is now assigned role ${nextRole}. Their permissions and scope update immediately while all historical records are preserved.`,
+      });
+      setRoleTarget(null);
+      setRoleReason('');
+      await loadUsers();
+    } catch (err: any) {
+      showToast({
+        type: 'danger',
+        title: 'Role Change Failed',
+        message: err?.message || 'Could not update user role.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleTriggerPasswordReset = async (target: ManagedUserRow) => {
     const email = (target.email || '').trim().toLowerCase();
@@ -431,6 +470,22 @@ export const UserAccountsTab: React.FC = () => {
                             Impersonate
                           </Button>
                         )}
+                      {st === 'ACTIVE' &&
+                        isSuperAdmin &&
+                        u.email.toLowerCase() !== (persona?.email || '').toLowerCase() && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setRoleTarget(u);
+                              setNextRole(normalizeRoleCode(u.role));
+                              setNextDeptCode(u.department_code || '');
+                              setRoleReason('');
+                            }}
+                          >
+                            Change Role
+                          </Button>
+                        )}
                       {st === 'ACTIVE' ? (
                         <Button
                           size="sm"
@@ -593,6 +648,63 @@ export const UserAccountsTab: React.FC = () => {
                 onClick={() => void handleUpdateAccountStatus(offboardTarget, offboardStatus, offboardReason)}
               >
                 Confirm &amp; Revoke Access
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Promote / Change Role Modal */}
+      <Modal
+        isOpen={Boolean(roleTarget)}
+        onClose={() => setRoleTarget(null)}
+        title="Promote or Reassign User Role"
+        description="Update this staff member's institutional role and department scope. All historical grades, courses, and payroll records are preserved and the change is logged in the audit trail."
+        size="md"
+      >
+        {roleTarget && (
+          <div className="space-y-4 text-xs">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-[4px]">
+              <p className="font-bold text-slate-900">{roleTarget.full_name}</p>
+              <p className="text-slate-500">
+                {roleTarget.email} • Current Role: <strong>{normalizeRoleCode(roleTarget.role)}</strong>
+              </p>
+            </div>
+            <Select
+              label="New Portal Role"
+              value={nextRole}
+              onChange={(val) => setNextRole(val)}
+              options={roleChoices}
+            />
+            <Select
+              label="Department Scope (Required for HOD / Lecturer)"
+              value={nextDeptCode}
+              onChange={(val) => setNextDeptCode(val)}
+              options={[
+                { value: '', label: 'Institution-wide / Unassigned' },
+                ...(departments || [])
+                  .filter((d) => !d.isArchived)
+                  .map((d) => ({ value: d.code, label: `${d.code} — ${d.name}` })),
+              ]}
+            />
+            <Input
+              label="Promotion / Reassignment Reason (Logged in Audit Trail)"
+              value={roleReason}
+              onChange={(e) => setRoleReason(e.target.value)}
+              placeholder="e.g., Promoted from Lecturer to Head of Community Health Department"
+            />
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <Button type="button" variant="secondary" size="sm" onClick={() => setRoleTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="bg-[#0F7640] hover:bg-[#093322]"
+                isLoading={isSubmitting}
+                onClick={() => void handleUpdateUserRole()}
+              >
+                Save New Role
               </Button>
             </div>
           </div>

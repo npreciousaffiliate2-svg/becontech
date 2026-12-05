@@ -1351,53 +1351,72 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
 
-        {/* Faculty Courses Table */}
-        <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Assigned Courses & Continuous Assessment</h2>
-              <p className="text-xs text-slate-500">Track grade submissions and class registers for active teaching modules</p>
+        {/* Faculty Courses Table (using @campusone/ui Table) */}
+        <Card
+          header={
+            <div className="flex items-center justify-between w-full gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Assigned Courses &amp; Continuous Assessment</h2>
+                <p className="text-xs text-slate-500">Track grade submissions and class registers for your assigned teaching modules</p>
+              </div>
+              {facultyCourses.length > 0 && (
+                <Button size="sm" onClick={() => navigate('/academics')}>
+                  Manage All Scores
+                </Button>
+              )}
             </div>
-            <Button size="sm" onClick={() => navigate('/academics')}>
-              Manage All Scores
-            </Button>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[11px]">
-                <tr>
-                  <th className="py-2.5 px-3">Code</th>
-                  <th className="py-2.5 px-3">Course Title</th>
-                  <th className="py-2.5 px-3 text-center">Enrolled</th>
-                  <th className="py-2.5 px-3 text-center">Scores Entered</th>
-                  <th className="py-2.5 px-3 text-center">Sessions Held</th>
-                  <th className="py-2.5 px-3 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
-                {facultyCourses.map((c, i) => (
-                  <tr key={i} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-3 font-bold text-[#0F7640]">{c.code}</td>
-                    <td className="py-3 px-3 font-semibold text-slate-900">{c.title}</td>
-                    <td className="py-3 px-3 text-center">{c.enrolled}</td>
-                    <td className="py-3 px-3 text-center font-bold">
-                      <span className={c.caSubmitted === c.caTotal ? 'text-emerald-700' : 'text-amber-600'}>
-                        {c.caSubmitted} / {c.caTotal}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-center">{c.attendanceSessions}</td>
-                    <td className="py-3 px-3 text-center">
-                      <Button size="sm" variant="secondary" onClick={() => navigate('/academics')}>
-                        Enter Scores
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          }
+        >
+          <Table
+            columns={[
+              {
+                key: 'code',
+                header: 'Code',
+                render: (c: any) => <span className="font-bold text-[#0F7640]">{c.code}</span>,
+              },
+              {
+                key: 'title',
+                header: 'Course Title',
+                render: (c: any) => <span className="font-semibold text-slate-900">{c.title}</span>,
+              },
+              {
+                key: 'enrolled',
+                header: 'Enrolled',
+                align: 'center' as const,
+                render: (c: any) => <span>{c.enrolled ?? 0}</span>,
+              },
+              {
+                key: 'scores',
+                header: 'Scores Entered',
+                align: 'center' as const,
+                render: (c: any) => (
+                  <span className={`font-bold ${c.caSubmitted === c.caTotal ? 'text-emerald-700' : 'text-amber-600'}`}>
+                    {c.caSubmitted ?? 0} / {c.caTotal ?? 0}
+                  </span>
+                ),
+              },
+              {
+                key: 'sessions',
+                header: 'Sessions Held',
+                align: 'center' as const,
+                render: (c: any) => <span>{c.attendanceSessions ?? 0}</span>,
+              },
+              {
+                key: 'action',
+                header: 'Action',
+                align: 'center' as const,
+                render: () => (
+                  <Button size="sm" variant="secondary" onClick={() => navigate('/academics')}>
+                    Enter Scores
+                  </Button>
+                ),
+              },
+            ]}
+            data={facultyCourses}
+            searchable={false}
+            keyExtractor={(c: any) => c.code}
+          />
+        </Card>
       </div>
     );
   }

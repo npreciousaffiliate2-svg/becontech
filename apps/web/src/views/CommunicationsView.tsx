@@ -109,7 +109,8 @@ export const CommunicationsView: React.FC = () => {
   const { session, isDense, recordAudit, schoolProfile, updateSchoolProfile, activeCollegeId, addNotification, departments } = useApp();
   const [sisStudents] = useSharedRecords<any>('sis.students', []);
   const [hrStaff] = useSharedRecords<any>('staff.members', []);
-  const isStaff = session.activeRole !== 'STU' && session.activeRole !== 'SPON';
+  // Only executive / comms officers can access the school's Bulk SMS/Email backbone, delivery logs, triggers, and circular publishing
+  const isStaff = ['SADMIN', 'PROVOST', 'REG', 'BURSAR'].includes(session.activeRole);
   const isStudent = !isStaff;
   const { showToast } = useToast();
 

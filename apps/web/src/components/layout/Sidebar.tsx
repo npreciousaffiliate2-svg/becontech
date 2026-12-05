@@ -86,6 +86,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const activeCampusObj = campuses.find((c) => c.id === activeCampusId) || null;
   const canManageCampuses = isSuperAdmin || session.activeRole === 'SADMIN' || session.activeRole === 'PROVOST' || session.activeRole === 'REG';
+  const canSwitchCampus = canManageCampuses || session.activeRole === 'BURSAR';
+  const canManageComms = canSwitchCampus;
+  const isLecturerOnly = session.activeRole === 'INSTR';
 
   // Single active submenu (when one module is selected, others are closed)
   const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
@@ -172,6 +175,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ? [
                 { name: 'My Broadsheet Results', path: '/academics/broadsheet' },
                 { name: 'Official Transcript', path: '/academics/transcript' },
+              ]
+            : isLecturerOnly
+            ? [
+                { name: 'Score Entry', path: '/academics/scores' },
               ]
             : [
                 { name: 'Score Entry', path: '/academics/scores' },
@@ -358,10 +365,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ],
         },
         {
-          name: isStudent ? 'College Notice Board' : 'Messages & Notices',
+          name: canManageComms ? 'Messages & Notices' : 'College Notice Board',
           path: '/messages',
           icon: <MessageSquare size={19} />,
-          subItems: isStudent
+          subItems: !canManageComms
             ? [
                 { name: 'Official Circulars', path: '/messages/notices' },
               ]
@@ -518,8 +525,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </div>
 
-          {/* UseOneID-Style Multi-Campus Switcher (shown when school has 2+ campuses) */}
-          {campuses.length > 1 && (
+          {/* Multi-Campus Switcher (strictly restricted to executive multi-campus admins) */}
+          {canSwitchCampus && campuses.length > 1 && (
             <div
               ref={campusSwitcherRef}
               className={`border-b border-white/10 relative shrink-0 ${isCollapsed ? 'px-2 py-2.5' : 'px-3 py-2.5'}`}

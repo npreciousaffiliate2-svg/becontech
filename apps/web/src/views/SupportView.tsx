@@ -99,12 +99,19 @@ export const SupportView: React.FC = () => {
   // FAQ Accordion states
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  const isStudent = session.activeRole === 'STU' || session.activeRole === 'SPON';
+  // Only executive / support-desk roles can manage all school tickets, FAQs, and office directory
+  const canManageSupport = ['SADMIN', 'PROVOST', 'REG', 'BURSAR'].includes(session.activeRole);
+  const isStudent = !canManageSupport;
 
-  /* ─── DERIVED TICKETS (Scoped by role) ─── */
+  /* ─── DERIVED TICKETS (Strictly scoped: non-admins ONLY see their own submitted tickets) ─── */
   const visibleTickets = supportTickets.filter((t) => {
-    if (isStudent && t.userId !== session.userId && t.userEmail !== session.email) {
-      return false;
+    if (!canManageSupport) {
+      const myEmail = String(session.email || persona?.email || '').trim().toLowerCase();
+      const ticketEmail = String(t.userEmail || '').trim().toLowerCase();
+      const isOwn =
+        (session.userId && t.userId === session.userId) ||
+        (myEmail && ticketEmail && myEmail === ticketEmail);
+      if (!isOwn) return false;
     }
     if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
     if (categoryFilter !== 'ALL' && t.category !== categoryFilter) return false;

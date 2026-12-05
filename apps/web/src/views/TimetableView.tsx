@@ -112,8 +112,8 @@ export const TimetableView: React.FC = () => {
   const isStudent = session?.activeRole === 'STU' || session?.activeRole === 'SPON';
   const isInstructor = session?.activeRole === 'INSTR';
 
-  /* ─── TAB ROUTING STATE ─── */
-  const validTabs = isStudent
+  /* ─── TAB ROUTING STATE (Lecturers & Students see Classes + Practicals only; Admins manage Venues & Faculty Load) ─── */
+  const validTabs = isStudent || isInstructor
     ? ['classes', 'practicals']
     : ['classes', 'practicals', 'venues', 'faculty'];
   const activeTab = tab && validTabs.includes(tab) ? tab : 'classes';

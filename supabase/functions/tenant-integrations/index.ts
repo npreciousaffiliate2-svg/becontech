@@ -1523,7 +1523,83 @@ Deno.serve(async (req: Request) => {
       return json(200, { success: true, data: { id: targetProf.id, status: nextStatus } });
     }
 
-    return json(400, { success: false, error: { code: 'INVALID_SUBACTION', message: 'Supported subActions: LIST, CREATE, UPDATE_STATUS.' } });
+    if (subAction === 'UPDATE_ROLE') {
+      const id = String(body.id || '').trim();
+      const email = String(body.email || '').trim().toLowerCase();
+      const nextRole = String(body.role || '').trim().toUpperCase();
+      const departmentCode = body.departmentCode !== undefined ? (String(body.departmentCode || '').trim() || null) : undefined;
+      const reason = String(body.reason || '').trim() || 'Role promotion / reassignment';
+
+      if (!nextRole) {
+        return json(400, { success: false, error: { code: 'MISSING_ROLE', message: 'Target role is required.' } });
+      }
+
+      let query = admin
+        .from('profiles')
+        .select('id, email, full_name, role, department_code, auth_user_id, college_id')
+        .eq('college_id', targetCollegeId);
+      if (id) query = query.eq('id', id);
+      else if (email) query = query.ilike('email', email);
+      else return json(400, { success: false, error: { code: 'MISSING_TARGET', message: 'User id or email is required.' } });
+
+      const { data: targetProf } = await query.maybeSingle();
+      if (!targetProf) {
+        return json(404, { success: false, error: { code: 'NOT_FOUND', message: 'User not found in this school.' } });
+      }
+
+      const updateFields: Record<string, any> = {
+        role: nextRole,
+        updated_at: new Date().toISOString(),
+      };
+      if (departmentCode !== undefined) {
+        updateFields.department_code = departmentCode;
+      }
+
+      const { error: updErr } = await admin
+        .from('profiles')
+        .update(updateFields)
+        .eq('id', targetProf.id)
+        .eq('college_id', targetCollegeId);
+
+      if (updErr) {
+        return json(500, { success: false, error: { code: 'ROLE_UPDATE_FAILED', message: updErr.message } });
+      }
+
+      if (targetProf.auth_user_id) {
+        await admin.auth.admin.updateUserById(targetProf.auth_user_id, {
+          user_metadata: {
+            full_name: targetProf.full_name,
+            role: nextRole,
+            college_id: targetCollegeId,
+          },
+        }).catch(() => {});
+      }
+
+      await admin.from('audit_logs').insert({
+        id: `aud-role-${targetCollegeId}-${Date.now()}`,
+        college_id: targetCollegeId,
+        actor_id: callerEmail,
+        actor_role: String(callerProf?.role || 'SADMIN'),
+        action: 'USER_ROLE_CHANGED',
+        entity_type: 'USER_PROFILE',
+        entity_id: targetProf.email,
+        before_snapshot: { role: targetProf.role, department_code: targetProf.department_code },
+        after_snapshot: { role: nextRole, department_code: departmentCode ?? targetProf.department_code, reason },
+        timestamp: new Date().toISOString(),
+      });
+
+      return json(200, {
+        success: true,
+        data: {
+          id: targetProf.id,
+          previousRole: targetProf.role,
+          role: nextRole,
+          department_code: departmentCode ?? targetProf.department_code,
+        },
+      });
+    }
+
+    return json(400, { success: false, error: { code: 'INVALID_SUBACTION', message: 'Supported subActions: LIST, CREATE, UPDATE_STATUS, UPDATE_ROLE.' } });
   }
 
   return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify, school-password-reset, send-school-email, submit-lead, self-onboard-school, public-plans.' } });

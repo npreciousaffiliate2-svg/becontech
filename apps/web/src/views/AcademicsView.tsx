@@ -72,18 +72,26 @@ export const AcademicsView: React.FC = () => {
   const { tab: routeTab } = useParams();
   const navigate = useNavigate();
 
-  // Role Scope Enforcer: Students & Sponsors view personal broadsheet & transcripts only
+  // Role Scope Enforcer:
+  // - Students & Sponsors view personal broadsheet & transcripts only
+  // - Lecturers (INSTR) ONLY access Score Entry for their assigned courses (cannot view/alter other courses, broadsheets, transcripts, or curriculum)
+  // - HODs (HOD) are scoped strictly to their own department
   const isStudent = session.activeRole === 'STU' || session.activeRole === 'SPON';
+  const isLecturer = session.activeRole === 'INSTR';
+  const isHod = session.activeRole === 'HOD';
   const isApplicant = isStudent && persona.scopeBadge === 'Admission Applicant';
 
-  // Industry-standard page routing with role defaults
+  // Industry-standard page routing with strict role defaults
   const activeTab = isStudent
     ? routeTab === 'transcript'
       ? 'transcript'
       : 'broadsheet'
+    : isLecturer
+    ? 'scores'
     : routeTab || 'scores';
 
   const handleTabChange = (id: string) => {
+    if (isLecturer && id !== 'scores') return;
     if (id === 'scores') {
       navigate('/academics');
     } else {
@@ -91,16 +99,48 @@ export const AcademicsView: React.FC = () => {
     }
   };
 
+  // Strict course scoping by role
+  const scopedCourses = useMemo(() => {
+    const all = courses || [];
+    if (isLecturer) {
+      const myName = String(session.fullName || persona?.fullName || '').trim().toLowerCase();
+      const myEmail = String(session.email || persona?.email || '').trim().toLowerCase();
+      return all.filter((c) => {
+        const lec = String(c.lecturer || '').trim().toLowerCase();
+        if (!lec || lec === 'tbd') return false;
+        return (myName && (lec === myName || lec.includes(myName) || myName.includes(lec))) || (myEmail && lec === myEmail);
+      });
+    }
+    if (isHod) {
+      const myDept = String(persona?.department || '').trim().toLowerCase();
+      if (!myDept) return all;
+      const matchedDept = (departments || []).find(
+        (d) =>
+          d.code.toLowerCase() === myDept ||
+          d.name.toLowerCase().includes(myDept) ||
+          myDept.includes(d.name.toLowerCase())
+      );
+      if (matchedDept) {
+        return all.filter((c) => c.departmentCode === matchedDept.code);
+      }
+    }
+    return all;
+  }, [courses, departments, isLecturer, isHod, session.fullName, session.email, persona]);
+
   // Score Entry Grid State (100% Live — Synced from Registry Courses & SIS Students)
   const [selectedCourse, setSelectedCourse] = useState('');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('ALL');
   const [workflowStatus, setWorkflowStatus] = useState<'DRAFT' | 'HOD_APPROVED' | 'DEAN_APPROVED' | 'PUBLISHED'>('DRAFT');
 
   useEffect(() => {
-    if (!selectedCourse && courses && courses.length > 0) {
-      setSelectedCourse(courses[0].code);
+    if (scopedCourses.length === 0) {
+      if (selectedCourse) setSelectedCourse('');
+      return;
     }
-  }, [courses, selectedCourse]);
+    if (!selectedCourse || !scopedCourses.some((c) => c.code === selectedCourse)) {
+      setSelectedCourse(scopedCourses[0].code);
+    }
+  }, [scopedCourses, selectedCourse]);
 
   // One Brain: Enrolled students from SIS & active teaching staff from Staff & HR
   const [sisStudents] = useSharedRecords<any>('sis.students', []);
@@ -132,6 +172,13 @@ export const AcademicsView: React.FC = () => {
   }, [hrStaffMembers, courses]);
 
   const scores: StudentScoreRecord[] = useMemo(() => {
+    if (isLecturer && scopedCourses.length === 0) return [];
+    const activeCourseObj = scopedCourses.find((c) => c.code === selectedCourse);
+    const filterDeptCode =
+      selectedDeptFilter !== 'ALL'
+        ? selectedDeptFilter
+        : activeCourseObj?.departmentCode || 'ALL';
+
     const byMatric = new Map<string, StudentScoreRecord>();
     (savedScores || []).forEach((s) => {
       if (s?.matricNumber) byMatric.set(s.matricNumber.trim().toLowerCase(), s);
@@ -139,6 +186,10 @@ export const AcademicsView: React.FC = () => {
     const merged: StudentScoreRecord[] = [];
     const seen = new Set<string>();
     (sisStudents || []).forEach((st: any) => {
+      if (filterDeptCode !== 'ALL') {
+        const stDept = String(st.departmentCode || st.department || '').trim().toUpperCase();
+        if (stDept && !stDept.includes(filterDeptCode.toUpperCase())) return;
+      }
       const matric = st.matricNumber || st.id;
       if (!matric) return;
       const key = String(matric).trim().toLowerCase();
@@ -153,14 +204,16 @@ export const AcademicsView: React.FC = () => {
         }
       );
     });
-    (savedScores || []).forEach((s) => {
-      const key = s?.matricNumber?.trim().toLowerCase();
-      if (key && !seen.has(key)) {
-        merged.push(s);
-      }
-    });
+    if (filterDeptCode === 'ALL') {
+      (savedScores || []).forEach((s) => {
+        const key = s?.matricNumber?.trim().toLowerCase();
+        if (key && !seen.has(key)) {
+          merged.push(s);
+        }
+      });
+    }
     return merged;
-  }, [sisStudents, savedScores]);
+  }, [sisStudents, savedScores, isLecturer, scopedCourses, selectedCourse, selectedDeptFilter]);
 
   // Broadsheet State
   const [broadsheetDept, setBroadsheetDept] = useState('ALL');
@@ -573,6 +626,10 @@ export const AcademicsView: React.FC = () => {
                 { id: 'broadsheet', label: 'My Semester Results' },
                 { id: 'transcript', label: 'My Official Transcript' },
               ]
+            : isLecturer
+            ? [
+                { id: 'scores', label: 'My Assigned Courses — Score Entry' },
+              ]
             : [
                 { id: 'scores', label: 'Score Entry' },
                 { id: 'broadsheet', label: 'Examination Broadsheets' },
@@ -604,36 +661,45 @@ export const AcademicsView: React.FC = () => {
       {/* ─── TAB 1: Score Entry Grid ─── */}
       {activeTab === 'scores' && (
         <div className="space-y-4">
+          {isLecturer && scopedCourses.length === 0 ? (
+            <Card className="p-8 text-center bg-white border border-slate-200 rounded-[4px] shadow-sm space-y-3 max-w-xl mx-auto my-6">
+              <div className="w-12 h-12 rounded-[4px] bg-slate-100 text-slate-600 flex items-center justify-center mx-auto">
+                <BookOpen className="w-6 h-6" />
+              </div>
+              <h2 className="text-base font-bold text-slate-900">No Courses Assigned Yet</h2>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                You can only view and enter scores for courses assigned directly to you. Contact your Head of Department or Registrar to assign your teaching modules for this semester.
+              </p>
+            </Card>
+          ) : (
+            <>
           {/* Controls Bar */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-[4px] border border-slate-200 shadow-sm">
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full sm:w-auto">
               <div className="w-64">
                 <Select
-                  options={[
-                    { value: 'CHE 101', label: 'CHE 101: Primary Healthcare (3U)' },
-                    { value: 'CHE 102', label: 'CHE 102: Community Diagnosis (3U)' },
-                    { value: 'CHE 201', label: 'CHE 201: Maternal & Child Health (4U)' },
-                    { value: 'MLT 101', label: 'MLT 101: Clinical Chemistry (3U)' },
-                    { value: 'MLT 201', label: 'MLT 201: Haematology (4U)' },
-                    { value: 'PHT 101', label: 'PHT 101: Dispensing Calculations (3U)' },
-                  ]}
+                  options={scopedCourses.map((c) => ({
+                    value: c.code,
+                    label: `${c.code}: ${c.title} (${c.creditUnits ?? 3}U)`,
+                  }))}
                   value={selectedCourse}
                   onChange={(val) => setSelectedCourse(val)}
                 />
               </div>
-              <div className="w-48">
-                <Select
-                  options={[
-                    { value: 'CHE', label: 'Community Health' },
-                    { value: 'MLT', label: 'Medical Laboratory' },
-                    { value: 'PHT', label: 'Pharmacy Technician' },
-                    { value: 'HIM', label: 'Health Information' },
-                    { value: 'EHT', label: 'Environmental Health' },
-                  ]}
-                  value={selectedDeptFilter}
-                  onChange={(val) => setSelectedDeptFilter(val)}
-                />
-              </div>
+              {!isLecturer && (
+                <div className="w-48">
+                  <Select
+                    options={[
+                      { value: 'ALL', label: 'All Departments' },
+                      ...(departments || [])
+                        .filter((d) => !d.isArchived)
+                        .map((d) => ({ value: d.code, label: d.name })),
+                    ]}
+                    value={selectedDeptFilter}
+                    onChange={(val) => setSelectedDeptFilter(val)}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
@@ -674,6 +740,8 @@ export const AcademicsView: React.FC = () => {
               isDense={isDense}
             />
           </Card>
+            </>
+          )}
         </div>
       )}
 

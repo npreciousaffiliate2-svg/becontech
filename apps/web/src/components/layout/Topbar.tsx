@@ -625,8 +625,8 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobile, isSidebarCollapsed
                 </div>
               </div>
 
-              {/* Campus Switcher inside Profile Dropdown (UseOneID style, when 2+ campuses exist) */}
-              {campuses.length > 1 && (
+              {/* Campus Switcher inside Profile Dropdown (strictly restricted to executive multi-campus admins) */}
+              {['SADMIN', 'PROVOST', 'REG', 'BURSAR'].includes(session.activeRole) && campuses.length > 1 && (
                 <div className="border-b border-slate-100 py-1">
                   <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Switch Campus
