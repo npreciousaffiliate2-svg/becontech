@@ -12,9 +12,7 @@ import {
   FileCheck,
   Check,
   User,
-  Building2,
 } from 'lucide-react';
-import { Select } from '@campusone/ui';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext.tsx';
 
@@ -205,9 +203,6 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobile, isSidebarCollapsed
     persona,
     isImpersonating,
     schoolProfile,
-    campuses,
-    activeCampusId,
-    setActiveCampusId,
     notifications,
     unreadNotificationsCount,
     markNotificationAsRead,
@@ -391,21 +386,8 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobile, isSidebarCollapsed
         </nav>
       </div>
 
-      {/* ─── Right Side: Campus Switcher, Search, Notifications, Profile ─── */}
+      {/* ─── Right Side: Search, Role, Notifications, Profile ─── */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        {campuses.length > 1 && (
-          <div className="hidden sm:flex items-center gap-1.5 w-44">
-            <Building2 className="w-3.5 h-3.5 text-[#0F7640] shrink-0" />
-            <Select
-              value={activeCampusId}
-              onChange={(val) => setActiveCampusId(val)}
-              options={[
-                { value: 'ALL', label: `All Campuses (${campuses.length})` },
-                ...campuses.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` })),
-              ]}
-            />
-          </div>
-        )}
         {/* Desktop Search Bar (Hidden on Mobile for Zero Clutter) */}
         <div className="relative w-40 lg:w-64 hidden md:block" ref={searchRef}>
           <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />

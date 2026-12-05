@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -23,6 +23,9 @@ import {
   FileCheck,
   LifeBuoy,
   Package,
+  ChevronsUpDown,
+  Check,
+  Plus,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 
@@ -56,9 +59,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isMobileOpen,
   onCloseMobile,
 }) => {
-  const { session, persona, schoolProfile, institutionProfile, isImpersonating, signOut } = useApp();
+  const { session, persona, schoolProfile, institutionProfile, isImpersonating, signOut, campuses, activeCampusId, setActiveCampusId, isSuperAdmin } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const [campusSwitcherOpen, setCampusSwitcherOpen] = useState(false);
+  const campusSwitcherRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!campusSwitcherOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (campusSwitcherRef.current && !campusSwitcherRef.current.contains(e.target as Node)) {
+        setCampusSwitcherOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCampusSwitcherOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [campusSwitcherOpen]);
+
+  const activeCampusObj = campuses.find((c) => c.id === activeCampusId) || null;
+  const canManageCampuses = isSuperAdmin || session.activeRole === 'SADMIN' || session.activeRole === 'PROVOST' || session.activeRole === 'REG';
 
   // Single active submenu (when one module is selected, others are closed)
   const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
@@ -442,13 +469,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
           boxShadow: 'none',
           borderRadius: '0px',
         }}
-        className={`fixed bottom-0 left-0 z-40 flex flex-col justify-between text-white transition-all duration-200 select-none rounded-none overflow-x-hidden ${
+        className={`fixed bottom-0 left-0 z-40 flex flex-col justify-between text-white transition-all duration-200 select-none rounded-none ${
+          campusSwitcherOpen ? 'overflow-visible' : 'overflow-x-hidden'
+        } ${
           isMobileOpen
             ? 'translate-x-0 opacity-100 pointer-events-auto border-r border-white/10 visible'
             : '-translate-x-full opacity-0 pointer-events-none lg:opacity-100 lg:pointer-events-auto lg:translate-x-0 lg:border-r lg:border-white/10 lg:visible invisible'
         }`}
       >
-        <div className="flex flex-col flex-1 min-h-0 w-full overflow-x-hidden">
+        <div className={`flex flex-col flex-1 min-h-0 w-full ${campusSwitcherOpen ? 'overflow-visible' : 'overflow-x-hidden'}`}>
           {/* Brand Header */}
           <div className="h-14 px-4 border-b border-white/10 flex items-center justify-between shrink-0 w-full overflow-hidden">
             {!isCollapsed ? (
@@ -488,6 +517,114 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {isCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
             </button>
           </div>
+
+          {/* UseOneID-Style Multi-Campus Switcher (shown when school has 2+ campuses) */}
+          {campuses.length > 1 && (
+            <div
+              ref={campusSwitcherRef}
+              className={`border-b border-white/10 relative shrink-0 ${isCollapsed ? 'px-2 py-2.5' : 'px-3 py-2.5'}`}
+            >
+              <button
+                type="button"
+                onClick={() => setCampusSwitcherOpen((v) => !v)}
+                title={activeCampusObj ? activeCampusObj.name : `All Campuses (${campuses.length})`}
+                aria-label="Switch campus branch"
+                className={`w-full rounded-[4px] bg-white/10 hover:bg-white/15 border border-white/15 transition-colors flex items-center cursor-pointer ${
+                  isCollapsed ? 'h-9 justify-center px-0' : 'px-2.5 py-2 justify-between gap-2'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-6 h-6 rounded-[4px] bg-[#1EA06E] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                    {activeCampusObj ? activeCampusObj.code.slice(0, 3) : 'ALL'}
+                  </div>
+                  {!isCollapsed && (
+                    <div className="flex flex-col text-left min-w-0">
+                      <span className="text-xs font-bold text-white truncate">
+                        {activeCampusObj ? activeCampusObj.name : 'All Campuses'}
+                      </span>
+                      <span className="text-[10px] text-emerald-200/80 truncate">
+                        {activeCampusObj
+                          ? `${activeCampusObj.code}${activeCampusObj.isMain ? ' · Main Campus' : ' · Branch'}`
+                          : `${campuses.length} Active Campuses`}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                {!isCollapsed && <ChevronsUpDown className="w-3.5 h-3.5 text-emerald-200/70 shrink-0" />}
+              </button>
+
+              {campusSwitcherOpen && (
+                <div
+                  className={`absolute z-50 mt-1.5 bg-white text-slate-900 border border-slate-200 rounded-[4px] shadow-xl py-1.5 overflow-hidden ${
+                    isCollapsed ? 'left-2 w-60' : 'left-3 right-3'
+                  }`}
+                >
+                  <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    School Campuses
+                  </div>
+                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveCampusId('ALL');
+                        setCampusSwitcherOpen(false);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Building2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 truncate">All Campuses</div>
+                          <div className="text-[10px] text-slate-500">Consolidated school-wide view</div>
+                        </div>
+                      </div>
+                      {activeCampusId === 'ALL' && <Check className="w-3.5 h-3.5 text-[#0F7640] shrink-0" />}
+                    </button>
+
+                    {campuses.map((campus) => (
+                      <button
+                        key={campus.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveCampusId(campus.id);
+                          setCampusSwitcherOpen(false);
+                        }}
+                        className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-6 h-6 rounded-[4px] bg-emerald-50 border border-emerald-200 text-[#0F7640] flex items-center justify-center text-[10px] font-bold shrink-0">
+                            {campus.code.slice(0, 3)}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate">{campus.name}</div>
+                            <div className="text-[10px] text-slate-500 truncate">
+                              {campus.isMain ? 'Main Campus' : campus.city || 'Branch Campus'}
+                            </div>
+                          </div>
+                        </div>
+                        {activeCampusId === campus.id && <Check className="w-3.5 h-3.5 text-[#0F7640] shrink-0" />}
+                      </button>
+                    ))}
+                  </div>
+                  {canManageCampuses && (
+                    <div className="border-t border-slate-100 mt-1 pt-1 px-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCampusSwitcherOpen(false);
+                          navigate('/settings/school');
+                        }}
+                        className="w-full px-2.5 py-2 rounded-[4px] text-xs font-bold text-[#0F7640] hover:bg-emerald-50 flex items-center gap-2 cursor-pointer transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Manage Campuses</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Grouped Navigation Links with WordPress-style Submenus */}
           <nav className="flex-1 overflow-y-auto overflow-x-hidden w-full px-2 py-3 pb-10 space-y-4">
