@@ -36,11 +36,47 @@ import { exportToCsv, printInstitutionalDocument, requestDocumentDigitalSeal } f
 import { PersonAvatar, pluralize } from '../components/common/PersonAvatar.tsx';
 
 interface StudentScoreRecord {
+  id?: string;
+  courseCode?: string;
   matricNumber: string;
   studentName: string;
   caScore: number;
   examScore: number;
 }
+
+type ScoreWorkflowStatus = 'DRAFT' | 'SUBMITTED' | 'HOD_APPROVED' | 'DEAN_APPROVED' | 'PUBLISHED';
+
+interface CourseWorkflowRecord {
+  id: string;
+  courseCode: string;
+  status: ScoreWorkflowStatus;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+/** Roles allowed to move a course's results out of each stage (strict separation of duties). */
+const WORKFLOW_ADVANCE_ROLES: Record<Exclude<ScoreWorkflowStatus, 'PUBLISHED'>, string[]> = {
+  DRAFT: ['INSTR', 'HOD', 'SADMIN', 'EXAM', 'REG', 'PROVOST'],
+  SUBMITTED: ['HOD', 'SADMIN'],
+  HOD_APPROVED: ['PROVOST', 'SADMIN'],
+  DEAN_APPROVED: ['EXAM', 'SADMIN'],
+};
+
+const WORKFLOW_ACTION_LABEL: Record<Exclude<ScoreWorkflowStatus, 'PUBLISHED'>, string> = {
+  DRAFT: 'Submit to HOD',
+  SUBMITTED: 'Approve as HOD',
+  HOD_APPROVED: 'Approve as Dean',
+  DEAN_APPROVED: 'Publish to Portals',
+};
+
+const WORKFLOW_WAITING_LABEL: Record<Exclude<ScoreWorkflowStatus, 'PUBLISHED'>, string> = {
+  DRAFT: 'Draft',
+  SUBMITTED: 'Awaiting HOD approval',
+  HOD_APPROVED: 'Awaiting Dean sign-off',
+  DEAN_APPROVED: 'Awaiting Exams Office publication',
+};
+
+const levelDigits = (lvl?: string): string => String(lvl || '').match(/\d{3}/)?.[0] || String(lvl || '').match(/\d/)?.[0] || '';
 
 interface BroadsheetRow {
   matricNumber: string;
@@ -130,7 +166,25 @@ export const AcademicsView: React.FC = () => {
   // Score Entry Grid State (100% Live — Synced from Registry Courses & SIS Students)
   const [selectedCourse, setSelectedCourse] = useState('');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('ALL');
-  const [workflowStatus, setWorkflowStatus] = useState<'DRAFT' | 'HOD_APPROVED' | 'DEAN_APPROVED' | 'PUBLISHED'>('DRAFT');
+  // Approval stage is stored PER COURSE and persisted per school (never shared across courses or schools)
+  const [workflowRecords, setWorkflowRecords] = useSharedRecords<CourseWorkflowRecord>('academics.workflow', []);
+  const workflowStatus: ScoreWorkflowStatus =
+    (workflowRecords || []).find((w) => w.courseCode === selectedCourse)?.status || 'DRAFT';
+  const publishedCourseCodes = useMemo(
+    () => new Set((workflowRecords || []).filter((w) => w.status === 'PUBLISHED').map((w) => w.courseCode)),
+    [workflowRecords]
+  );
+  const canAdvanceWorkflow =
+    workflowStatus !== 'PUBLISHED' &&
+    WORKFLOW_ADVANCE_ROLES[workflowStatus].includes(String(session.activeRole));
+  const canReturnToLecturer = workflowStatus === 'SUBMITTED' && ['HOD', 'SADMIN'].includes(String(session.activeRole));
+  // Lecturers edit only while the sheet is a draft; after submission only the Exams Office / admin can amend
+  const canEditScores =
+    !isStudent &&
+    workflowStatus !== 'PUBLISHED' &&
+    (workflowStatus === 'DRAFT'
+      ? ['INSTR', 'HOD', 'SADMIN', 'EXAM', 'REG', 'PROVOST'].includes(String(session.activeRole))
+      : ['SADMIN', 'EXAM'].includes(String(session.activeRole)));
 
   useEffect(() => {
     if (scopedCourses.length === 0) {
@@ -172,31 +226,45 @@ export const AcademicsView: React.FC = () => {
   }, [hrStaffMembers, courses]);
 
   const scores: StudentScoreRecord[] = useMemo(() => {
-    if (isLecturer && scopedCourses.length === 0) return [];
+    if (isStudent) return [];
+    if (scopedCourses.length === 0 || !selectedCourse) return [];
     const activeCourseObj = scopedCourses.find((c) => c.code === selectedCourse);
-    const filterDeptCode =
-      selectedDeptFilter !== 'ALL'
-        ? selectedDeptFilter
-        : activeCourseObj?.departmentCode || 'ALL';
+    if (!activeCourseObj) return [];
 
-    const byMatric = new Map<string, StudentScoreRecord>();
+    // A course sheet lists ONLY students of that course's department and level (never the whole school)
+    const courseDept = String(activeCourseObj.departmentCode || '').trim().toUpperCase();
+    const courseDeptName = String((activeCourseObj as any).departmentName || '').trim().toLowerCase();
+    const courseLevel = levelDigits(activeCourseObj.level);
+    const deptFilter = !isLecturer && selectedDeptFilter !== 'ALL' ? selectedDeptFilter.toUpperCase() : '';
+
+    const courseScores = new Map<string, StudentScoreRecord>();
     (savedScores || []).forEach((s) => {
-      if (s?.matricNumber) byMatric.set(s.matricNumber.trim().toLowerCase(), s);
-    });
-    const merged: StudentScoreRecord[] = [];
-    const seen = new Set<string>();
-    (sisStudents || []).forEach((st: any) => {
-      if (filterDeptCode !== 'ALL') {
-        const stDept = String(st.departmentCode || st.department || '').trim().toUpperCase();
-        if (stDept && !stDept.includes(filterDeptCode.toUpperCase())) return;
+      if (s?.matricNumber && s.courseCode === selectedCourse) {
+        courseScores.set(s.matricNumber.trim().toLowerCase(), s);
       }
+    });
+
+    const rows: StudentScoreRecord[] = [];
+    (sisStudents || []).forEach((st: any) => {
       const matric = st.matricNumber || st.id;
       if (!matric) return;
-      const key = String(matric).trim().toLowerCase();
-      seen.add(key);
-      const existing = byMatric.get(key);
-      merged.push(
+      const stDept = String(st.departmentCode || '').trim().toUpperCase();
+      const stDeptName = String(st.department || st.departmentName || '').trim().toLowerCase();
+      const deptMatches =
+        !courseDept ||
+        stDept === courseDept ||
+        (courseDeptName && stDeptName === courseDeptName);
+      if (!deptMatches) return;
+      if (deptFilter && stDept !== deptFilter) return;
+      const stLevel = levelDigits(st.level);
+      if (courseLevel && stLevel && courseLevel !== stLevel) return;
+      const status = String(st.status || 'ACTIVE').toUpperCase();
+      if (status === 'WITHDRAWN' || status === 'EXITED') return;
+      const existing = courseScores.get(String(matric).trim().toLowerCase());
+      rows.push(
         existing || {
+          id: `${selectedCourse}::${matric}`,
+          courseCode: selectedCourse,
           matricNumber: matric,
           studentName: st.fullName || st.name || 'Student',
           caScore: 0,
@@ -204,16 +272,8 @@ export const AcademicsView: React.FC = () => {
         }
       );
     });
-    if (filterDeptCode === 'ALL') {
-      (savedScores || []).forEach((s) => {
-        const key = s?.matricNumber?.trim().toLowerCase();
-        if (key && !seen.has(key)) {
-          merged.push(s);
-        }
-      });
-    }
-    return merged;
-  }, [sisStudents, savedScores, isLecturer, scopedCourses, selectedCourse, selectedDeptFilter]);
+    return rows;
+  }, [sisStudents, savedScores, isStudent, isLecturer, scopedCourses, selectedCourse, selectedDeptFilter]);
 
   // Broadsheet State
   const [broadsheetDept, setBroadsheetDept] = useState('ALL');
@@ -221,27 +281,47 @@ export const AcademicsView: React.FC = () => {
   const [broadsheetSemester, setBroadsheetSemester] = useState('First Semester');
   const [isBroadsheetRatified, setIsBroadsheetRatified] = useState(true);
 
-  // Broadsheet Data (100% Live Derived From Entered Scores — Zero Hardcoded Demo Students)
+  // Broadsheet Data: built from ALL saved scores grouped by student and course (units come from the school's own curriculum).
+  // Students only ever see results of courses that have been formally PUBLISHED.
   const broadsheetData: BroadsheetRow[] = useMemo(() => {
-    if (!scores || scores.length === 0) return [];
-    return scores.map((s) => {
+    const unitsByCourse = new Map<string, number>();
+    (courses || []).forEach((c) => unitsByCourse.set(c.code, Number(c.creditUnits) || 3));
+    const byStudent = new Map<string, BroadsheetRow>();
+    (savedScores || []).forEach((s) => {
+      if (!s?.matricNumber || !s.courseCode) return;
+      if (isStudent && !publishedCourseCodes.has(s.courseCode)) return;
       const total = Number(s.caScore || 0) + Number(s.examScore || 0);
       const grade = total >= 70 ? 'A' : total >= 60 ? 'B' : total >= 50 ? 'C' : total >= 45 ? 'D' : 'F';
       const gp = grade === 'A' ? 5 : grade === 'B' ? 4 : grade === 'C' ? 3 : grade === 'D' ? 2 : 0;
-      return {
-        matricNumber: s.matricNumber,
-        studentName: s.studentName,
-        courseScores: {
-          [selectedCourse || 'COURSE']: { total, grade, points: gp * 3 },
-        },
-        totalUnits: 3,
-        totalPoints: gp * 3,
-        gpa: gp,
-        cgpa: gp,
-        standing: gp >= 4 ? 'DEAN_LIST' : gp >= 2 ? 'PASS' : 'PROBATION',
-      };
+      const units = unitsByCourse.get(s.courseCode) || 3;
+      const key = s.matricNumber.trim().toLowerCase();
+      const row: BroadsheetRow =
+        byStudent.get(key) ||
+        {
+          matricNumber: s.matricNumber,
+          studentName: s.studentName,
+          courseScores: {},
+          totalUnits: 0,
+          totalPoints: 0,
+          gpa: 0,
+          cgpa: 0,
+          standing: 'PASS',
+        };
+      row.courseScores[s.courseCode] = { total, grade, points: gp * units };
+      row.totalUnits += units;
+      row.totalPoints += gp * units;
+      byStudent.set(key, row);
     });
-  }, [scores, selectedCourse]);
+    return Array.from(byStudent.values()).map((row) => {
+      const gpa = row.totalUnits > 0 ? row.totalPoints / row.totalUnits : 0;
+      return {
+        ...row,
+        gpa,
+        cgpa: gpa,
+        standing: gpa >= 4 ? 'DEAN_LIST' : gpa >= 2 ? 'PASS' : 'PROBATION',
+      } as BroadsheetRow;
+    });
+  }, [savedScores, courses, isStudent, publishedCourseCodes]);
 
   // Transcript State
   const [transcriptMatric, setTranscriptMatric] = useState('');
@@ -320,23 +400,33 @@ export const AcademicsView: React.FC = () => {
     });
   };
 
-  // Handle Score Input
+  // Handle Score Input (keyed by student AND course; blocked unless this role may edit at the current approval stage)
   const handleScoreChange = (index: number, field: 'caScore' | 'examScore', val: string) => {
-    if (workflowStatus === 'PUBLISHED' && session.activeRole !== 'EXAM') {
+    if (!canEditScores) {
       showToast({
         type: 'danger',
-        title: 'Score Locked',
-        message: 'Published grades require Exams Officer role and Senate approval to amend.',
+        title: 'Score Sheet Locked',
+        message:
+          workflowStatus === 'DRAFT'
+            ? 'Your role cannot edit this score sheet.'
+            : 'This sheet has been submitted for approval. Only the Exams Office can amend it now.',
       });
       return;
     }
     const targetRow = scores[index];
-    if (!targetRow) return;
+    if (!targetRow || !selectedCourse) return;
     const num = Math.min(field === 'caScore' ? 30 : 70, Math.max(0, parseFloat(val) || 0));
-    const updatedRow: StudentScoreRecord = { ...targetRow, [field]: num };
+    const updatedRow: StudentScoreRecord = {
+      ...targetRow,
+      id: `${selectedCourse}::${targetRow.matricNumber}`,
+      courseCode: selectedCourse,
+      [field]: num,
+    };
     setSavedScores((prev) => {
       const idx = prev.findIndex(
-        (s) => s.matricNumber.trim().toLowerCase() === updatedRow.matricNumber.trim().toLowerCase()
+        (s) =>
+          s.courseCode === selectedCourse &&
+          s.matricNumber.trim().toLowerCase() === updatedRow.matricNumber.trim().toLowerCase()
       );
       if (idx >= 0) {
         const copy = [...prev];
@@ -347,33 +437,72 @@ export const AcademicsView: React.FC = () => {
     });
   };
 
-  // Handle Advance Approval Workflow
+  const setCourseWorkflow = (next: ScoreWorkflowStatus) => {
+    setWorkflowRecords((prev) => {
+      const record: CourseWorkflowRecord = {
+        id: `wf-${selectedCourse}`,
+        courseCode: selectedCourse,
+        status: next,
+        updatedBy: String(session.email || session.fullName || session.activeRole),
+        updatedAt: new Date().toISOString(),
+      };
+      const idx = prev.findIndex((w) => w.courseCode === selectedCourse);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = record;
+        return copy;
+      }
+      return [...prev, record];
+    });
+  };
+
+  // Handle Advance Approval Workflow (each stage can only be completed by the role that owns it)
   const handleAdvanceApproval = () => {
+    if (!selectedCourse || !canAdvanceWorkflow) return;
     if (workflowStatus === 'DRAFT') {
-      setWorkflowStatus('HOD_APPROVED');
+      setCourseWorkflow('SUBMITTED');
+      recordAudit('COURSE_SCORES_SUBMITTED', 'EXM_SCORES', selectedCourse);
+      showToast({
+        type: 'success',
+        title: 'Submitted to HOD',
+        message: `${selectedCourse} scores are now locked for editing and awaiting HOD approval.`,
+      });
+    } else if (workflowStatus === 'SUBMITTED') {
+      setCourseWorkflow('HOD_APPROVED');
       recordAudit('COURSE_SCORES_HOD_APPROVED', 'EXM_SCORES', selectedCourse);
       showToast({
         type: 'success',
         title: 'HOD Approval Completed',
-        message: `${selectedCourse} scores verified and passed to Dean for sign-off.`,
+        message: `${selectedCourse} scores verified and passed to the Dean for sign-off.`,
       });
     } else if (workflowStatus === 'HOD_APPROVED') {
-      setWorkflowStatus('DEAN_APPROVED');
+      setCourseWorkflow('DEAN_APPROVED');
       recordAudit('COURSE_SCORES_DEAN_APPROVED', 'EXM_SCORES', selectedCourse);
       showToast({
         type: 'success',
         title: 'Dean Sign-Off Completed',
-        message: `${selectedCourse} scores confirmed. Transferred to Exams Office for broadsheet publication.`,
+        message: `${selectedCourse} scores confirmed. Transferred to the Exams Office for publication.`,
       });
     } else if (workflowStatus === 'DEAN_APPROVED') {
-      setWorkflowStatus('PUBLISHED');
+      setCourseWorkflow('PUBLISHED');
       recordAudit('RESULT_PUBLISHED', 'EXM_SCORES', selectedCourse);
       showToast({
         type: 'success',
         title: 'Scores Published',
-        message: `${selectedCourse} scores released to student portal and broadsheets.`,
+        message: `${selectedCourse} scores released to the student portal and broadsheets.`,
       });
     }
+  };
+
+  const handleReturnToLecturer = () => {
+    if (!selectedCourse || !canReturnToLecturer) return;
+    setCourseWorkflow('DRAFT');
+    recordAudit('COURSE_SCORES_RETURNED_TO_LECTURER', 'EXM_SCORES', selectedCourse);
+    showToast({
+      type: 'info',
+      title: 'Returned to Lecturer',
+      message: `${selectedCourse} scores were returned to the lecturer for correction.`,
+    });
   };
 
   // Handle Add Course Submit
@@ -443,7 +572,7 @@ export const AcademicsView: React.FC = () => {
           type="number"
           min="0"
           max="30"
-          disabled={workflowStatus === 'PUBLISHED'}
+          disabled={!canEditScores}
           value={s.caScore}
           onChange={(e) => handleScoreChange(idx, 'caScore', e.target.value)}
           className="w-16 h-8 text-right px-2.5 border border-slate-300 rounded-[4px] text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#0F7640] disabled:bg-slate-50 font-sans"
@@ -459,7 +588,7 @@ export const AcademicsView: React.FC = () => {
           type="number"
           min="0"
           max="70"
-          disabled={workflowStatus === 'PUBLISHED'}
+          disabled={!canEditScores}
           value={s.examScore}
           onChange={(e) => handleScoreChange(idx, 'examScore', e.target.value)}
           className="w-16 h-8 text-right px-2.5 border border-slate-300 rounded-[4px] text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#0F7640] disabled:bg-slate-50 font-sans"
@@ -506,23 +635,32 @@ export const AcademicsView: React.FC = () => {
             Continuous assessments, examination broadsheets, Senate ratifications, and official transcripts.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          {workflowStatus !== 'PUBLISHED' ? (
-            <Button
-              size="sm"
-              onClick={handleAdvanceApproval}
-              leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
-            >
-              {workflowStatus === 'DRAFT'
-                ? 'Submit to HOD'
-                : workflowStatus === 'HOD_APPROVED'
-                ? 'Approve as Dean'
-                : 'Publish to Portals'}
-            </Button>
-          ) : (
+        <div className="flex items-center gap-2 flex-wrap">
+          {isStudent || activeTab !== 'scores' || !selectedCourse ? null : workflowStatus === 'PUBLISHED' ? (
             <Badge variant="success" size="md">
               <Lock className="w-3 h-3 inline mr-1" /> Results Published
             </Badge>
+          ) : (
+            <>
+              {canReturnToLecturer && (
+                <Button size="sm" variant="secondary" onClick={handleReturnToLecturer}>
+                  Return to Lecturer
+                </Button>
+              )}
+              {canAdvanceWorkflow ? (
+                <Button
+                  size="sm"
+                  onClick={handleAdvanceApproval}
+                  leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                >
+                  {WORKFLOW_ACTION_LABEL[workflowStatus]}
+                </Button>
+              ) : (
+                <Badge variant="neutral" size="md">
+                  {WORKFLOW_WAITING_LABEL[workflowStatus]}
+                </Badge>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -539,7 +677,7 @@ export const AcademicsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{curriculumCourses.length}</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{scopedCourses.length}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-slate-600 font-semibold">Curriculum modules</span>
               <span className="text-slate-300">•</span>

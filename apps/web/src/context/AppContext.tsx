@@ -300,10 +300,10 @@ export interface AppContextType {
   canImpersonate: boolean;
   isImpersonating: boolean;
   hqImpersonatedBy: string | null;
-  impersonatedUserMeta?: { id: string; name: string; email: string; matricNumber?: string } | null;
+  impersonatedUserMeta?: { id: string; name: string; email: string; matricNumber?: string; departmentCode?: string } | null;
   impersonateUser: (
     role: RoleCode,
-    targetUser?: { id: string; name: string; email: string; matricNumber?: string }
+    targetUser?: { id: string; name: string; email: string; matricNumber?: string; departmentCode?: string }
   ) => void;
   stopImpersonating: () => void;
   loginAs: (role: RoleCode, userEmail?: string, userName?: string) => void;
@@ -1072,6 +1072,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     name: string;
     email: string;
     matricNumber?: string;
+    departmentCode?: string;
   } | null>(() => {
     try {
       const saved = sessionStorage.getItem('campusone_impersonated_user');
@@ -1183,6 +1184,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return null;
     }
   });
+  const [authProfileMeta, setAuthProfileMeta] = useState<{
+    fullName?: string;
+    departmentCode?: string;
+    matricNumber?: string;
+  } | null>(null);
 
   const normalizeAvatarKey = (raw?: string): string => {
     if (!raw) return '';
@@ -1320,7 +1326,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const persona: PersonaProfile = {
     ...basePersona,
     ...personaOverrides,
-    ...(authUserEmail && !impersonatedRole ? { email: authUserEmail } : {}),
+    ...(authUserEmail && !impersonatedRole
+      ? {
+          email: authUserEmail,
+          ...(authProfileMeta?.fullName ? { fullName: authProfileMeta.fullName } : {}),
+          ...(authProfileMeta?.departmentCode ? { department: authProfileMeta.departmentCode } : {}),
+          ...(authProfileMeta?.matricNumber ? { matricNumber: authProfileMeta.matricNumber } : {}),
+        }
+      : {}),
     permissions: personaOverrides.permissions || basePersona.permissions,
     ...(isApplicantRole
       ? {
@@ -1368,6 +1381,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           email: impersonatedUserMeta.email,
           ...(impersonatedUserMeta.matricNumber
             ? { matricNumber: impersonatedUserMeta.matricNumber }
+            : {}),
+          ...(impersonatedUserMeta.departmentCode
+            ? { department: impersonatedUserMeta.departmentCode }
             : {}),
         }
       : {}),
@@ -1824,6 +1840,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (!email) {
         setAuthenticatedRole(null);
+        setAuthProfileMeta(null);
         try {
           localStorage.removeItem('campusone_auth_role');
         } catch {}
@@ -1854,7 +1871,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const { data: profile, error } = await supabase
           .from('profiles')
-          .select('role, status, college_id')
+          .select('role, status, college_id, department_code, full_name, matric_number')
           .ilike('email', email)
           .maybeSingle();
 
@@ -1893,6 +1910,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           const verifiedRole = normalizeRoleCode(profile.role);
           setAuthenticatedRole(verifiedRole);
+          setAuthProfileMeta({
+            fullName: profile.full_name || undefined,
+            departmentCode: profile.department_code || undefined,
+            matricNumber: profile.matric_number || undefined,
+          });
           // Strict tenant binding: every school user (including school SADMIN) is locked to their own institution
           if (profile.college_id) {
             const bound = setActiveCollegeId(profile.college_id);
@@ -1940,6 +1962,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!active) return;
       if (event === 'SIGNED_OUT') {
         setAuthUserEmail(null);
+        setAuthProfileMeta(null);
         setAuthenticatedRole(null);
         setImpersonatedRole(null);
         try {
@@ -2649,7 +2672,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   /* ─── RBAC & SESSION IMPERSONATION LOGIC ─── */
   const impersonateUser = (
     role: RoleCode,
-    targetUser?: { id: string; name: string; email: string; matricNumber?: string }
+    targetUser?: { id: string; name: string; email: string; matricNumber?: string; departmentCode?: string }
   ) => {
     if (!canImpersonate) {
       console.warn('[CampusOne RBAC] Impersonation forbidden: only authorized school administrators can impersonate.');

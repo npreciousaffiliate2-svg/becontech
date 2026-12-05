@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { exportToCsv, printInstitutionalDocument } from '../utils/documentExport.ts';
 import { PersonAvatar, pluralize } from '../components/common/PersonAvatar.tsx';
+import { filterCoursesByRole, doesStudentMatchCourse, resolveHodDepartmentCode } from '../lib/courseScope.ts';
 
 /* ─── TYPES ─── */
 type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'EXCUSED';
@@ -87,7 +88,7 @@ interface MedicalWaiver {
 }
 
 export const AttendanceView: React.FC = () => {
-  const { recordAudit, isDense, session, schoolProfile, departments, courses: curriculumCourses } = useApp();
+  const { recordAudit, isDense, session, persona, schoolProfile, departments, courses: curriculumCourses } = useApp();
   const attendanceCutoff = schoolProfile?.attendanceCutoffPct || 75;
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -95,16 +96,36 @@ export const AttendanceView: React.FC = () => {
 
   const currentPersona = PERSONA_PROFILES[session?.activeRole || 'PROVOST'] || PERSONA_PROFILES.STU;
   const isStudent = session?.activeRole === 'STU' || session?.activeRole === 'SPON';
+  const isLecturer = session?.activeRole === 'INSTR';
+  const isHod = session?.activeRole === 'HOD';
   const studentMatric = currentPersona.matricNumber || 'CHE/2026/0014';
+
+  const scopedCourses = useMemo(
+    () =>
+      filterCoursesByRole(
+        curriculumCourses || [],
+        session?.activeRole,
+        { fullName: session?.fullName, email: session?.email, department: persona?.department },
+        departments || []
+      ),
+    [curriculumCourses, session?.activeRole, session?.fullName, session?.email, persona?.department, departments]
+  );
+  const hodDeptCode = useMemo(
+    () => (isHod ? resolveHodDepartmentCode(persona?.department, departments || []) : null),
+    [isHod, persona?.department, departments]
+  );
 
   const { tab: routeTab } = useParams<{ tab: string }>();
   const searchTab = searchParams.get('tab');
-  
+
   const resolveTab = (tabStr?: string | null): 'register' | 'courses' | 'clearance' | 'waivers' => {
-    if (!tabStr) return 'register';
-    if (tabStr === 'eligibility') return 'clearance';
-    if (['register', 'courses', 'clearance', 'waivers'].includes(tabStr)) {
-      return tabStr as 'register' | 'courses' | 'clearance' | 'waivers';
+    const clean = String(tabStr || '').toLowerCase();
+    if (!clean) return 'register';
+    if (clean === 'eligibility' || clean === 'clearance') return isLecturer ? 'register' : 'clearance';
+    if (clean === 'waivers' || clean === 'appeals') return isLecturer ? 'register' : 'waivers';
+    if (['register', 'courses', 'clearance', 'waivers'].includes(clean)) {
+      if (isLecturer && (clean === 'clearance' || clean === 'waivers')) return 'register';
+      return clean as 'register' | 'courses' | 'clearance' | 'waivers';
     }
     return 'register';
   };
@@ -133,10 +154,14 @@ export const AttendanceView: React.FC = () => {
   const [sessionTopic, setSessionTopic] = useState('');
 
   useEffect(() => {
-    if (!selectedCourse && curriculumCourses && curriculumCourses.length > 0) {
-      setSelectedCourse(curriculumCourses[0].code);
+    if (scopedCourses.length === 0) {
+      if (selectedCourse) setSelectedCourse('');
+      return;
     }
-  }, [curriculumCourses, selectedCourse]);
+    if (!selectedCourse || !scopedCourses.some((c) => c.code === selectedCourse)) {
+      setSelectedCourse(scopedCourses[0].code);
+    }
+  }, [scopedCourses, selectedCourse]);
 
   /* ─── MODAL STATES ─── */
   const [isDocketModalOpen, setIsDocketModalOpen] = useState(false);
@@ -149,10 +174,11 @@ export const AttendanceView: React.FC = () => {
   const [savedRoster, setSavedRoster] = useSharedRecords<AttendanceStudent>('attendance.roster', []);
 
   const students: AttendanceStudent[] = useMemo(() => {
+    if (isLecturer && scopedCourses.length === 0) return [];
     const activeCourse =
-      (curriculumCourses || []).find((c) => c.code === selectedCourse) || (curriculumCourses || [])[0];
+      scopedCourses.find((c) => c.code === selectedCourse) || scopedCourses[0];
     const activeCourseCode = selectedCourse || activeCourse?.code || '';
-    const activeCourseDept = (activeCourse?.departmentCode || '').toUpperCase();
+    const allowedCourseCodes = new Set(scopedCourses.map((c) => c.code.toUpperCase()));
 
     const byKey = new Map<string, AttendanceStudent>();
     (savedRoster || []).forEach((r) => {
@@ -166,12 +192,13 @@ export const AttendanceView: React.FC = () => {
     (sisStudents || []).forEach((st: any) => {
       const matric = st.matricNumber || st.id;
       if (!matric) return;
-      const stDept = String(st.departmentCode || st.department || '').toUpperCase();
-      if (activeCourseCode) {
+      const stDept = String(st.departmentCode || '').trim().toUpperCase();
+      if (hodDeptCode && stDept && stDept !== hodDeptCode.toUpperCase()) return;
+      if (activeCourseCode && activeCourse) {
         const key = `${String(matric).trim().toLowerCase()}::${activeCourseCode.trim().toUpperCase()}`;
         const saved = byKey.get(key);
-        const matchesDept = !activeCourseDept || !stDept || stDept === activeCourseDept;
-        if (saved || matchesDept) {
+        const matchesCourse = doesStudentMatchCourse(st, activeCourse);
+        if (matchesCourse || (saved && !isLecturer && !hodDeptCode)) {
           seen.add(key);
           merged.push(
             saved || {
@@ -180,12 +207,12 @@ export const AttendanceView: React.FC = () => {
               fullName: st.fullName || st.name || 'Student',
               departmentCode: st.departmentCode || activeCourse?.departmentCode || '',
               departmentName: st.departmentName || st.programme || activeCourse?.departmentName || '',
-              level: st.level || '100L',
+              level: st.level || '100 Level',
               courseCode: activeCourseCode,
               attendedSessions: 0,
               totalSessions: 0,
               statusToday: 'PRESENT',
-              bursaryStatus: st.feeStatus === 'PAID' || st.bursaryStatus === 'CLEARED' ? 'CLEARED' : 'PARTIAL',
+              bursaryStatus: st.feeStatus === 'PAID' || st.feesStatus === 'PAID' || st.bursaryStatus === 'CLEARED' ? 'CLEARED' : 'PARTIAL',
               clinicalStatus: st.clinicalClearance === 'CLEARED' ? 'CLEARED' : 'PENDING',
             }
           );
@@ -193,20 +220,24 @@ export const AttendanceView: React.FC = () => {
       }
     });
 
-    (savedRoster || []).forEach((r) => {
-      const k = `${(r.matricNumber || '').trim().toLowerCase()}::${(r.courseCode || '').trim().toUpperCase()}`;
-      if (!seen.has(k)) {
-        merged.push(r);
-      }
-    });
+    if (!isLecturer) {
+      (savedRoster || []).forEach((r) => {
+        if (hodDeptCode && String(r.departmentCode || '').toUpperCase() !== hodDeptCode.toUpperCase()) return;
+        if (r.courseCode && !allowedCourseCodes.has(String(r.courseCode).toUpperCase()) && isHod) return;
+        const k = `${(r.matricNumber || '').trim().toLowerCase()}::${(r.courseCode || '').trim().toUpperCase()}`;
+        if (!seen.has(k)) {
+          merged.push(r);
+        }
+      });
+    }
 
     return merged;
-  }, [sisStudents, savedRoster, curriculumCourses, selectedCourse]);
+  }, [sisStudents, savedRoster, scopedCourses, selectedCourse, isLecturer, isHod, hodDeptCode]);
 
-  /* ─── COURSE SUMMARIES DATA (ONE BRAIN — DERIVED LIVE FROM REGISTRY COURSES) ─── */
+  /* ─── COURSE SUMMARIES DATA (ONE BRAIN — SCOPED BY ROLE) ─── */
   const courses: CourseSummary[] = useMemo(() => {
     const cutoff = schoolProfile?.attendanceCutoffPct ?? 75;
-    return (curriculumCourses || []).map((c) => {
+    return scopedCourses.map((c) => {
       const courseRows = students.filter((s) => s.courseCode === c.code);
       const enrolled = courseRows.length;
       const totalHeld = courseRows.reduce((max, r) => Math.max(max, r.totalSessions || 0), 0);
@@ -887,13 +918,13 @@ export const AttendanceView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {curriculumCourses.length || courses.length}
+              {scopedCourses.length || courses.length}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-slate-600 font-semibold">Tracked courses</span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">
-                {new Set((curriculumCourses.length > 0 ? curriculumCourses : courses).map((c) => c.departmentCode).filter(Boolean)).size} departments
+                {new Set((scopedCourses.length > 0 ? scopedCourses : courses).map((c) => c.departmentCode).filter(Boolean)).size} departments
               </span>
             </div>
           </div>
@@ -909,6 +940,11 @@ export const AttendanceView: React.FC = () => {
                 { id: 'clearance', label: 'My Exam Hall Gate Pass' },
                 { id: 'waivers', label: 'Medical Appeals & Waivers' },
               ]
+            : isLecturer
+            ? [
+                { id: 'register', label: 'Daily Class Register' },
+                { id: 'courses', label: 'My Course Summaries' },
+              ]
             : [
                 { id: 'register', label: 'Daily Class Register' },
                 { id: 'courses', label: 'Course Attendance Summaries' },
@@ -923,10 +959,10 @@ export const AttendanceView: React.FC = () => {
       {/* ─── TAB 1: DAILY CLASS REGISTER ─── */}
       {activeTab === 'register' && (
         <div className="space-y-4">
-          {/* Dynamic Lecture Session Banner (strictly from this school's live courses) */}
+          {/* Dynamic Lecture Session Banner (strictly from this role's scoped courses) */}
           {(() => {
             const activeCourseObj =
-              curriculumCourses.find((c) => c.code === selectedCourse) || curriculumCourses[0] || null;
+              scopedCourses.find((c) => c.code === selectedCourse) || scopedCourses[0] || null;
             return (
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-[4px] flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-1">
@@ -1003,10 +1039,10 @@ export const AttendanceView: React.FC = () => {
                 <Select
                   value={selectedCourse}
                   onChange={(val) => setSelectedCourse(val)}
-                  placeholder={curriculumCourses.length > 0 ? 'Select course...' : 'No courses added yet'}
-                  disabled={curriculumCourses.length === 0}
+                  placeholder={scopedCourses.length > 0 ? 'Select course...' : 'No assigned courses'}
+                  disabled={scopedCourses.length === 0}
                   searchable
-                  options={curriculumCourses.map((c) => ({
+                  options={scopedCourses.map((c) => ({
                     value: c.code,
                     label: `${c.code} — ${c.title}`,
                   }))}

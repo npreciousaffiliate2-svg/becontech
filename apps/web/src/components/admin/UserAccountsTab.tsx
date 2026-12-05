@@ -458,6 +458,7 @@ export const UserAccountsTab: React.FC = () => {
                                 name: u.full_name || u.email,
                                 email: u.email,
                                 matricNumber: u.matric_number || undefined,
+                                departmentCode: u.department_code || undefined,
                               });
                               showToast({
                                 type: 'info',

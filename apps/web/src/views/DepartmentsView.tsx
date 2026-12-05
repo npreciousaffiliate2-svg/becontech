@@ -37,6 +37,7 @@ import {
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
 import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/common/PersonAvatar.tsx';
+import { resolveHodDepartmentCode } from '../lib/courseScope.ts';
 
 interface FacultyMember {
   id: string;
@@ -92,6 +93,8 @@ interface Department {
 export const DepartmentsView: React.FC = () => {
   const {
     isDense,
+    session,
+    persona,
     departments,
     addDepartment,
     updateDepartment,
@@ -269,8 +272,16 @@ export const DepartmentsView: React.FC = () => {
     lecturer: '',
   });
 
-  // Filtered Departments
+  const isHod = session?.activeRole === 'HOD';
+  const canManageInstitutionDepts = ['SADMIN', 'PROVOST', 'REG'].includes(String(session?.activeRole || ''));
+  const hodDeptCode = useMemo(
+    () => (isHod ? resolveHodDepartmentCode(persona?.department, departments || []) : null),
+    [isHod, persona?.department, departments]
+  );
+
+  // Filtered Departments (HODs are strictly scoped to their own department)
   const filteredDepartments = departments.filter((d) => {
+    if (isHod && hodDeptCode && d.code.toUpperCase() !== hodDeptCode.toUpperCase()) return false;
     const matchesSearch =
       d.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       d.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -782,7 +793,7 @@ export const DepartmentsView: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {activeTab === 'directory' && (
+          {activeTab === 'directory' && canManageInstitutionDepts && (
             <>
               <Button
                 size="sm"

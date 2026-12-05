@@ -42,6 +42,7 @@ import { escapeHtml, exportToCsv, printGraduationCertificate, printInstitutional
 import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/common/PersonAvatar.tsx';
 import { StateLgaSelect } from '../components/common/StateLgaSelect.tsx';
 import { NIGERIAN_STATES } from '@campusone/contracts';
+import { resolveHodDepartmentCode } from '../lib/courseScope.ts';
 
 interface Student {
   id: string;
@@ -100,6 +101,9 @@ const Barcode: React.FC<{ value: string; className?: string }> = ({ className = 
 export const StudentsView: React.FC = () => {
   const { isDense, recordAudit, schoolProfile, planLimits, campuses, activeCampusId, departments, candidates, receipts, session, persona, resolveAvatarUrl, registerPersonAvatar } = useApp();
   const isStudent = session.activeRole === 'STU' || session.activeRole === 'SPON';
+  const isHod = session.activeRole === 'HOD';
+  const canEnrollStudents = ['SADMIN', 'PROVOST', 'REG', 'BURSAR'].includes(String(session.activeRole || ''));
+  const hodDeptCode = isHod ? resolveHodDepartmentCode(persona?.department, departments || []) : null;
   const isHealthCollege = schoolProfile?.institutionType === 'HEALTH_COLLEGE';
   const studentMatric = persona?.matricNumber || 'CHE/2026/0014';
   const { showToast } = useToast();
@@ -823,9 +827,11 @@ export const StudentsView: React.FC = () => {
     });
   };
 
-  // Filtered Students List (Role-Scoped: Students see strictly their own record)
+  // Filtered Students List (Role-Scoped: Students see self only; HODs see own department only)
   const scopedStudents = isStudent
     ? students.filter((s) => s.matricNumber === studentMatric)
+    : isHod && hodDeptCode
+    ? students.filter((s) => String(s.departmentCode || '').toUpperCase() === hodDeptCode.toUpperCase())
     : students;
 
   const filteredStudents = scopedStudents.filter((s) => {
@@ -971,7 +977,7 @@ export const StudentsView: React.FC = () => {
           >
             ID
           </Button>
-          {!isStudent && (
+          {canEnrollStudents && (
             <>
               <Button
                 size="sm"
@@ -1060,25 +1066,29 @@ export const StudentsView: React.FC = () => {
               >
                 Print ID Card
               </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                leftIcon={<Upload className="w-3.5 h-3.5" />}
-                onClick={() => {
-                  setCsvParsedRows([]);
-                  setCsvImportFileName('');
-                  setIsBulkImportOpen(true);
-                }}
-              >
-                Import CSV
-              </Button>
-              <Button
-                size="sm"
-                leftIcon={<Plus className="w-3.5 h-3.5" />}
-                onClick={() => setIsNewStudentOpen(true)}
-              >
-                Enroll Student
-              </Button>
+              {canEnrollStudents && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leftIcon={<Upload className="w-3.5 h-3.5" />}
+                    onClick={() => {
+                      setCsvParsedRows([]);
+                      setCsvImportFileName('');
+                      setIsBulkImportOpen(true);
+                    }}
+                  >
+                    Import CSV
+                  </Button>
+                  <Button
+                    size="sm"
+                    leftIcon={<Plus className="w-3.5 h-3.5" />}
+                    onClick={() => setIsNewStudentOpen(true)}
+                  >
+                    Enroll Student
+                  </Button>
+                </>
+              )}
             </>
           ) : (
             <Button

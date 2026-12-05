@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
 import { PERSONA_PROFILES } from '../context/personas.ts';
+import { filterCoursesByRole, resolveHodDepartmentCode } from '../lib/courseScope.ts';
 import {
   Card,
   Button,
@@ -111,6 +112,24 @@ export const TimetableView: React.FC = () => {
   const currentPersona = PERSONA_PROFILES[session?.activeRole || 'PROVOST'] || PERSONA_PROFILES.STU;
   const isStudent = session?.activeRole === 'STU' || session?.activeRole === 'SPON';
   const isInstructor = session?.activeRole === 'INSTR';
+  const isHod = session?.activeRole === 'HOD';
+  const canEditTimetable = ['SADMIN', 'PROVOST', 'REG', 'EXAM', 'HOD'].includes(String(session?.activeRole || ''));
+  const hodDeptCode = useMemo(
+    () => (isHod ? resolveHodDepartmentCode(persona?.department, departments || []) : null),
+    [isHod, persona?.department, departments]
+  );
+  const instructorCourseCodes = useMemo(
+    () =>
+      new Set(
+        filterCoursesByRole(
+          courses || [],
+          session?.activeRole,
+          { fullName: session?.fullName, email: session?.email, department: persona?.department },
+          departments || []
+        ).map((c) => String(c.code || '').toUpperCase())
+      ),
+    [courses, session?.activeRole, session?.fullName, session?.email, persona?.department, departments]
+  );
 
   /* ─── TAB ROUTING STATE (Lecturers & Students see Classes + Practicals only; Admins manage Venues & Faculty Load) ─── */
   const validTabs = isStudent || isInstructor
@@ -607,8 +626,17 @@ export const TimetableView: React.FC = () => {
     return clashes;
   }, [schedules]);
 
-  /* ─── FILTERED SCHEDULES ─── */
+  /* ─── FILTERED SCHEDULES (Role & Department Scoped) ─── */
   const filteredSchedules = schedules.filter((s) => {
+    if (isInstructor) {
+      const codeMatch = instructorCourseCodes.has(String(s.courseCode || '').toUpperCase());
+      const myName = String(session?.fullName || '').trim().toLowerCase();
+      const instMatch = myName && String(s.instructorName || '').trim().toLowerCase().includes(myName);
+      if (!codeMatch && !instMatch) return false;
+    }
+    if (isHod && hodDeptCode && String(s.departmentCode || '').toUpperCase() !== hodDeptCode.toUpperCase()) {
+      return false;
+    }
     if (deptFilter !== 'ALL' && s.departmentCode !== deptFilter) return false;
     if (levelFilter !== 'ALL' && s.level !== levelFilter) return false;
     if (dayFilter !== 'ALL' && s.day !== dayFilter) return false;
@@ -624,6 +652,12 @@ export const TimetableView: React.FC = () => {
   });
 
   const filteredPracticals = practicals.filter((p) => {
+    if (isInstructor && instructorCourseCodes.size > 0 && !instructorCourseCodes.has(String(p.courseCode || '').toUpperCase())) {
+      return false;
+    }
+    if (isHod && hodDeptCode && !String(p.courseCode || '').toUpperCase().startsWith(hodDeptCode.toUpperCase())) {
+      return false;
+    }
     if (practicalSearch.trim()) {
       const q = practicalSearch.toLowerCase();
       const matchTopic = String(p.practicalTopic || '').toLowerCase().includes(q);
@@ -852,7 +886,7 @@ export const TimetableView: React.FC = () => {
           >
             Details
           </Button>
-          {!isStudent && (
+          {canEditTimetable && (
             <>
               <Button
                 size="sm"
@@ -1130,7 +1164,7 @@ export const TimetableView: React.FC = () => {
           >
             {isStudent ? 'Print My Schedule' : 'Print Master Schedule'}
           </Button>
-          {!isStudent && (
+          {canEditTimetable && (
             <Button
               onClick={() => setIsAddScheduleModalOpen(true)}
               leftIcon={<Plus className="w-4 h-4" />}

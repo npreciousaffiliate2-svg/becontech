@@ -48,6 +48,7 @@ import { escapeHtml, exportToCsv, printInstitutionalDocument } from '../utils/do
 import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/common/PersonAvatar.tsx';
 import { UseOneIDButton } from '../components/ui/index.ts';
 import { useOneIdMatchesRegisteredPerson } from '../lib/identityMatch.ts';
+import { filterCoursesByRole, resolveHodDepartmentCode } from '../lib/courseScope.ts';
 
 /* ─── TYPES ─── */
 type MaterialType = 'PDF_DOCUMENT' | 'LAB_MANUAL' | 'CLINICAL_VIDEO' | 'SLIDE_DECK';
@@ -115,6 +116,26 @@ interface StudentAttempt {
 export const LearningView: React.FC = () => {
   const { session, recordAudit, isDense, persona, schoolProfile, activeCollegeId, departments, courses } = useApp();
   const isStaff = session.activeRole !== 'STU' && session.activeRole !== 'SPON';
+  const isLecturer = session.activeRole === 'INSTR';
+  const isHod = session.activeRole === 'HOD';
+  const scopedCourses = React.useMemo(
+    () =>
+      filterCoursesByRole(
+        courses || [],
+        session.activeRole,
+        { fullName: session.fullName || persona?.fullName, email: session.email || persona?.email, department: persona?.department },
+        departments || []
+      ),
+    [courses, session.activeRole, session.fullName, session.email, persona?.fullName, persona?.email, persona?.department, departments]
+  );
+  const scopedCourseCodeSet = React.useMemo(
+    () => new Set(scopedCourses.map((c) => String(c.code || '').toUpperCase())),
+    [scopedCourses]
+  );
+  const hodDeptCode = React.useMemo(
+    () => (isHod ? resolveHodDepartmentCode(persona?.department, departments || []) : null),
+    [isHod, persona?.department, departments]
+  );
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -697,20 +718,23 @@ export const LearningView: React.FC = () => {
 
   const liveCourseOptions = React.useMemo(
     () =>
-      (courses || []).map((c) => ({
+      scopedCourses.map((c) => ({
         value: c.code,
         label: `${c.code} — ${c.title}`,
       })),
-    [courses]
+    [scopedCourses]
   );
 
-  const liveDepartmentFilterOptions = React.useMemo(
-    () => [
+  const liveDepartmentFilterOptions = React.useMemo(() => {
+    if (isHod && hodDeptCode) {
+      const own = (departments || []).find((d) => d.code.toUpperCase() === hodDeptCode.toUpperCase());
+      return own ? [{ value: own.code, label: own.name }] : [];
+    }
+    return [
       { value: 'ALL', label: 'All Departments' },
       ...(departments || []).map((d) => ({ value: d.code, label: d.name })),
-    ],
-    [departments]
-  );
+    ];
+  }, [departments, isHod, hodDeptCode]);
 
   const handleMaterialFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -813,8 +837,53 @@ export const LearningView: React.FC = () => {
     setNewMatDesc('');
   };
 
-  /* ─── DERIVED FILTERED MATERIALS ─── */
-  const filteredMaterials = materials.filter((m) => {
+  /* ─── DERIVED FILTERED MATERIALS (Role & Course Scoped) ─── */
+  const scopedMaterials = React.useMemo(() => {
+    return materials.filter((m) => {
+      if (isLecturer) {
+        if (scopedCourseCodeSet.size === 0) return false;
+        return scopedCourseCodeSet.has(String(m.courseCode || '').toUpperCase());
+      }
+      if (isHod && hodDeptCode) {
+        return (
+          String(m.departmentCode || '').toUpperCase() === hodDeptCode.toUpperCase() ||
+          scopedCourseCodeSet.has(String(m.courseCode || '').toUpperCase())
+        );
+      }
+      return true;
+    });
+  }, [materials, isLecturer, isHod, hodDeptCode, scopedCourseCodeSet]);
+
+  const scopedTests = React.useMemo(() => {
+    return practiceTests.filter((t) => {
+      if (isLecturer) {
+        if (scopedCourseCodeSet.size === 0) return false;
+        return scopedCourseCodeSet.has(String(t.courseCode || '').toUpperCase());
+      }
+      if (isHod && hodDeptCode) {
+        return (
+          String(t.departmentCode || '').toUpperCase() === hodDeptCode.toUpperCase() ||
+          scopedCourseCodeSet.has(String(t.courseCode || '').toUpperCase())
+        );
+      }
+      return true;
+    });
+  }, [practiceTests, isLecturer, isHod, hodDeptCode, scopedCourseCodeSet]);
+
+  const scopedQuestions = React.useMemo(() => {
+    return cbtQuestions.filter((q) => {
+      if (isLecturer) {
+        if (scopedCourseCodeSet.size === 0) return false;
+        return scopedCourseCodeSet.has(String(q.courseCode || '').toUpperCase());
+      }
+      if (isHod && hodDeptCode) {
+        return scopedCourseCodeSet.has(String(q.courseCode || '').toUpperCase());
+      }
+      return true;
+    });
+  }, [cbtQuestions, isLecturer, isHod, scopedCourseCodeSet]);
+
+  const filteredMaterials = scopedMaterials.filter((m) => {
     if (selectedDeptFilter !== 'ALL' && m.departmentCode !== selectedDeptFilter) return false;
     if (selectedTypeFilter !== 'ALL' && m.type !== selectedTypeFilter) return false;
     if (searchQuery.trim()) {
@@ -1145,9 +1214,9 @@ export const LearningView: React.FC = () => {
                 </div>
               </div>
               <div className="mt-3">
-                <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{materials.length}</div>
+                <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{scopedMaterials.length}</div>
                 <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-                  <span className="text-[#13A348] font-semibold">{cbtQuestions.length} bank questions</span>
+                  <span className="text-[#13A348] font-semibold">{scopedQuestions.length} bank questions</span>
                   <span className="text-slate-300">•</span>
                   <span className="text-[11px] text-slate-400">Accredited notes &amp; lab guides</span>
                 </div>
@@ -1164,7 +1233,7 @@ export const LearningView: React.FC = () => {
                 </div>
               </div>
               <div className="mt-3">
-                <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{practiceTests.length}</div>
+                <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{scopedTests.length}</div>
                 <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
                   <span className="text-slate-600 font-semibold">Active suites</span>
                   <span className="text-slate-300">•</span>
@@ -1365,7 +1434,7 @@ export const LearningView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {practiceTests
+            {scopedTests
               .filter((t) => {
                 if (cbtDeptFilter !== 'ALL' && t.departmentCode !== cbtDeptFilter) return false;
                 if (cbtSearchQuery.trim()) {
@@ -1512,7 +1581,7 @@ export const LearningView: React.FC = () => {
           <Card>
             <Table
               columns={questionColumns}
-              data={cbtQuestions.filter((q) => {
+              data={scopedQuestions.filter((q) => {
                 if (questionCourseFilter !== 'ALL' && q.courseCode !== questionCourseFilter) return false;
                 if (questionSearchQuery.trim()) {
                   const s = questionSearchQuery.toLowerCase();
@@ -1536,7 +1605,7 @@ export const LearningView: React.FC = () => {
                     onChange={(val) => setQuestionCourseFilter(val)}
                     options={[
                       { value: 'ALL', label: 'All Courses' },
-                      ...Array.from(new Set(cbtQuestions.map((q) => String(q.courseCode || '')).filter(Boolean))).map((code) => ({
+                      ...Array.from(new Set(scopedQuestions.map((q) => String(q.courseCode || '')).filter(Boolean))).map((code) => ({
                         value: code,
                         label: code,
                       })),

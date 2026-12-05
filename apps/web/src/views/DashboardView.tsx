@@ -34,6 +34,7 @@ import { printInstitutionalDocument } from '../utils/documentExport.ts';
 import { OnlineEntranceCbtModal } from '../components/admissions/OnlineEntranceCbtModal.tsx';
 import { UseOneIDButton } from '../components/ui/index.ts';
 import { useOneIdService } from '../lib/useOneIdService.ts';
+import { filterCoursesByRole } from '../lib/courseScope.ts';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -1095,35 +1096,48 @@ export const DashboardView: React.FC = () => {
                 </Button>
               </div>
 
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                    <tr>
-                      <th className="py-2.5 px-3">Course Code</th>
-                      <th className="py-2.5 px-3">Course Title</th>
-                      <th className="py-2.5 px-3 text-center">Units</th>
-                      <th className="py-2.5 px-3 text-center">CA Score (/30)</th>
-                      <th className="py-2.5 px-3 text-center">Attendance</th>
-                      <th className="py-2.5 px-3 text-center">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
-                    {registeredCourses.map((c, i) => (
-                      <tr key={i} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-3 font-bold text-[#0F7640]">{c.code}</td>
-                        <td className="py-3 px-3 font-semibold text-slate-900">{c.title}</td>
-                        <td className="py-3 px-3 text-center text-slate-600">{c.units}</td>
-                        <td className="py-3 px-3 text-center font-bold text-slate-900">{c.caScore}</td>
-                        <td className="py-3 px-3 text-center font-semibold text-emerald-700">{c.attendance}%</td>
-                        <td className="py-3 px-3 text-center">
-                          <Badge variant="success" size="sm">
-                            {c.status}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="mt-4">
+                <Table
+                  columns={[
+                    {
+                      key: 'code',
+                      header: 'Course Code',
+                      render: (c: any) => <span className="font-bold text-[#0F7640]">{c.code}</span>,
+                    },
+                    {
+                      key: 'title',
+                      header: 'Course Title',
+                      render: (c: any) => <span className="font-semibold text-slate-900">{c.title}</span>,
+                    },
+                    {
+                      key: 'units',
+                      header: 'Units',
+                      align: 'center' as const,
+                      render: (c: any) => <span className="text-slate-600">{c.units}</span>,
+                    },
+                    {
+                      key: 'caScore',
+                      header: 'CA Score (/30)',
+                      align: 'center' as const,
+                      render: (c: any) => <span className="font-bold text-slate-900">{c.caScore}</span>,
+                    },
+                    {
+                      key: 'attendance',
+                      header: 'Attendance',
+                      align: 'center' as const,
+                      render: (c: any) => <span className="font-semibold text-emerald-700">{c.attendance}%</span>,
+                    },
+                    {
+                      key: 'status',
+                      header: 'Status',
+                      align: 'center' as const,
+                      render: (c: any) => <Badge variant="success" size="sm">{c.status}</Badge>,
+                    },
+                  ]}
+                  data={registeredCourses}
+                  searchable={false}
+                  keyExtractor={(c: any) => c.code}
+                />
               </div>
             </div>
           </div>
@@ -1266,9 +1280,11 @@ export const DashboardView: React.FC = () => {
    * 2. LECTURER & FACULTY WORKSPACE DASHBOARD (INSTR)
    * ────────────────────────────────────────────────────────────────────────── */
   if (activeRole === 'INSTR') {
-    const lecturerNameLower = String(currentPersona.fullName || '').trim().toLowerCase();
-    const assignedCourses = (courses || []).filter(
-      (c) => lecturerNameLower && String(c.lecturer || '').trim().toLowerCase() === lecturerNameLower
+    const assignedCourses = filterCoursesByRole(
+      courses || [],
+      activeRole,
+      { fullName: currentPersona.fullName, email: currentPersona.email, department: currentPersona.department },
+      departments || []
     );
     const facultyCourses = assignedCourses.map((c) => {
       const nextSlot = (liveTimetableSlots || []).find((s: any) => s?.courseCode === c.code);
@@ -1652,40 +1668,50 @@ export const DashboardView: React.FC = () => {
             </Button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                <tr>
-                  <th className="py-3 px-4">Date & Time</th>
-                  <th className="py-3 px-4">Student Name</th>
-                  <th className="py-3 px-4">Department / Level</th>
-                  <th className="py-3 px-4">Fee Item</th>
-                  <th className="py-3 px-4">Payment Method</th>
-                  <th className="py-3 px-4 text-right">Amount Paid</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
-                {recentPayments.map((p, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">{p.date}</td>
-                    <td className="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">{p.student}</td>
-                    <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">{p.program}</td>
-                    <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">{p.item}</td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <Badge variant="primary" size="sm">{p.channel}</Badge>
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-bold text-[#13A348] whitespace-nowrap">
-                      {p.amount}
-                    </td>
-                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                      <Badge variant="success" size="sm">Verified</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table
+            columns={[
+              {
+                key: 'date',
+                header: 'Date & Time',
+                render: (p: any) => <span className="text-slate-500 whitespace-nowrap">{p.date}</span>,
+              },
+              {
+                key: 'student',
+                header: 'Student Name',
+                render: (p: any) => <span className="font-bold text-slate-900 whitespace-nowrap">{p.student}</span>,
+              },
+              {
+                key: 'program',
+                header: 'Department / Level',
+                render: (p: any) => <span className="text-slate-600 whitespace-nowrap">{p.program}</span>,
+              },
+              {
+                key: 'item',
+                header: 'Fee Item',
+                render: (p: any) => <span className="text-slate-700 whitespace-nowrap">{p.item}</span>,
+              },
+              {
+                key: 'channel',
+                header: 'Payment Method',
+                render: (p: any) => <Badge variant="primary" size="sm">{p.channel}</Badge>,
+              },
+              {
+                key: 'amount',
+                header: 'Amount Paid',
+                align: 'right' as const,
+                render: (p: any) => <span className="font-bold text-[#13A348] whitespace-nowrap">{p.amount}</span>,
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                align: 'center' as const,
+                render: () => <Badge variant="success" size="sm">Verified</Badge>,
+              },
+            ]}
+            data={recentPayments}
+            searchable={false}
+            keyExtractor={(p: any) => `${p.item}-${p.student}`}
+          />
         </div>
 
         {/* Right (1/3): Action Required Workflow Items (100% Live — Zero Fake Demo Tasks) */}

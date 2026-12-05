@@ -197,6 +197,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 { name: 'My Course Summaries', path: '/attendance/courses' },
                 { name: 'My Exam Clearance', path: '/attendance/clearance' },
               ]
+            : isLecturerOnly
+            ? [
+                { name: 'Daily Class Register', path: '/attendance/register' },
+                { name: 'My Course Summaries', path: '/attendance/courses' },
+              ]
             : [
                 { name: 'Daily Class Register', path: '/attendance/register' },
                 { name: 'Course Summaries', path: '/attendance/courses' },
