@@ -1275,5 +1275,48 @@ Deno.serve(async (req: Request) => {
     return json(200, { success: true, data: plans || [], assignedPlan });
   }
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // SANDBOX DEMO ONLY: 1-Click Reset of college_id = 'demo' (strictly authenticated)
+  // Allowed ONLY for the 'demo' Super Admin or a OneCampusOS Platform Owner.
+  // ═══════════════════════════════════════════════════════════════════════════
+  if (action === 'reset-demo-sandbox') {
+    const authHeader = req.headers.get('authorization') || '';
+    const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!jwt) {
+      return json(401, { success: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required.' } });
+    }
+    const { data: userRes, error: userErr } = await admin.auth.getUser(jwt);
+    if (userErr || !userRes?.user?.email) {
+      return json(401, { success: false, error: { code: 'INVALID_TOKEN', message: 'Invalid or expired session.' } });
+    }
+    const callerEmail = userRes.user.email.toLowerCase();
+    const [{ data: demoProf }, { data: ownerRow }] = await Promise.all([
+      admin
+        .from('profiles')
+        .select('role, college_id')
+        .ilike('email', callerEmail)
+        .eq('college_id', 'demo')
+        .maybeSingle(),
+      admin
+        .from('platform_owners')
+        .select('id')
+        .ilike('email', callerEmail)
+        .maybeSingle(),
+    ]);
+    const isAuthorizedDemoAdmin =
+      Boolean(ownerRow) || (demoProf?.college_id === 'demo' && demoProf?.role === 'SADMIN');
+    if (!isAuthorizedDemoAdmin) {
+      return json(403, {
+        success: false,
+        error: { code: 'FORBIDDEN', message: 'Only the Demo Sandbox Admin or Platform Owner can reset demo data.' },
+      });
+    }
+    const { data: rpcRes, error: rpcErr } = await admin.rpc('reset_demo_sandbox');
+    if (rpcErr) {
+      return json(500, { success: false, error: { code: 'RESET_FAILED', message: rpcErr.message } });
+    }
+    return json(200, { success: true, data: rpcRes });
+  }
+
   return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify, school-password-reset, send-school-email, submit-lead, self-onboard-school, public-plans.' } });
 });
