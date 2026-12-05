@@ -1246,10 +1246,11 @@ Deno.serve(async (req: Request) => {
   if (action === 'public-plans') {
     const { data: plans, error: planErr } = await admin
       .from('saas_plans')
-      .select('id, code, name, description, price_kobo, billing_cycle, max_students, max_staff, custom_domain_allowed')
+      .select('id, code, name, description, price_kobo, billing_cycle, max_students, max_staff, custom_domain_allowed, is_custom_pricing, sort_order, features')
       .eq('is_active', true)
       .eq('is_private', false)
       .neq('billing_cycle', 'LIFETIME')
+      .order('sort_order', { ascending: true })
       .order('price_kobo', { ascending: true });
     if (planErr) {
       return json(500, { success: false, error: { code: 'PLANS_FETCH_FAILED', message: planErr.message } });

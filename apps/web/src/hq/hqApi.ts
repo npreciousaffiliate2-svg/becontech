@@ -77,6 +77,9 @@ export interface HQPlan {
   max_students: number;
   max_staff: number;
   custom_domain_allowed: boolean;
+  is_custom_pricing?: boolean;
+  sort_order?: number;
+  features?: string[];
   default_modules?: string[];
   is_active: boolean;
 }
@@ -407,6 +410,9 @@ export async function savePlan(payload: {
   maxStudents: number;
   maxStaff: number;
   customDomainAllowed: boolean;
+  isCustomPricing?: boolean;
+  sortOrder?: number;
+  features?: string[];
 }) {
   const headers = await getAuthHeaders();
   const res = await fetch(HQ_CONTROL_URL, {

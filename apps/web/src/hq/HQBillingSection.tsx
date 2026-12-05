@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Card, Button, Badge, Input, Select, Modal, Table, Tabs, useToast } from '@campusone/ui';
+import { Card, Button, Badge, Input, Select, Modal, Table, Tabs, Checkbox, useToast } from '@campusone/ui';
 import { formatNaira, nairaToKobo } from '@campusone/contracts';
 import { Plus, CheckCircle2, LayoutGrid, List, Check } from 'lucide-react';
 import {
@@ -111,6 +111,9 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
     maxStudents: '500',
     maxStaff: '50',
     customDomainAllowed: true,
+    isCustomPricing: false,
+    sortOrder: '25',
+    featuresText: '',
   });
   const [savingPlan, setSavingPlan] = useState(false);
 
@@ -218,18 +221,25 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
     e.preventDefault();
     setSavingPlan(true);
     try {
+      const parsedFeatures = planForm.featuresText
+        .split(/\r?\n/)
+        .map((line) => line.replace(/^[-*•✓✔]\s*/, '').trim())
+        .filter(Boolean);
       await savePlan({
         id: planForm.id || undefined,
         code: planForm.code || planForm.name.toUpperCase().replace(/[^A-Z0-9]+/g, '_'),
         name: planForm.name,
         description: planForm.description,
-        priceKobo: nairaToKobo(Number(planForm.priceNaira) || 0),
+        priceKobo: planForm.isCustomPricing ? 0 : nairaToKobo(Number(planForm.priceNaira) || 0),
         billingCycle: planForm.billingCycle,
-        maxStudents: Number(planForm.maxStudents) || 500,
-        maxStaff: Number(planForm.maxStaff) || 50,
+        maxStudents: Number(planForm.maxStudents) || (planForm.isCustomPricing ? 100000 : 500),
+        maxStaff: Number(planForm.maxStaff) || (planForm.isCustomPricing ? 10000 : 50),
         customDomainAllowed: planForm.customDomainAllowed,
+        isCustomPricing: planForm.isCustomPricing,
+        sortOrder: Number(planForm.sortOrder) || (planForm.isCustomPricing ? 40 : 25),
+        features: parsedFeatures,
       });
-      showToast({ type: 'success', title: 'Plan Saved', message: `${planForm.name} updated.` });
+      showToast({ type: 'success', title: 'Plan Saved', message: `${planForm.name} updated across HQ, Landing Page, and School Portals.` });
       setShowPlanModal(false);
       await onRefresh();
     } catch (err: any) {
@@ -440,6 +450,9 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                   maxStudents: '1000',
                   maxStaff: '80',
                   customDomainAllowed: true,
+                  isCustomPricing: false,
+                  sortOrder: String((plans.length + 1) * 10),
+                  featuresText: '',
                 });
                 setShowPlanModal(true);
               }}
@@ -719,9 +732,21 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
 
       {/* Tab 3: Spacious Commercial Pricing Plans */}
       {tab === 'plans' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
           {plans.map((p) => {
             const subscriberCount = subscriptions.filter((s) => s.plan_id === p.id).length;
+            const isCustom = Boolean(p.is_custom_pricing || p.code === 'CUSTOM_ENTERPRISE');
+            const customFeatures = Array.isArray(p.features) ? p.features.filter(Boolean) : [];
+            const lineItems =
+              customFeatures.length > 0
+                ? customFeatures
+                : [
+                    isCustom
+                      ? 'Unlimited students & staff accounts'
+                      : `Up to ${p.max_students.toLocaleString()} enrolled students`,
+                    ...(isCustom ? [] : [`Up to ${p.max_staff.toLocaleString()} staff & admin accounts`]),
+                    `Custom domain: ${p.custom_domain_allowed ? 'Included' : 'Not included'}`,
+                  ];
             return (
               <Card key={p.id} className="border border-slate-200 rounded-[4px] shadow-sm">
                 <div className="flex flex-col justify-between h-full space-y-5">
@@ -733,14 +758,24 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                           {subscriberCount} {subscriberCount === 1 ? 'institution' : 'institutions'} subscribed
                         </span>
                       </div>
-                      <Badge variant="neutral" size="sm">{p.billing_cycle}</Badge>
+                      <Badge variant={isCustom ? 'primary' : 'neutral'} size="sm">
+                        {isCustom ? 'CUSTOM' : p.billing_cycle}
+                      </Badge>
                     </div>
 
                     <div className="py-1">
                       <p className="text-2xl font-extrabold text-[#6D28D9] tracking-tight">
-                        {formatNaira(p.price_kobo)}
+                        {isCustom ? 'Custom Pricing' : formatNaira(p.price_kobo)}
                       </p>
-                      <span className="text-[11px] text-slate-400">per {p.billing_cycle.toLowerCase()} cycle</span>
+                      <span className="text-[11px] text-slate-400">
+                        {isCustom
+                          ? 'Talk to our team for tailored quote'
+                          : p.billing_cycle === 'TERMLY'
+                          ? 'per term / semester'
+                          : p.billing_cycle === 'ANNUAL'
+                          ? 'per academic year'
+                          : `per ${p.billing_cycle.toLowerCase()} cycle`}
+                      </span>
                     </div>
 
                     <p className="text-xs text-slate-600 leading-relaxed min-h-[38px]">
@@ -748,18 +783,12 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                     </p>
 
                     <div className="pt-4 border-t border-slate-100 space-y-2.5 text-xs text-slate-700">
-                      <div className="flex items-center gap-2">
-                        <Check size={14} className="text-[#6D28D9] shrink-0" />
-                        <span>Up to <strong>{p.max_students.toLocaleString()}</strong> enrolled students</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Check size={14} className="text-[#6D28D9] shrink-0" />
-                        <span>Up to <strong>{p.max_staff.toLocaleString()}</strong> staff &amp; admin accounts</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Check size={14} className={p.custom_domain_allowed ? 'text-[#6D28D9] shrink-0' : 'text-slate-300 shrink-0'} />
-                        <span>Custom domain: <strong>{p.custom_domain_allowed ? 'Included' : 'Not included'}</strong></span>
-                      </div>
+                      {lineItems.map((item, idx) => (
+                        <div key={`${p.id}-feat-${idx}`} className="flex items-start gap-2">
+                          <Check size={14} className="text-[#6D28D9] shrink-0 mt-0.5" />
+                          <span>{item}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
@@ -779,6 +808,9 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                           maxStudents: String(p.max_students),
                           maxStaff: String(p.max_staff),
                           customDomainAllowed: p.custom_domain_allowed,
+                          isCustomPricing: isCustom,
+                          sortOrder: String(p.sort_order ?? 20),
+                          featuresText: customFeatures.join('\n'),
                         });
                         setShowPlanModal(true);
                       }}
@@ -1138,11 +1170,12 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
           />
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Input
-              label="Price (NGN ₦)"
+              label={planForm.isCustomPricing ? 'Price (Custom / Quote)' : 'Price (NGN ₦)'}
               type="number"
-              value={planForm.priceNaira}
+              value={planForm.isCustomPricing ? '0' : planForm.priceNaira}
               onChange={(e) => setPlanForm({ ...planForm, priceNaira: e.target.value })}
-              required
+              disabled={planForm.isCustomPricing}
+              required={!planForm.isCustomPricing}
             />
             <Input
               label="Max Students"
@@ -1157,6 +1190,32 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
               value={planForm.maxStaff}
               onChange={(e) => setPlanForm({ ...planForm, maxStaff: e.target.value })}
               required
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-[4px]">
+            <Checkbox
+              id="plan-custom-domain"
+              checked={planForm.customDomainAllowed}
+              onChange={(checked) => setPlanForm({ ...planForm, customDomainAllowed: checked })}
+              label="Custom School Domain Included"
+            />
+            <Checkbox
+              id="plan-custom-pricing"
+              checked={planForm.isCustomPricing}
+              onChange={(checked) => setPlanForm({ ...planForm, isCustomPricing: checked })}
+              label="Custom Pricing (Talk to Our Team)"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-700 block">
+              Plan Line Items / Features <span className="text-slate-400 font-normal">(one bullet per line — syncs to Landing Page &amp; School Billing)</span>
+            </label>
+            <textarea
+              rows={5}
+              value={planForm.featuresText}
+              onChange={(e) => setPlanForm({ ...planForm, featuresText: e.target.value })}
+              placeholder={"Up to 1,500 students & 150 staff accounts\nYour own custom school domain included\nOnline fee collection & instant receipts\nBranded school emails & announcements"}
+              className="w-full p-2.5 text-xs bg-white border border-slate-300 rounded-[4px] focus:outline-none focus:ring-1 focus:ring-[#6D28D9] leading-relaxed"
             />
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">

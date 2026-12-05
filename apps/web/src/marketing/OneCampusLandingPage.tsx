@@ -40,6 +40,9 @@ interface PublicPlan {
   max_students: number;
   max_staff: number;
   custom_domain_allowed: boolean;
+  is_custom_pricing?: boolean;
+  sort_order?: number;
+  features?: string[];
 }
 
 function slugify(val: string): string {
@@ -1209,8 +1212,8 @@ const LandingContent: React.FC = () => {
           </div>
 
           {loadingPlans ? (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {[1, 2, 3].map((i) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+              {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="h-96 rounded-[4px] bg-slate-200/70 animate-pulse" />
               ))}
             </div>
@@ -1219,17 +1222,23 @@ const LandingContent: React.FC = () => {
               Contact our onboarding team below for tailored institutional pricing.
             </Card>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch">
               {plans.map((plan, idx) => {
-                const isPopular = plans.length >= 3 ? idx === 1 : idx === 0;
-                const isTopTier = idx === plans.length - 1 && plans.length >= 3;
-                const features = [
-                  `Up to ${Number(plan.max_students || 500).toLocaleString()} students`,
-                  `Up to ${Number(plan.max_staff || 40).toLocaleString()} staff accounts`,
-                  plan.custom_domain_allowed ? 'Your own custom school domain' : 'Instant school web address',
-                  'Online fee collection & instant receipts',
-                  'Branded school emails & announcements',
-                ];
+                const isCustom = Boolean(plan.is_custom_pricing || plan.code === 'CUSTOM_ENTERPRISE');
+                const isPopular = !isCustom && (plans.length >= 3 ? idx === 1 : idx === 0);
+                const customLineItems = Array.isArray(plan.features) ? plan.features.filter(Boolean) : [];
+                const features =
+                  customLineItems.length > 0
+                    ? customLineItems
+                    : [
+                        isCustom
+                          ? 'Unlimited students & staff accounts'
+                          : `Up to ${Number(plan.max_students || 500).toLocaleString()} students`,
+                        ...(isCustom ? [] : [`Up to ${Number(plan.max_staff || 40).toLocaleString()} staff accounts`]),
+                        plan.custom_domain_allowed ? 'Your own custom school domain' : 'Instant school web address',
+                        'Online fee collection & instant receipts',
+                        'Branded school emails & announcements',
+                      ];
                 return (
                   <div
                     key={plan.id}
@@ -1257,9 +1266,11 @@ const LandingContent: React.FC = () => {
 
                       <div>
                         <p className="text-3xl font-extrabold text-slate-950 tracking-tight">
-                          {formatNaira(plan.price_kobo)}
+                          {isCustom ? 'Custom' : formatNaira(plan.price_kobo)}
                         </p>
-                        <p className="text-xs text-slate-500 mt-1">{cycleLabel(plan.billing_cycle)}</p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {isCustom ? 'Tailored to your institution' : cycleLabel(plan.billing_cycle)}
+                        </p>
                       </div>
 
                       <p className="text-xs text-slate-600 leading-relaxed">
@@ -1267,9 +1278,9 @@ const LandingContent: React.FC = () => {
                       </p>
 
                       <ul className="space-y-2.5 pt-4 border-t border-slate-100 text-xs text-slate-700">
-                        {features.map((f) => (
-                          <li key={f} className="flex items-center gap-2">
-                            <CheckCircle2 size={14} className="text-[#6D28D9] shrink-0" />
+                        {features.map((f, fIdx) => (
+                          <li key={`${plan.id}-feat-${fIdx}`} className="flex items-start gap-2">
+                            <CheckCircle2 size={14} className="text-[#6D28D9] shrink-0 mt-0.5" />
                             <span>{f}</span>
                           </li>
                         ))}
@@ -1279,7 +1290,7 @@ const LandingContent: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        setOnboardTab(isTopTier ? 'assisted' : 'self');
+                        setOnboardTab(isCustom ? 'assisted' : 'self');
                         scrollTo('onboard');
                       }}
                       className={`w-full h-11 rounded-[4px] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
@@ -1288,7 +1299,7 @@ const LandingContent: React.FC = () => {
                           : 'bg-white hover:bg-slate-50 border border-slate-300 text-slate-900'
                       }`}
                     >
-                      <span>{isTopTier ? 'Talk to Our Team' : 'Start Free Trial'}</span>
+                      <span>{isCustom ? 'Talk to Our Team' : 'Start Free Trial'}</span>
                       <ArrowRight size={14} />
                     </button>
                   </div>

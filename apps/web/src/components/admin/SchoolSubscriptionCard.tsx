@@ -45,6 +45,9 @@ interface SaasPlanOption {
   max_students: number;
   max_staff: number;
   custom_domain_allowed: boolean;
+  is_custom_pricing?: boolean;
+  sort_order?: number;
+  features?: string[];
 }
 
 interface SchoolInvoice {
@@ -436,15 +439,27 @@ export const SchoolSubscriptionCard: React.FC = () => {
               <span className="text-[#0F7640]">{liveUsage.staff.toLocaleString()} Staff</span>
             </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
             {availablePlans.map((p) => {
               const isCurrent = sub?.plan_id === p.id;
-              const exceedsStudents = liveUsage.students > p.max_students;
-              const exceedsStaff = liveUsage.staff > p.max_staff;
+              const isCustom = Boolean(p.is_custom_pricing || p.code === 'CUSTOM_ENTERPRISE');
+              const exceedsStudents = !isCustom && liveUsage.students > p.max_students;
+              const exceedsStaff = !isCustom && liveUsage.staff > p.max_staff;
               const exceedsCapacity = !isCurrent && (exceedsStudents || exceedsStaff);
-              const isDowngrade = Boolean(sub) && !isCurrent && p.price_kobo < currentPlanPrice;
+              const isDowngrade = Boolean(sub) && !isCurrent && !isCustom && p.price_kobo < currentPlanPrice;
+              const cycleText =
+                p.billing_cycle === 'TERMLY'
+                  ? 'per term / semester'
+                  : p.billing_cycle === 'ANNUAL'
+                  ? 'per year'
+                  : p.billing_cycle === 'MONTHLY'
+                  ? 'per month'
+                  : `/ ${p.billing_cycle.toLowerCase()}`;
+              const customLineItems = Array.isArray(p.features) ? p.features.filter(Boolean) : [];
               const actionLabel = isCurrent
                 ? 'Active Plan'
+                : isCustom
+                ? 'Talk to Our Team'
                 : exceedsCapacity
                 ? 'Exceeds Plan Limit'
                 : isDowngrade
@@ -478,27 +493,56 @@ export const SchoolSubscriptionCard: React.FC = () => {
                       )}
                     </div>
                     <div className="pt-0.5">
-                      <span className="text-2xl font-extrabold text-slate-950 tracking-tight">{formatNaira(p.price_kobo)}</span>
-                      <span className="text-xs text-slate-500 ml-1.5">/ {p.billing_cycle.toLowerCase()}</span>
+                      <span className="text-2xl font-extrabold text-slate-950 tracking-tight">
+                        {isCustom ? 'Custom Pricing' : formatNaira(p.price_kobo)}
+                      </span>
+                      <span className="text-xs text-slate-500 block mt-0.5">
+                        {isCustom ? 'Tailored to your institution' : cycleText}
+                      </span>
                     </div>
                     {p.description && <p className="text-xs text-slate-600 leading-relaxed">{p.description}</p>}
                     <ul className="space-y-2.5 pt-4 border-t border-slate-100 text-xs text-slate-700">
-                      <li className="flex items-center gap-2.5">
-                        <Check size={14} className={exceedsStudents ? 'text-rose-500 shrink-0' : 'text-[#0F7640] shrink-0'} />
-                        <span className={exceedsStudents ? 'text-rose-700 font-semibold' : ''}>
-                          Up to {p.max_students.toLocaleString()} students {exceedsStudents ? `(You have ${liveUsage.students})` : ''}
-                        </span>
-                      </li>
-                      <li className="flex items-center gap-2.5">
-                        <Check size={14} className={exceedsStaff ? 'text-rose-500 shrink-0' : 'text-[#0F7640] shrink-0'} />
-                        <span className={exceedsStaff ? 'text-rose-700 font-semibold' : ''}>
-                          Up to {p.max_staff.toLocaleString()} staff accounts {exceedsStaff ? `(You have ${liveUsage.staff})` : ''}
-                        </span>
-                      </li>
-                      <li className="flex items-center gap-2.5">
-                        <Check size={14} className={p.custom_domain_allowed ? 'text-[#0F7640] shrink-0' : 'text-slate-300 shrink-0'} />
-                        <span>{p.custom_domain_allowed ? 'Custom school domain included' : 'Standard subdomain included'}</span>
-                      </li>
+                      {customLineItems.length > 0 ? (
+                        <>
+                          {exceedsStudents && (
+                            <li className="flex items-start gap-2.5 text-rose-700 font-semibold">
+                              <Check size={14} className="text-rose-500 shrink-0 mt-0.5" />
+                              <span>Max {p.max_students.toLocaleString()} students (You have {liveUsage.students})</span>
+                            </li>
+                          )}
+                          {exceedsStaff && (
+                            <li className="flex items-start gap-2.5 text-rose-700 font-semibold">
+                              <Check size={14} className="text-rose-500 shrink-0 mt-0.5" />
+                              <span>Max {p.max_staff.toLocaleString()} staff (You have {liveUsage.staff})</span>
+                            </li>
+                          )}
+                          {customLineItems.map((item, idx) => (
+                            <li key={`${p.id}-feat-${idx}`} className="flex items-start gap-2.5">
+                              <Check size={14} className="text-[#0F7640] shrink-0 mt-0.5" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </>
+                      ) : (
+                        <>
+                          <li className="flex items-center gap-2.5">
+                            <Check size={14} className={exceedsStudents ? 'text-rose-500 shrink-0' : 'text-[#0F7640] shrink-0'} />
+                            <span className={exceedsStudents ? 'text-rose-700 font-semibold' : ''}>
+                              {isCustom ? 'Unlimited students' : `Up to ${p.max_students.toLocaleString()} students`} {exceedsStudents ? `(You have ${liveUsage.students})` : ''}
+                            </span>
+                          </li>
+                          <li className="flex items-center gap-2.5">
+                            <Check size={14} className={exceedsStaff ? 'text-rose-500 shrink-0' : 'text-[#0F7640] shrink-0'} />
+                            <span className={exceedsStaff ? 'text-rose-700 font-semibold' : ''}>
+                              {isCustom ? 'Unlimited staff accounts' : `Up to ${p.max_staff.toLocaleString()} staff accounts`} {exceedsStaff ? `(You have ${liveUsage.staff})` : ''}
+                            </span>
+                          </li>
+                          <li className="flex items-center gap-2.5">
+                            <Check size={14} className={p.custom_domain_allowed ? 'text-[#0F7640] shrink-0' : 'text-slate-300 shrink-0'} />
+                            <span>{p.custom_domain_allowed ? 'Custom school domain included' : 'Standard subdomain included'}</span>
+                          </li>
+                        </>
+                      )}
                     </ul>
                   </div>
 
@@ -510,7 +554,13 @@ export const SchoolSubscriptionCard: React.FC = () => {
                       rightIcon={!isCurrent && !exceedsCapacity ? <ArrowUpRight size={14} /> : undefined}
                       isLoading={requestingPlanId === p.id}
                       disabled={isCurrent || exceedsCapacity}
-                      onClick={() => void handleUpgradePlan(p)}
+                      onClick={() => {
+                        if (isCustom) {
+                          window.open('https://onecampusos.useoneid.com/#onboard', '_blank', 'noopener,noreferrer');
+                          return;
+                        }
+                        void handleUpgradePlan(p);
+                      }}
                     >
                       {actionLabel}
                     </Button>

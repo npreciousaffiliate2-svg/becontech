@@ -202,7 +202,7 @@ serve(async (req: Request) => {
       fetch(`${supabaseUrl}/rest/v1/audit_logs?select=id,college_id,actor_id,actor_role,action,entity_type,entity_id,timestamp&order=timestamp.desc&limit=120`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/official_receipts?select=college_id,amount_kobo`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/platform_owners?select=id,email,full_name,phone,avatar_url,company_name,company_logo_url,role,status,created_at&order=created_at.asc`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/saas_plans?select=*&order=price_kobo.asc`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/saas_plans?select=*&order=sort_order.asc,price_kobo.asc`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/school_subscriptions?select=*&order=updated_at.desc`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/saas_invoices?select=*&order=created_at.desc&limit=200`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/integration_settings?select=college_id,gateway_type,is_enabled,public_key`, { headers: restHeaders }).catch(() => null),
@@ -622,12 +622,21 @@ serve(async (req: Request) => {
     if (body.action === 'SAVE_PLAN') {
       const name = String(body.name || '').trim();
       const code = String(body.code || name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')).trim();
-      const priceKobo = Math.max(0, Number(body.priceKobo || 0));
-      const billingCycle = ['MONTHLY', 'TERMLY', 'ANNUAL'].includes(String(body.billingCycle || '').toUpperCase())
+      const isCustomPricing = Boolean(body.isCustomPricing);
+      const priceKobo = isCustomPricing ? 0 : Math.max(0, Number(body.priceKobo || 0));
+      const billingCycle = ['MONTHLY', 'TERMLY', 'ANNUAL', 'LIFETIME'].includes(String(body.billingCycle || '').toUpperCase())
         ? String(body.billingCycle).toUpperCase()
         : 'TERMLY';
-      const maxStudents = Math.max(50, Number(body.maxStudents || 500));
-      const maxStaff = Math.max(10, Number(body.maxStaff || 50));
+      const maxStudents = Math.max(50, Number(body.maxStudents || (isCustomPricing ? 100000 : 500)));
+      const maxStaff = Math.max(10, Number(body.maxStaff || (isCustomPricing ? 10000 : 50)));
+      const features = Array.isArray(body.features)
+        ? body.features.map((f: unknown) => String(f || '').trim()).filter(Boolean)
+        : [];
+      const sortOrder = Number.isFinite(Number(body.sortOrder))
+        ? Number(body.sortOrder)
+        : isCustomPricing
+        ? 40
+        : 25;
       if (!name) {
         return jsonResponse({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Plan name is required.' } }, 400);
       }
@@ -645,6 +654,9 @@ serve(async (req: Request) => {
           max_students: maxStudents,
           max_staff: maxStaff,
           custom_domain_allowed: body.customDomainAllowed !== false,
+          is_custom_pricing: isCustomPricing,
+          sort_order: sortOrder,
+          features,
           is_active: true,
           updated_at: new Date().toISOString(),
         }),
