@@ -9,6 +9,7 @@ import { lazyWithRetry, RouteSkeleton } from './lib/lazyChunk.tsx';
 // Route-level code splitting for ultra-fast initial load across all school portals
 const LoginView = lazyWithRetry(() => import('./views/LoginView.tsx').then((m) => ({ default: m.LoginView })));
 const ForgotPasswordView = lazyWithRetry(() => import('./views/ForgotPasswordView.tsx').then((m) => ({ default: m.ForgotPasswordView })));
+const ResetPasswordView = lazyWithRetry(() => import('./views/ResetPasswordView.tsx').then((m) => ({ default: m.ResetPasswordView })));
 const DashboardView = lazyWithRetry(() => import('./views/DashboardView.tsx').then((m) => ({ default: m.DashboardView })));
 const AdmissionsView = lazyWithRetry(() => import('./views/AdmissionsView.tsx').then((m) => ({ default: m.AdmissionsView })));
 const StudentsView = lazyWithRetry(() => import('./views/StudentsView.tsx').then((m) => ({ default: m.StudentsView })));
@@ -96,6 +97,7 @@ const SchoolPortalApp: React.FC = () => {
               <Route path="/register" element={<ApplyView />} />
               <Route path="/apply" element={<ApplyView />} />
               <Route path="/forgot-password" element={<ForgotPasswordView />} />
+              <Route path="/reset-password" element={<ResetPasswordView />} />
               <Route path="/check-admission" element={<AdmissionStatusView />} />
               <Route path="/prospective-students" element={<AdmissionStatusView />} />
               <Route path="/terms" element={<TermsView />} />

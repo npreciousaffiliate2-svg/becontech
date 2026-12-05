@@ -1209,7 +1209,7 @@ export const AttendanceView: React.FC = () => {
                   <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/60">
                     <div>
                       <span className="text-slate-400 block text-[10px] uppercase">Department / Track</span>
-                      <span className="font-semibold text-slate-800 text-xs block truncate">
+                      <span className="font-semibold text-slate-800 text-xs block leading-snug">
                         {selectedDocketStudent.departmentName} ({selectedDocketStudent.level})
                       </span>
                     </div>
@@ -1240,41 +1240,50 @@ export const AttendanceView: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      <tr>
-                        <td className="p-2 font-bold text-slate-900">{selectedDocketStudent.courseCode}</td>
-                        <td className="p-2 text-slate-700">Primary Health Care & Community Mobilization</td>
-                        <td className="p-2 text-center font-bold text-slate-900">
-                          {Math.round((selectedDocketStudent.attendedSessions / selectedDocketStudent.totalSessions) * 100)}%
-                        </td>
-                        <td className="p-2 text-center">
-                          <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-100 text-[#0F7640] font-bold text-[10px]">
-                            CLEARED
-                          </span>
-                        </td>
-                        <td className="p-2 text-right text-slate-400 font-light">_________________</td>
-                      </tr>
-                      <tr>
-                        <td className="p-2 font-bold text-slate-900">CHE 203</td>
-                        <td className="p-2 text-slate-700">Maternal & Child Health Practice</td>
-                        <td className="p-2 text-center font-bold text-slate-900">92%</td>
-                        <td className="p-2 text-center">
-                          <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-100 text-[#0F7640] font-bold text-[10px]">
-                            CLEARED
-                          </span>
-                        </td>
-                        <td className="p-2 text-right text-slate-400 font-light">_________________</td>
-                      </tr>
-                      <tr>
-                        <td className="p-2 font-bold text-slate-900">GNS 201</td>
-                        <td className="p-2 text-slate-700">Medical Ethics & Health Law</td>
-                        <td className="p-2 text-center font-bold text-slate-900">88%</td>
-                        <td className="p-2 text-center">
-                          <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-100 text-[#0F7640] font-bold text-[10px]">
-                            CLEARED
-                          </span>
-                        </td>
-                        <td className="p-2 text-right text-slate-400 font-light">_________________</td>
-                      </tr>
+                      {(() => {
+                        const pct = selectedDocketStudent.totalSessions > 0
+                          ? Math.round((selectedDocketStudent.attendedSessions / selectedDocketStudent.totalSessions) * 100)
+                          : 0;
+                        const isEligible = selectedDocketStudent.totalSessions === 0 || pct >= 75;
+                        const matchedDept = (departments || []).find(
+                          (d) => d.code === selectedDocketStudent.departmentCode || d.name === selectedDocketStudent.departmentName
+                        );
+                        const deptCourses = (matchedDept?.courses || []).slice(0, 4);
+                        const courseRows = deptCourses.length > 0
+                          ? deptCourses.map((c: any) => ({
+                              code: c.code,
+                              title: c.title,
+                              attendance: selectedDocketStudent.totalSessions > 0 ? `${pct}%` : 'Pending',
+                              eligible: isEligible,
+                            }))
+                          : [
+                              {
+                                code: selectedDocketStudent.courseCode || 'CORE 101',
+                                title: `${selectedDocketStudent.departmentName || 'General'} Core Course`,
+                                attendance: selectedDocketStudent.totalSessions > 0 ? `${pct}%` : 'Pending',
+                                eligible: isEligible,
+                              },
+                            ];
+                        return courseRows.map((row) => (
+                          <tr key={row.code}>
+                            <td className="p-2 font-bold text-slate-900">{row.code}</td>
+                            <td className="p-2 text-slate-700">{row.title}</td>
+                            <td className="p-2 text-center font-bold text-slate-900">{row.attendance}</td>
+                            <td className="p-2 text-center">
+                              <span
+                                className={`px-1.5 py-0.5 rounded-[4px] font-bold text-[10px] ${
+                                  row.eligible
+                                    ? 'bg-emerald-100 text-[#0F7640]'
+                                    : 'bg-red-100 text-[#F83A20]'
+                                }`}
+                              >
+                                {row.eligible ? 'CLEARED' : 'BARRED'}
+                              </span>
+                            </td>
+                            <td className="p-2 text-right text-slate-400 font-light">_________________</td>
+                          </tr>
+                        ));
+                      })()}
                     </tbody>
                   </table>
                 </div>
@@ -1312,9 +1321,30 @@ export const AttendanceView: React.FC = () => {
               <Button
                 onClick={() => {
                   if (!selectedDocketStudent) return;
-                  const pct = Math.round(
-                    (selectedDocketStudent.attendedSessions / selectedDocketStudent.totalSessions) * 100
+                  const pct = selectedDocketStudent.totalSessions > 0
+                    ? Math.round((selectedDocketStudent.attendedSessions / selectedDocketStudent.totalSessions) * 100)
+                    : 0;
+                  const matchedDept = (departments || []).find(
+                    (d) => d.code === selectedDocketStudent.departmentCode || d.name === selectedDocketStudent.departmentName
                   );
+                  const deptCourses = (matchedDept?.courses || []).slice(0, 4);
+                  const printCourseRows = deptCourses.length > 0
+                    ? deptCourses.map((c: any) => ({
+                        code: c.code,
+                        title: c.title,
+                        attendance: selectedDocketStudent.totalSessions > 0 ? `${pct}%` : 'Pending',
+                        eligibility: selectedDocketStudent.totalSessions === 0 || pct >= 75 ? 'CLEARED' : 'BARRED',
+                        sign: '______________________',
+                      }))
+                    : [
+                        {
+                          code: selectedDocketStudent.courseCode || 'CORE 101',
+                          title: `${selectedDocketStudent.departmentName || 'General'} Core Course`,
+                          attendance: selectedDocketStudent.totalSessions > 0 ? `${pct}%` : 'Pending',
+                          eligibility: selectedDocketStudent.totalSessions === 0 || pct >= 75 ? 'CLEARED' : 'BARRED',
+                          sign: '______________________',
+                        },
+                      ];
                   printInstitutionalDocument({
                     title: `Examination Clearance Docket — ${selectedDocketStudent.matricNumber}`,
                     badgeText: `OFFICIAL EXAMINATION CLEARANCE DOCKET • ${schoolProfile?.activeSession || '2026/2027'} SESSION`,
@@ -1336,29 +1366,7 @@ export const AttendanceView: React.FC = () => {
                       { key: 'eligibility', header: 'Eligibility', align: 'center', highlight: true },
                       { key: 'sign', header: 'Invigilator Sign & Date', align: 'right' },
                     ],
-                    tableData: [
-                      {
-                        code: selectedDocketStudent.courseCode,
-                        title: 'Primary Health Care & Community Mobilization',
-                        attendance: `${pct}%`,
-                        eligibility: 'CLEARED',
-                        sign: '______________________',
-                      },
-                      {
-                        code: 'CHE 203',
-                        title: 'Maternal & Child Health Practice',
-                        attendance: '92%',
-                        eligibility: 'CLEARED',
-                        sign: '______________________',
-                      },
-                      {
-                        code: 'GNS 201',
-                        title: 'Medical Ethics & Health Law',
-                        attendance: '88%',
-                        eligibility: 'CLEARED',
-                        sign: '______________________',
-                      },
-                    ],
+                    tableData: printCourseRows,
                     summaryNoteHtml: `
                       <strong>Mandatory Examination Hall Instructions:</strong><br/>
                       1. Candidates must arrive at the examination venue at least 15 minutes prior to commencement.<br/>

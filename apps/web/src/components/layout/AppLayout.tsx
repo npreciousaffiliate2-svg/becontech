@@ -370,8 +370,11 @@ export const AppLayout: React.FC = () => {
             </span>
           </div>
           <button
-            onClick={stopImpersonating}
-            className="px-2.5 py-1 bg-slate-950 text-white hover:bg-slate-800 rounded-[4px] font-bold text-xs flex items-center gap-1.5 shrink-0 transition-colors shadow-xs ml-3"
+            onClick={() => {
+              stopImpersonating();
+              navigate('/settings/users');
+            }}
+            className="px-2.5 py-1 bg-slate-950 text-white hover:bg-slate-800 rounded-[4px] font-bold text-xs flex items-center gap-1.5 shrink-0 transition-colors shadow-xs ml-3 cursor-pointer"
             title="Exit impersonation and return to Super Administrator account"
           >
             <LogOut className="w-3.5 h-3.5" />

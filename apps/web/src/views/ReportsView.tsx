@@ -114,6 +114,23 @@ export const ReportsView: React.FC = () => {
   const [savedAccreditations] = useSharedRecords<CouncilAccreditationItem>('reports.accreditation', []);
   const [registryProgrammes] = useSharedRecords<any>('registry.programmes', []);
   const [sisStudents] = useSharedRecords<any>('sis.students', []);
+  const [hrStaffMembers] = useSharedRecords<any>('staff.members', []);
+  const [clinicalAllocations] = useSharedRecords<any>('clinical.allocations', []);
+  const [hostelAllocations] = useSharedRecords<any>('hostels.allocations', []);
+  const [bursaryPayments] = useSharedRecords<any>('bursary.payments', []);
+
+  const liveCustomRecordCount = useMemo(() => {
+    const deptFilter = builderDept;
+    const matchDept = (item: any) =>
+      deptFilter === 'ALL' ||
+      String(item?.departmentCode || item?.department || '').toUpperCase().includes(deptFilter.toUpperCase());
+    if (builderDomain === 'STUDENTS') return (sisStudents || []).filter(matchDept).length;
+    if (builderDomain === 'STAFF') return (hrStaffMembers || []).filter(matchDept).length;
+    if (builderDomain === 'FINANCE' || builderDomain === 'BURSARY') return (bursaryPayments || []).length;
+    if (builderDomain === 'CLINICAL') return (clinicalAllocations || []).filter(matchDept).length;
+    if (builderDomain === 'HOSTELS') return (hostelAllocations || []).length;
+    return (sisStudents || []).filter(matchDept).length;
+  }, [builderDomain, builderDept, sisStudents, hrStaffMembers, bursaryPayments, clinicalAllocations, hostelAllocations]);
 
   const accreditations: CouncilAccreditationItem[] = useMemo(() => {
     if (savedAccreditations.length > 0) return savedAccreditations;
@@ -160,63 +177,70 @@ export const ReportsView: React.FC = () => {
     }));
   }, [savedRosterCandidates, sisStudents]);
 
-  /* ─── DATA: STANDARD REPORTS REPOSITORY ─── */
-  const [standardReports] = useSharedRecords<StandardReportItem>('reports.standard', [
-    {
-      id: 'rpt-01',
-      title: 'NBTE Monotechnic Accreditation & Staff-to-Student Ratio Audit',
-      domainCategory: 'Regulatory',
-      formats: ['Excel / XLSX', 'PDF Document', 'CSV'],
-      recordCount: 1248,
-      description: 'Comprehensive college audit: lecturer contact hours, lab infrastructure inventory, and 3-year performance metrics.',
-      lastGenerated: '2026-11-12 10:30',
-    },
-    {
-      id: 'rpt-02',
-      title: 'CHPRBN National Council Board Examination Official Eligibility Nominal Roll',
-      domainCategory: 'Academic',
-      formats: ['Official Council CSV', 'Printable PDF'],
-      recordCount: 438,
-      description: 'Accredited candidates list with verified CGPA ≥ 2.00, logbook verification, and full Bursary settlement.',
-      lastGenerated: '2026-11-10 14:15',
-    },
-    {
-      id: 'rpt-03',
-      title: 'Bursary Cashbook & Multi-Gateway Reconciliation Master Schedule',
-      domainCategory: 'Financial',
-      formats: ['Excel / XLSX', 'PDF Audit Report'],
-      recordCount: 1840,
-      description: 'Bank settlement audit vs Paystack and Remita automated webhooks for {schoolProfile?.activeSemester || "First Semester"} {schoolProfile?.activeSession || "2026/2027"}.',
-      lastGenerated: '2026-11-13 09:00',
-    },
-    {
-      id: 'rpt-04',
-      title: 'Clinical Hospital Rotations & Consultant Preceptor Evaluation Dossier',
-      domainCategory: 'Clinical',
-      formats: ['Excel / XLSX', 'PDF Report'],
-      recordCount: 640,
-      description: 'Secondary and specialist hospital logbooks, procedural sign-offs, and clinical attendance records.',
-      lastGenerated: '2026-11-11 16:45',
-    },
-    {
-      id: 'rpt-05',
-      title: 'Faculty CONPCASS Payroll Schedule & Statutory Remittance Summary',
-      domainCategory: 'Human Resources',
-      formats: ['PDF Signed Letterhead', 'Excel Payroll Matrix'],
-      recordCount: 64,
-      description: 'Itemized salary disbursements, clinical hazard allowances, PAYE state tax, and PenCom pensions.',
-      lastGenerated: '2026-11-12 18:20',
-    },
-    {
-      id: 'rpt-06',
-      title: 'Hostel Bed Space Allocation, Key Custody & Facility Maintenance Audit',
-      domainCategory: 'Hostels',
-      formats: ['Excel / XLSX', 'CSV'],
-      recordCount: 420,
-      description: 'Hall of residence room inventory, bed space verification, key tag register, and defect tickets.',
-      lastGenerated: '2026-11-13 11:10',
-    },
-  ]);
+  /* ─── DATA: STANDARD REPORTS REPOSITORY (LIVE RECORD COUNTS) ─── */
+  const [savedStandardReports] = useSharedRecords<StandardReportItem>('reports.standard', []);
+  const standardReports: StandardReportItem[] = useMemo(() => {
+    if (savedStandardReports.length > 0) return savedStandardReports;
+    const activeSem = schoolProfile?.activeSemester || 'First Semester';
+    const activeSess = schoolProfile?.activeSession || '2026/2027';
+    const todayStamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    return [
+      {
+        id: 'rpt-01',
+        title: 'Institutional Accreditation & Staff-to-Student Ratio Audit',
+        domainCategory: 'Regulatory',
+        formats: ['Excel / XLSX', 'PDF Document', 'CSV'],
+        recordCount: (sisStudents || []).length + (hrStaffMembers || []).length,
+        description: 'Comprehensive school audit: active programmes, student counts, and faculty staffing ratios.',
+        lastGenerated: todayStamp,
+      },
+      {
+        id: 'rpt-02',
+        title: 'National Council Board Examination Official Eligibility Nominal Roll',
+        domainCategory: 'Academic',
+        formats: ['Official Council CSV', 'Printable PDF'],
+        recordCount: (rosterCandidates || []).filter((c) => c.boardEligibility === 'QUALIFIED').length,
+        description: 'Accredited candidates list with verified academic standing and full Bursary settlement.',
+        lastGenerated: todayStamp,
+      },
+      {
+        id: 'rpt-03',
+        title: 'Bursary Cashbook & Online Payment Reconciliation Schedule',
+        domainCategory: 'Financial',
+        formats: ['Excel / XLSX', 'PDF Audit Report'],
+        recordCount: (bursaryPayments || []).length,
+        description: `Fee collection and gateway settlement summary for ${activeSem} ${activeSess}.`,
+        lastGenerated: todayStamp,
+      },
+      {
+        id: 'rpt-04',
+        title: 'Clinical Hospital Rotations & Preceptor Evaluation Dossier',
+        domainCategory: 'Clinical',
+        formats: ['Excel / XLSX', 'PDF Report'],
+        recordCount: (clinicalAllocations || []).length,
+        description: 'Hospital postings, procedural sign-offs, and clinical logbook completion records.',
+        lastGenerated: todayStamp,
+      },
+      {
+        id: 'rpt-05',
+        title: 'Staff Payroll Schedule & Statutory Remittance Summary',
+        domainCategory: 'Human Resources',
+        formats: ['PDF Signed Letterhead', 'Excel Payroll Matrix'],
+        recordCount: (hrStaffMembers || []).length,
+        description: 'Itemized salary disbursements, allowances, PAYE tax, and pension remittances.',
+        lastGenerated: todayStamp,
+      },
+      {
+        id: 'rpt-06',
+        title: 'Hostel Bed Space Allocation & Occupancy Audit',
+        domainCategory: 'Hostels',
+        formats: ['Excel / XLSX', 'CSV'],
+        recordCount: (hostelAllocations || []).length,
+        description: 'Active residential room allocations and occupancy summary across campus hostels.',
+        lastGenerated: todayStamp,
+      },
+    ];
+  }, [savedStandardReports, schoolProfile, sisStudents, hrStaffMembers, rosterCandidates, bursaryPayments, clinicalAllocations, hostelAllocations]);
 
   /* ─── FILTERED LISTS ─── */
   const filteredAccreditations = accreditations.filter((a) => {
@@ -874,7 +898,9 @@ export const ReportsView: React.FC = () => {
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-[4px] text-xs text-slate-700 space-y-2">
                 <div className="flex justify-between border-b border-slate-200 pb-2">
                   <span className="font-bold text-slate-900">Query Status:</span>
-                  <span className="font-bold text-[#13A348]">COMPILED SUCCESSFULLY (1,248 Records matched)</span>
+                  <span className="font-bold text-[#13A348]">
+                    COMPILED SUCCESSFULLY ({liveCustomRecordCount.toLocaleString()} {liveCustomRecordCount === 1 ? 'Record' : 'Records'} matched)
+                  </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-[11px]">
                   <div>

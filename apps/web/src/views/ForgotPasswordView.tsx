@@ -24,7 +24,7 @@ export const ForgotPasswordView: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    const redirectTo = `${window.location.origin}/login${isBethsaida ? '' : `?school=${encodeURIComponent(activeCollegeId)}`}`;
+    const redirectTo = `${window.location.origin}/reset-password${isBethsaida ? '' : `?school=${encodeURIComponent(activeCollegeId)}`}`;
     const branded = await requestBrandedPasswordReset(email.trim(), activeCollegeId, redirectTo);
     if (branded.sentViaSchoolEmail) {
       setIsLoading(false);

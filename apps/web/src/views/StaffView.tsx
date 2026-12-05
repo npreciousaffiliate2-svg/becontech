@@ -200,7 +200,7 @@ export const StaffView: React.FC = () => {
     bankAccountNumber: '',
   });
   const [createStaffLogin, setCreateStaffLogin] = useState(true);
-  const [newStaffRole, setNewStaffRole] = useState('LECT');
+  const [newStaffRole, setNewStaffRole] = useState('INSTR');
   const [newStaffPassword, setNewStaffPassword] = useState('');
   const [isProvisioningStaff, setIsProvisioningStaff] = useState(false);
 
@@ -1876,15 +1876,12 @@ export const StaffView: React.FC = () => {
                     ...(session.activeRole === 'SADMIN'
                       ? [{ value: 'SADMIN', label: 'School Super Admin (SADMIN)' }]
                       : []),
-                    { value: 'LECT', label: 'Lecturer / Faculty (LECT)' },
+                    { value: 'INSTR', label: 'Lecturer / Faculty (INSTR)' },
                     { value: 'HOD', label: 'Head of Department (HOD)' },
                     { value: 'BURSAR', label: 'Bursar / Finance (BURSAR)' },
-                    { value: 'ADMOFF', label: 'Admissions Officer (ADMOFF)' },
-                    { value: 'REGISTRAR', label: 'Registrar (REGISTRAR)' },
-                    { value: 'CLINIC', label: 'Clinical Coordinator (CLINIC)' },
-                    { value: 'EXAMOFF', label: 'Exams Officer (EXAMOFF)' },
-                    { value: 'ICT', label: 'ICT Admin (ICT)' },
-                    { value: 'LIB', label: 'Librarian (LIB)' },
+                    { value: 'REG', label: 'Registrar / Admissions (REG)' },
+                    { value: 'CLINSUP', label: 'Clinical Supervisor (CLINSUP)' },
+                    { value: 'EXAM', label: 'Exams Officer (EXAM)' },
                     { value: 'PROVOST', label: 'Provost (PROVOST)' },
                   ]}
                 />

@@ -427,7 +427,7 @@ serve(async (req: Request) => {
         redirectBase ||
         (tenant?.custom_domain
           ? `https://${tenant.custom_domain}`
-          : `https://${tenant?.subdomain || targetProfile.college_id}.onecampusos.com`);
+          : `https://${tenant?.subdomain || targetProfile.college_id}.onecampusos.useoneid.com`);
       const redirectTo = `${portalBase}/dashboard?impersonated=1&imp_by=${encodeURIComponent(authCheck.owner.email)}`;
 
       const linkRes = await fetch(`${supabaseUrl}/auth/v1/admin/generate_link`, {

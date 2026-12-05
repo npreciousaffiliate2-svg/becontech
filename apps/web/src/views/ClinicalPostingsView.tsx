@@ -803,7 +803,10 @@ export const ClinicalPostingsView: React.FC = () => {
       header: 'Regulatory Accreditation',
       render: (s: PostingSite) => (
         <div className="flex flex-wrap gap-1">
-          {s.accreditedBoards.map((b) => (
+          {(Array.isArray(s.accreditedBoards) && s.accreditedBoards.length > 0
+            ? s.accreditedBoards
+            : ['Clinical Board']
+          ).map((b) => (
             <span
               key={b}
               className="px-1.5 py-0.5 rounded-[4px] bg-slate-100 text-slate-700 text-[10px] font-bold border border-slate-200"

@@ -202,6 +202,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobile, isSidebarCollapsed
     session,
     persona,
     isImpersonating,
+    hqImpersonatedBy,
     schoolProfile,
     campuses,
     activeCampusId,
@@ -335,7 +336,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobile, isSidebarCollapsed
       ? notifications.filter((n) => !n.isRead)
       : notifications;
 
-  const hasTopBanner = isImpersonating || Boolean(schoolProfile?.maintenanceMode);
+  const hasTopBanner = isImpersonating || Boolean(hqImpersonatedBy) || Boolean(schoolProfile?.maintenanceMode);
 
   return (
     <header

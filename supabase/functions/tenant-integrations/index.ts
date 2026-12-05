@@ -686,11 +686,19 @@ Deno.serve(async (req: Request) => {
     const portalUrl = t?.custom_domain
       ? `https://${t.custom_domain}`
       : originFallback || `https://${t?.subdomain || collegeId}.onecampusos.useoneid.com`;
+    const rawLogo = String(t?.logo_url || '').trim();
+    const resolvedLogoUrl = rawLogo.startsWith('http://') || rawLogo.startsWith('https://')
+      ? rawLogo
+      : rawLogo.startsWith('/')
+      ? `${portalUrl.replace(/\/$/, '')}${rawLogo}`
+      : collegeId === 'demo'
+      ? `${portalUrl.replace(/\/$/, '')}/onecampus-logo.png`
+      : null;
     return {
       institutionName: t?.institution_name || collegeId.toUpperCase(),
       institutionAcronym: t?.institution_acronym || collegeId.slice(0, 4).toUpperCase(),
       primaryColor: t?.primary_color || '#0F7640',
-      logoUrl: t?.logo_url || null,
+      logoUrl: resolvedLogoUrl,
       officialEmail: t?.official_email || null,
       officialPhone: t?.official_phone || null,
       campusAddress: t?.campus_address || null,
@@ -851,7 +859,7 @@ Deno.serve(async (req: Request) => {
     const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
       type: 'recovery',
       email,
-      options: { redirectTo: redirectTo || `${brand.portalUrl}/login` },
+      options: { redirectTo: redirectTo || `${brand.portalUrl}/reset-password` },
     });
     if (linkErr || !linkData?.properties?.action_link) {
       return json(200, {

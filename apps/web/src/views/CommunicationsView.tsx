@@ -825,7 +825,7 @@ export const CommunicationsView: React.FC = () => {
             {b.recipientCount} Recipients
           </span>
           <span className="text-[10px] text-slate-500 font-medium">
-            {b.audience.replace(/_/g, ' ')}
+            {String(b.audience || 'All Recipients').replace(/_/g, ' ')}
           </span>
         </div>
       ),

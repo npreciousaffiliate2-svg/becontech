@@ -5,6 +5,7 @@ import { AuthFrame, AUTH_SECURITY_LINE } from '../components/auth/AuthFrame.tsx'
 import { Button, Input, Checkbox, useToast } from '@campusone/ui';
 import { useApp } from '../context/AppContext.tsx';
 import { supabase } from '../lib/supabase.ts';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 import { type RoleCode } from '@campusone/contracts';
 
 export const LoginView: React.FC = () => {
@@ -35,6 +36,24 @@ export const LoginView: React.FC = () => {
     }
   }, [instName, logoSrc]);
 
+  // If user arrives via an older password reset link pointing to /login#...type=recovery, forward straight to /reset-password
+  useEffect(() => {
+    const hash = window.location.hash || '';
+    const search = window.location.search || '';
+    if (hash.includes('type=recovery') || search.includes('type=recovery')) {
+      navigate(`/reset-password${search}${hash}`, { replace: true });
+      return;
+    }
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        navigate('/reset-password', { replace: true });
+      }
+    });
+    return () => {
+      sub?.subscription?.unsubscribe();
+    };
+  }, [navigate]);
+
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -57,11 +76,22 @@ export const LoginView: React.FC = () => {
       return;
     }
 
-    const { data: profile } = await supabase
+    let { data: profile } = await supabase
       .from('profiles')
-      .select('role, full_name, status')
+      .select('role, full_name, status, college_id')
       .ilike('email', email.trim())
+      .eq('college_id', activeCollegeId)
       .maybeSingle();
+
+    if (!profile) {
+      const fallbackRes = await supabase
+        .from('profiles')
+        .select('role, full_name, status, college_id')
+        .ilike('email', email.trim())
+        .limit(1)
+        .maybeSingle();
+      profile = fallbackRes.data;
+    }
 
     if (!profile?.role) {
       await supabase.auth.signOut();
@@ -88,7 +118,8 @@ export const LoginView: React.FC = () => {
       return;
     }
 
-    loginAs(profile.role as RoleCode, email.trim(), profile.full_name);
+    const normalizedRole: RoleCode = normalizeRoleCode(profile.role);
+    loginAs(normalizedRole, email.trim(), profile.full_name);
     setIsLoading(false);
     showToast({
       type: 'success',

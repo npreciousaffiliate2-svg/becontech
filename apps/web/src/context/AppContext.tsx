@@ -10,6 +10,7 @@ import {
 } from '@campusone/contracts';
 import { PERSONA_PROFILES, PersonaProfile } from './personas.ts';
 import { supabase } from '../lib/supabase.ts';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 import { applyBrowserBranding } from '../utils/headBranding.ts';
 import { sha256Hex } from '../lib/sha256.ts';
 import { loadRecords, persistRecords, SAVE_ERROR_EVENT } from '../lib/sharedRecords.ts';
@@ -1890,7 +1891,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             return;
           }
 
-          const verifiedRole = profile.role as RoleCode;
+          const verifiedRole = normalizeRoleCode(profile.role);
           setAuthenticatedRole(verifiedRole);
           // Strict tenant binding: every school user (including school SADMIN) is locked to their own institution
           if (profile.college_id) {
@@ -2654,11 +2655,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       console.warn('[CampusOne RBAC] Impersonation forbidden: only authorized school administrators can impersonate.');
       return;
     }
-    if (role === 'SADMIN') {
+    const normalized = normalizeRoleCode(role);
+    if (normalized === 'SADMIN') {
       stopImpersonating();
       return;
     }
-    setImpersonatedRole(role);
+    setImpersonatedRole(normalized);
     if (targetUser) {
       setImpersonatedUserMeta(targetUser);
       try {
@@ -2671,12 +2673,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (e) {}
     }
     try {
-      sessionStorage.setItem('campusone_impersonated_role', role);
+      sessionStorage.setItem('campusone_impersonated_role', normalized);
     } catch (e) {}
-    recordAudit('IMPERSONATION_STARTED', 'USER_SESSION', role, {
-      realUser: 'Super Administrator',
-      targetRole: role,
-      targetUser: targetUser?.name || role,
+    recordAudit('IMPERSONATION_STARTED', 'USER_SESSION', normalized, {
+      realUser: authUserEmail || 'Super Administrator',
+      targetRole: normalized,
+      targetUser: targetUser?.name || normalized,
+      targetEmail: targetUser?.email || '',
     });
   };
 

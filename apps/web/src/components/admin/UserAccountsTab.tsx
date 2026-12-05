@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { UserPlus, ShieldOff, RefreshCw, CheckCircle2, Search, LogIn, KeyRound } from 'lucide-react';
 import { Card, Button, Table, Badge, Modal, Input, Select, useToast } from '@campusone/ui';
 import { supabase } from '../../lib/supabase.ts';
 import { callManageSchoolUsers } from '../../lib/adminUsersApi.ts';
+import { normalizeRoleCode } from '../../lib/roleUtils.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { evaluatePasswordStrength } from '../../utils/passwordPolicy.ts';
 import { PasswordStrengthMeter } from '../common/PasswordStrengthMeter.tsx';
@@ -23,21 +25,19 @@ interface ManagedUserRow {
 
 const ROLE_OPTIONS = [
   { value: 'STU', label: 'Student / Applicant (STU)' },
-  { value: 'LECT', label: 'Lecturer / Faculty (LECT)' },
+  { value: 'INSTR', label: 'Lecturer / Faculty (INSTR)' },
   { value: 'HOD', label: 'Head of Department (HOD)' },
   { value: 'BURSAR', label: 'Bursar / Finance (BURSAR)' },
-  { value: 'ADMOFF', label: 'Admissions Officer (ADMOFF)' },
-  { value: 'REGISTRAR', label: 'Registrar (REGISTRAR)' },
+  { value: 'REG', label: 'Registrar / Admissions (REG)' },
   { value: 'PROVOST', label: 'Provost (PROVOST)' },
-  { value: 'CLINIC', label: 'Clinical Coordinator (CLINIC)' },
-  { value: 'EXAMOFF', label: 'Exams Officer (EXAMOFF)' },
-  { value: 'ICT', label: 'ICT Administrator (ICT)' },
-  { value: 'LIB', label: 'Librarian (LIB)' },
+  { value: 'CLINSUP', label: 'Clinical Supervisor (CLINSUP)' },
+  { value: 'EXAM', label: 'Exams Officer (EXAM)' },
   { value: 'SPON', label: 'Parent / Sponsor (SPON)' },
   { value: 'SADMIN', label: 'Super Administrator (SADMIN)' },
 ];
 
 export const UserAccountsTab: React.FC = () => {
+  const navigate = useNavigate();
   const { departments, isDense, isSuperAdmin, canImpersonate, impersonateUser, activeCollegeId, persona, schoolProfile } = useApp();
   const schoolEmailDomain = schoolProfile?.officialEmail?.split('@')[1] || `${activeCollegeId || 'school'}.edu.ng`;
   const { showToast } = useToast();
@@ -70,7 +70,7 @@ export const UserAccountsTab: React.FC = () => {
     if (!email) return;
     setResettingEmail(email);
     try {
-      const redirectTo = `${window.location.origin}/login`;
+      const redirectTo = `${window.location.origin}/reset-password`;
       const supabaseUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || 'https://fkurdkmokuvifgzrdlvm.supabase.co').replace(/\/$/, '');
       const anonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
       const fnRes = await fetch(`${supabaseUrl}/functions/v1/tenant-integrations?action=school-password-reset`, {
@@ -187,7 +187,7 @@ export const UserAccountsTab: React.FC = () => {
         fullName: '',
         email: '',
         password: '',
-        role: 'LECT',
+        role: 'INSTR',
         departmentCode: '',
         matricNumber: '',
         phone: '',
@@ -413,7 +413,8 @@ export const UserAccountsTab: React.FC = () => {
                             variant="secondary"
                             leftIcon={<LogIn className="w-3.5 h-3.5" />}
                             onClick={() => {
-                              impersonateUser(u.role as any, {
+                              const canonicalRole = normalizeRoleCode(u.role);
+                              impersonateUser(canonicalRole, {
                                 id: u.id,
                                 name: u.full_name || u.email,
                                 email: u.email,
@@ -422,8 +423,9 @@ export const UserAccountsTab: React.FC = () => {
                               showToast({
                                 type: 'info',
                                 title: 'Impersonation Active',
-                                message: `Now viewing the portal as ${u.full_name || u.email} (${u.role}). Click "Exit Impersonation" in the top bar when done.`,
+                                message: `Now viewing the portal as ${u.full_name || u.email} (${canonicalRole}). Click "Exit Impersonation" in the top bar when done.`,
                               });
+                              navigate('/', { replace: true });
                             }}
                           >
                             Impersonate
