@@ -64,6 +64,145 @@ export const DashboardView: React.FC = () => {
   const activeRole = session?.activeRole || 'PROVOST';
   const currentPersona = persona || PERSONA_PROFILES[activeRole] || PERSONA_PROFILES.PROVOST;
 
+  // All hooks MUST run unconditionally before any role-based early return (prevents React error #300)
+  const activeStudentCount = liveStudents.length || departments.reduce((sum, dept) => sum + (Number(dept.studentsCount) || 0), 0);
+  const collectedKobo = receipts.reduce((sum, receipt) => sum + (Number(receipt.amountKobo) || 0), 0);
+  const latestBalance = new Map<string, { at: string; balance: number }>();
+  ledgerEntries.forEach((entry) => {
+    const previous = latestBalance.get(entry.studentId);
+    if (!previous || String(entry.createdAt) >= previous.at) {
+      latestBalance.set(entry.studentId, {
+        at: String(entry.createdAt),
+        balance: Number(entry.balanceAfterKobo) || 0,
+      });
+    }
+  });
+  let outstandingKobo = 0;
+  latestBalance.forEach((entry) => {
+    if (entry.balance > 0) outstandingKobo += entry.balance;
+  });
+  const formatKobo = (kobo: number) => {
+    const naira = kobo / 100;
+    if (naira >= 1000000) return `₦${(naira / 1000000).toFixed(1)}M`;
+    return `₦${Math.round(naira).toLocaleString()}`;
+  };
+
+  const kpis = useMemo(() => {
+    const rawSession = schoolProfile?.activeSession || '2026/2027';
+    const sessionLabel = rawSession.toLowerCase().includes('session') ? rawSession : `${rawSession} Session`;
+    const periodLabel = timeframe === '30D' ? 'Last 30 days' : timeframe === '90D' ? 'Last 90 days' : sessionLabel;
+    return [
+      {
+        title: 'Active Students Enrolled',
+        value: activeStudentCount.toLocaleString(),
+        trend: `${departments?.length || 0} departments`,
+        subtext: periodLabel,
+        isPositive: true,
+        icon: <Users className="w-5 h-5 text-slate-400" />,
+      },
+      {
+        title: 'School Fees Collected',
+        value: formatKobo(collectedKobo),
+        trend: `${receipts.length} verified receipts`,
+        subtext: periodLabel,
+        isPositive: true,
+        icon: <CreditCard className="w-5 h-5 text-slate-400" />,
+      },
+      {
+        title: 'Registered Departments',
+        value: String(departments?.length || 0),
+        trend: sessionLabel,
+        subtext: `${schoolProfile?.activeSemester || 'First Semester'}`,
+        isPositive: true,
+        icon: <GraduationCap className="w-5 h-5 text-slate-400" />,
+      },
+      {
+        title: 'Outstanding Fees',
+        value: formatKobo(outstandingKobo),
+        trend: outstandingKobo > 0 ? 'Unpaid balances' : 'No arrears recorded',
+        subtext: 'Live student receivables',
+        isPositive: outstandingKobo === 0,
+        icon: <AlertCircle className="w-5 h-5 text-slate-400" />,
+      },
+    ];
+  }, [timeframe, schoolProfile, activeStudentCount, collectedKobo, outstandingKobo, departments, receipts]);
+
+  const monthlyRevenue = useMemo(() => {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const colors = ['#0F7640', '#13A348', '#093322'];
+    const totals = months.map(() => 0);
+    receipts.forEach((receipt) => {
+      const date = new Date(receipt.paidAt);
+      if (Number.isNaN(date.getTime())) return;
+      totals[date.getMonth()] += Number(receipt.amountKobo) || 0;
+    });
+    return months.map((month, index) => {
+      const naira = totals[index] / 100;
+      return {
+        month,
+        amount: naira / 1000000,
+        label: naira >= 1000000 ? `₦${(naira / 1000000).toFixed(1)}M` : `₦${Math.round(naira).toLocaleString()}`,
+        color: colors[index % colors.length],
+        fullName: month,
+        focus: 'Recorded receipts',
+      };
+    });
+  }, [receipts]);
+  const maxRevenue = Math.max(1, ...monthlyRevenue.map((bar) => bar.amount));
+
+  const departmentEnrollment = useMemo(() => {
+    if (departments && departments.length > 0) {
+      const totalStudents = departments.reduce((acc, d) => acc + (d.studentsCount || 0), 0);
+      const palette = [
+        'bg-[#0F7640]',
+        'bg-[#13A348]',
+        'bg-teal-600',
+        'bg-[#093322]',
+        'bg-amber-500',
+        'bg-emerald-700',
+        'bg-slate-600',
+      ];
+      return departments.map((d, idx) => ({
+        name: d.name.replace('Department of ', '').replace(' Department', ''),
+        count: d.studentsCount || 0,
+        percentage: totalStudents > 0 ? Math.round(((d.studentsCount || 0) / totalStudents) * 100) : 0,
+        color: palette[idx % palette.length],
+      }));
+    }
+    return [];
+  }, [departments]);
+
+  const recentPayments = useMemo(
+    () =>
+      receipts.slice(0, 6).map((r) => {
+        const rawMethod = String(r.paymentMethod || 'Online').trim().toUpperCase();
+        const formattedMethod =
+          rawMethod === 'BANK_TRANSFER' || rawMethod === 'BANK_TRANSFER_DIRECT'
+            ? 'Bank Transfer'
+            : rawMethod === 'PAYSTACK'
+            ? 'Paystack'
+            : rawMethod === 'REMITA'
+            ? 'Remita'
+            : rawMethod === 'FLUTTERWAVE'
+            ? 'Flutterwave'
+            : rawMethod === 'CASH'
+            ? 'Cash'
+            : rawMethod
+                .replace(/_/g, ' ')
+                .toLowerCase()
+                .replace(/\b\w/g, (ch) => ch.toUpperCase());
+        return {
+          date: r.paidAt ? new Date(r.paidAt).toLocaleDateString('en-NG', { dateStyle: 'medium' }) : 'Recent',
+          student: r.studentName || 'Student',
+          program: [r.programme, r.level].filter(Boolean).join(' • ') || r.matricNumber || 'Portal Payment',
+          item: `Receipt #${r.receiptNumber || 'Verified'}`,
+          channel: formattedMethod,
+          amount: formatKobo(Number(r.amountKobo) || 0),
+        };
+      }),
+    [receipts]
+  );
+
   /* ──────────────────────────────────────────────────────────────────────────
    * 1. STUDENT & SPONSOR PORTAL DASHBOARD (STU / SPON)
    * ────────────────────────────────────────────────────────────────────────── */
@@ -1266,142 +1405,6 @@ export const DashboardView: React.FC = () => {
   /* ──────────────────────────────────────────────────────────────────────────
    * 3. EXECUTIVE DASHBOARD (PROVOST, BURSAR, REG, EXAM, HOD, SADMIN)
    * ────────────────────────────────────────────────────────────────────────── */
-  const activeStudentCount = departments.reduce((sum, dept) => sum + (Number(dept.studentsCount) || 0), 0);
-  const collectedKobo = receipts.reduce((sum, receipt) => sum + (Number(receipt.amountKobo) || 0), 0);
-  const latestBalance = new Map<string, { at: string; balance: number }>();
-  ledgerEntries.forEach((entry) => {
-    const previous = latestBalance.get(entry.studentId);
-    if (!previous || String(entry.createdAt) >= previous.at) {
-      latestBalance.set(entry.studentId, {
-        at: String(entry.createdAt),
-        balance: Number(entry.balanceAfterKobo) || 0,
-      });
-    }
-  });
-  let outstandingKobo = 0;
-  latestBalance.forEach((entry) => {
-    if (entry.balance > 0) outstandingKobo += entry.balance;
-  });
-  const formatKobo = (kobo: number) => {
-    const naira = kobo / 100;
-    if (naira >= 1000000) return `₦${(naira / 1000000).toFixed(1)}M`;
-    return `₦${Math.round(naira).toLocaleString()}`;
-  };
-
-  const kpis = useMemo(() => {
-    const periodLabel = timeframe === '30D' ? 'Last 30 days' : timeframe === '90D' ? 'Last 90 days' : `${schoolProfile?.activeSession || '2026/2027'} session`;
-    return [
-      {
-        title: 'Active Students Enrolled',
-        value: activeStudentCount.toLocaleString(),
-        trend: `${departments?.length || 0} departments`,
-        subtext: periodLabel,
-        isPositive: true,
-        icon: <Users className="w-5 h-5 text-slate-400" />,
-      },
-      {
-        title: 'School Fees Collected',
-        value: formatKobo(collectedKobo),
-        trend: `${receipts.length} verified receipts`,
-        subtext: periodLabel,
-        isPositive: true,
-        icon: <CreditCard className="w-5 h-5 text-slate-400" />,
-      },
-      {
-        title: 'Registered Departments',
-        value: String(departments?.length || 0),
-        trend: `${schoolProfile?.activeSession || '2026/2027'} session`,
-        subtext: `${schoolProfile?.activeSemester || 'First Semester'}`,
-        isPositive: true,
-        icon: <GraduationCap className="w-5 h-5 text-slate-400" />,
-      },
-      {
-        title: 'Outstanding Fees',
-        value: formatKobo(outstandingKobo),
-        trend: outstandingKobo > 0 ? 'Unpaid balances' : 'No arrears recorded',
-        subtext: 'Live student receivables',
-        isPositive: outstandingKobo === 0,
-        icon: <AlertCircle className="w-5 h-5 text-slate-400" />,
-      },
-    ];
-  }, [timeframe, schoolProfile, activeStudentCount, collectedKobo, outstandingKobo, departments, receipts]);
-
-  const monthlyRevenue = useMemo(() => {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const colors = ['#0F7640', '#13A348', '#093322'];
-    const totals = months.map(() => 0);
-    receipts.forEach((receipt) => {
-      const date = new Date(receipt.paidAt);
-      if (Number.isNaN(date.getTime())) return;
-      totals[date.getMonth()] += Number(receipt.amountKobo) || 0;
-    });
-    return months.map((month, index) => {
-      const naira = totals[index] / 100;
-      return {
-        month,
-        amount: naira / 1000000,
-        label: naira >= 1000000 ? `₦${(naira / 1000000).toFixed(1)}M` : `₦${Math.round(naira).toLocaleString()}`,
-        color: colors[index % colors.length],
-        fullName: month,
-        focus: 'Recorded receipts',
-      };
-    });
-  }, [receipts]);
-  const maxRevenue = Math.max(1, ...monthlyRevenue.map((bar) => bar.amount));
-
-  const departmentEnrollment = useMemo(() => {
-    if (departments && departments.length > 0) {
-      const totalStudents = departments.reduce((acc, d) => acc + (d.studentsCount || 0), 0);
-      const palette = [
-        'bg-[#0F7640]',
-        'bg-[#13A348]',
-        'bg-teal-600',
-        'bg-[#093322]',
-        'bg-amber-500',
-        'bg-emerald-700',
-        'bg-slate-600',
-      ];
-      return departments.map((d, idx) => ({
-        name: d.name.replace('Department of ', '').replace(' Department', ''),
-        count: d.studentsCount || 0,
-        percentage: totalStudents > 0 ? Math.round(((d.studentsCount || 0) / totalStudents) * 100) : 0,
-        color: palette[idx % palette.length],
-      }));
-    }
-    return [];
-  }, [departments]);
-
-  const recentPayments = useMemo(
-    () =>
-      receipts.slice(0, 6).map((r) => {
-        const rawMethod = String(r.paymentMethod || 'Online').trim().toUpperCase();
-        const formattedMethod =
-          rawMethod === 'BANK_TRANSFER' || rawMethod === 'BANK_TRANSFER_DIRECT'
-            ? 'Bank Transfer'
-            : rawMethod === 'PAYSTACK'
-            ? 'Paystack'
-            : rawMethod === 'REMITA'
-            ? 'Remita'
-            : rawMethod === 'FLUTTERWAVE'
-            ? 'Flutterwave'
-            : rawMethod === 'CASH'
-            ? 'Cash'
-            : rawMethod
-                .replace(/_/g, ' ')
-                .toLowerCase()
-                .replace(/\b\w/g, (ch) => ch.toUpperCase());
-        return {
-          date: r.paidAt ? new Date(r.paidAt).toLocaleDateString('en-NG', { dateStyle: 'medium' }) : 'Recent',
-          student: r.studentName || 'Student',
-          program: [r.programme, r.level].filter(Boolean).join(' • ') || r.matricNumber || 'Portal Payment',
-          item: `Receipt #${r.receiptNumber || 'Verified'}`,
-          channel: formattedMethod,
-          amount: formatKobo(Number(r.amountKobo) || 0),
-        };
-      }),
-    [receipts]
-  );
-
   return (
     <div className="flex flex-col gap-6 font-sans">
       {/* Page Title & Controls */}
