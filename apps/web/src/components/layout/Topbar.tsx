@@ -203,6 +203,9 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobile, isSidebarCollapsed
     persona,
     isImpersonating,
     schoolProfile,
+    campuses,
+    activeCampusId,
+    setActiveCampusId,
     notifications,
     unreadNotificationsCount,
     markNotificationAsRead,
@@ -620,6 +623,60 @@ export const Topbar: React.FC<TopbarProps> = ({ onOpenMobile, isSidebarCollapsed
                   <p className="text-[10px] font-semibold text-[#0F7640]">{persona?.scopeBadge || session.activeRole}</p>
                 </div>
               </div>
+
+              {/* Campus Switcher inside Profile Dropdown (UseOneID style, when 2+ campuses exist) */}
+              {campuses.length > 1 && (
+                <div className="border-b border-slate-100 py-1">
+                  <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Switch Campus
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveCampusId('ALL');
+                      setIsProfileOpen(false);
+                    }}
+                    className="w-full px-3 py-1.5 text-left hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <img
+                        src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
+                        alt="All Campuses"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                        }}
+                        className="w-4 h-4 rounded-[4px] object-contain border border-slate-200 bg-white shrink-0"
+                      />
+                      <span className="font-semibold text-slate-800 truncate">All Campuses ({campuses.length})</span>
+                    </div>
+                    {activeCampusId === 'ALL' && <Check className="w-3.5 h-3.5 text-[#0F7640] shrink-0" />}
+                  </button>
+                  {campuses.map((campus) => (
+                    <button
+                      key={campus.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveCampusId(campus.id);
+                        setIsProfileOpen(false);
+                      }}
+                      className="w-full px-3 py-1.5 text-left hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img
+                          src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
+                          alt={campus.name}
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                          }}
+                          className="w-4 h-4 rounded-[4px] object-contain border border-slate-200 bg-white shrink-0"
+                        />
+                        <span className="text-slate-700 truncate">{campus.name}</span>
+                      </div>
+                      {activeCampusId === campus.id && <Check className="w-3.5 h-3.5 text-[#0F7640] shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Personal Profile Option for ALL Roles */}
               <button

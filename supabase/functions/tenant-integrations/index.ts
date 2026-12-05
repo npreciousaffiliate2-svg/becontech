@@ -1318,5 +1318,205 @@ Deno.serve(async (req: Request) => {
     return json(200, { success: true, data: rpcRes });
   }
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // SCHOOL ADMIN USER PROVISIONING & LIFECYCLE (replaces legacy /api/admin/users)
+  // Strictly isolated to the caller's own college_id (or platform owner).
+  // Supports subAction: LIST | CREATE | UPDATE_STATUS
+  // ═══════════════════════════════════════════════════════════════════════════
+  if (action === 'manage-school-users') {
+    const authHeader = req.headers.get('authorization') || '';
+    const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!jwt) {
+      return json(401, { success: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required.' } });
+    }
+    const { data: userRes, error: userErr } = await admin.auth.getUser(jwt);
+    if (userErr || !userRes?.user?.email) {
+      return json(401, { success: false, error: { code: 'INVALID_TOKEN', message: 'Invalid or expired session.' } });
+    }
+    const callerEmail = userRes.user.email.toLowerCase();
+    const [{ data: callerProf }, { data: ownerRow }] = await Promise.all([
+      admin.from('profiles').select('role, college_id, status').ilike('email', callerEmail).maybeSingle(),
+      admin.from('platform_owners').select('id').ilike('email', callerEmail).maybeSingle(),
+    ]);
+
+    const isOwner = Boolean(ownerRow);
+    const allowedAdminRoles = new Set(['SADMIN', 'PROVOST', 'PROV', 'REG', 'REGISTRAR', 'ICT', 'ADMOFF', 'BURSAR', 'BUR']);
+    if (!isOwner && (!callerProf || callerProf.status === 'SUSPENDED' || callerProf.status === 'EXITED' || !allowedAdminRoles.has(String(callerProf.role || '').toUpperCase()))) {
+      return json(403, { success: false, error: { code: 'FORBIDDEN', message: 'Admin privileges required to manage school accounts.' } });
+    }
+
+    const targetCollegeId = isOwner
+      ? String(body.collegeId || callerProf?.college_id || '').trim().toLowerCase()
+      : String(callerProf?.college_id || '').trim().toLowerCase();
+
+    if (!targetCollegeId) {
+      return json(400, { success: false, error: { code: 'MISSING_COLLEGE', message: 'Target school collegeId is required.' } });
+    }
+
+    const subAction = String(body.subAction || 'LIST').trim().toUpperCase();
+
+    if (subAction === 'LIST') {
+      const { data: rows, error: listErr } = await admin
+        .from('profiles')
+        .select('id, email, full_name, role, department_code, matric_number, phone, status, offboarded_at, offboard_reason, created_at')
+        .eq('college_id', targetCollegeId)
+        .order('created_at', { ascending: false });
+      if (listErr) {
+        return json(500, { success: false, error: { code: 'LIST_FAILED', message: listErr.message } });
+      }
+      return json(200, { success: true, data: rows || [] });
+    }
+
+    if (subAction === 'CREATE') {
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '').trim();
+      const fullName = String(body.fullName || '').trim();
+      const role = String(body.role || 'STU').trim().toUpperCase();
+      const departmentCode = String(body.departmentCode || body.department || '').trim() || null;
+      const matricNumber = String(body.matricNumber || '').trim() || null;
+      const phone = String(body.phone || '').trim() || null;
+
+      if (!email || !fullName || password.length < 8) {
+        return json(400, {
+          success: false,
+          error: { code: 'VALIDATION_ERROR', message: 'Full name, email, and an 8+ character password are required.' },
+        });
+      }
+
+      // Create or update Supabase Auth user so they can sign in immediately
+      let authUserId: string | null = null;
+      const { data: createdAuth, error: createAuthErr } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: fullName, role, college_id: targetCollegeId },
+      });
+
+      if (!createAuthErr && createdAuth?.user?.id) {
+        authUserId = createdAuth.user.id;
+      } else {
+        // User may already exist in Auth — look them up and update password + metadata
+        const { data: existingProf } = await admin
+          .from('profiles')
+          .select('auth_user_id, college_id')
+          .ilike('email', email)
+          .maybeSingle();
+
+        if (existingProf?.college_id && existingProf.college_id !== targetCollegeId) {
+          return json(409, {
+            success: false,
+            error: { code: 'EMAIL_IN_USE', message: 'This email is already registered to another institution.' },
+          });
+        }
+
+        if (existingProf?.auth_user_id) {
+          authUserId = existingProf.auth_user_id;
+          await admin.auth.admin.updateUserById(authUserId, {
+            password,
+            email_confirm: true,
+            user_metadata: { full_name: fullName, role, college_id: targetCollegeId },
+          });
+        } else {
+          // Search Auth users list as fallback
+          const { data: listAuth } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+          const matchedAuth = (listAuth?.users || []).find((u: any) => String(u.email || '').toLowerCase() === email);
+          if (matchedAuth?.id) {
+            authUserId = matchedAuth.id;
+            await admin.auth.admin.updateUserById(authUserId, {
+              password,
+              email_confirm: true,
+              user_metadata: { full_name: fullName, role, college_id: targetCollegeId },
+            });
+          } else {
+            return json(500, {
+              success: false,
+              error: { code: 'AUTH_CREATE_FAILED', message: createAuthErr?.message || 'Could not create auth account.' },
+            });
+          }
+        }
+      }
+
+      // Upsert public.profiles row strictly bound to targetCollegeId
+      const { data: existingByEmail } = await admin
+        .from('profiles')
+        .select('id')
+        .ilike('email', email)
+        .eq('college_id', targetCollegeId)
+        .maybeSingle();
+
+      const profileId = existingByEmail?.id || `prof-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const { data: savedProf, error: profErr } = await admin
+        .from('profiles')
+        .upsert(
+          {
+            id: profileId,
+            college_id: targetCollegeId,
+            email,
+            full_name: fullName,
+            role,
+            department_code: departmentCode,
+            matric_number: matricNumber,
+            phone,
+            auth_user_id: authUserId,
+            status: 'ACTIVE',
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        )
+        .select('*')
+        .single();
+
+      if (profErr) {
+        return json(500, { success: false, error: { code: 'PROFILE_SAVE_FAILED', message: profErr.message } });
+      }
+      return json(200, { success: true, data: savedProf });
+    }
+
+    if (subAction === 'UPDATE_STATUS') {
+      const email = String(body.email || '').trim().toLowerCase();
+      const id = String(body.id || '').trim();
+      const nextStatus = String(body.status || 'EXITED').trim().toUpperCase();
+      const reason = String(body.reason || '').trim() || null;
+
+      let query = admin
+        .from('profiles')
+        .select('id, email, auth_user_id, college_id')
+        .eq('college_id', targetCollegeId);
+      if (id) query = query.eq('id', id);
+      else if (email) query = query.ilike('email', email);
+      else return json(400, { success: false, error: { code: 'MISSING_TARGET', message: 'User id or email is required.' } });
+
+      const { data: targetProf } = await query.maybeSingle();
+      if (!targetProf) {
+        return json(404, { success: false, error: { code: 'NOT_FOUND', message: 'User not found in this school.' } });
+      }
+
+      const { error: updErr } = await admin
+        .from('profiles')
+        .update({
+          status: nextStatus,
+          offboarded_at: nextStatus === 'ACTIVE' ? null : new Date().toISOString(),
+          offboard_reason: nextStatus === 'ACTIVE' ? null : reason,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', targetProf.id)
+        .eq('college_id', targetCollegeId);
+
+      if (updErr) {
+        return json(500, { success: false, error: { code: 'UPDATE_FAILED', message: updErr.message } });
+      }
+
+      if (targetProf.auth_user_id) {
+        await admin.auth.admin.updateUserById(targetProf.auth_user_id, {
+          ban_duration: nextStatus === 'ACTIVE' ? 'none' : '876000h',
+        }).catch(() => {});
+      }
+
+      return json(200, { success: true, data: { id: targetProf.id, status: nextStatus } });
+    }
+
+    return json(400, { success: false, error: { code: 'INVALID_SUBACTION', message: 'Supported subActions: LIST, CREATE, UPDATE_STATUS.' } });
+  }
+
   return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify, school-password-reset, send-school-email, submit-lead, self-onboard-school, public-plans.' } });
 });

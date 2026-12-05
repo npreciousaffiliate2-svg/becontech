@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useApp, AdmissionCandidateItem } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
 import { supabase } from '../lib/supabase.ts';
+import { callManageSchoolUsers } from '../lib/adminUsersApi.ts';
 import { sendSchoolTemplateEmail } from '../lib/schoolEmailClient.ts';
 import {
   Card,
@@ -498,27 +499,17 @@ export const AdmissionsView: React.FC = () => {
     let loginProvisioned = false;
     if (createApplicantLogin && applicantPortalPassword.trim().length >= 8) {
       try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const token = sessionData?.session?.access_token;
-        if (token) {
-          const res = await fetch('/api/admin/users', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              collegeId: activeCollegeId,
-              email: newAppForm.email.trim().toLowerCase(),
-              password: applicantPortalPassword.trim(),
-              fullName: newAppForm.fullName.trim(),
-              role: 'APP',
-              department: deptName,
-              phone: newAppForm.phone.trim(),
-            }),
-          });
-          if (res.ok) loginProvisioned = true;
-        }
+        const { ok } = await callManageSchoolUsers({
+          subAction: 'CREATE',
+          collegeId: activeCollegeId,
+          email: newAppForm.email.trim().toLowerCase(),
+          password: applicantPortalPassword.trim(),
+          fullName: newAppForm.fullName.trim(),
+          role: 'STU',
+          departmentCode: matchedProg?.code || newAppForm.programmeCode || deptName,
+          phone: newAppForm.phone.trim(),
+        });
+        if (ok) loginProvisioned = true;
       } catch {
         // Non-blocking: candidate application is still saved
       }

@@ -534,8 +534,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-6 h-6 rounded-[4px] bg-[#1EA06E] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                    {activeCampusObj ? activeCampusObj.code.slice(0, 3) : 'ALL'}
+                  <div className="w-6 h-6 rounded-[4px] bg-white border border-white/20 flex items-center justify-center p-0.5 overflow-hidden shrink-0">
+                    <img
+                      src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
+                      alt={schoolProfile?.institutionName || 'School'}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                      }}
+                      className="w-full h-full object-contain"
+                    />
                   </div>
                   {!isCollapsed && (
                     <div className="flex flex-col text-left min-w-0">
@@ -592,8 +599,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer transition-colors"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-6 h-6 rounded-[4px] bg-emerald-50 border border-emerald-200 text-[#0F7640] flex items-center justify-center text-[10px] font-bold shrink-0">
-                            {campus.code.slice(0, 3)}
+                          <div className="w-6 h-6 rounded-[4px] bg-white border border-slate-200 flex items-center justify-center p-0.5 overflow-hidden shrink-0">
+                            <img
+                              src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
+                              alt={campus.name}
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).src = '/school-logo-placeholder.png';
+                              }}
+                              className="w-full h-full object-contain"
+                            />
                           </div>
                           <div className="min-w-0">
                             <div className="text-xs font-bold text-slate-900 truncate">{campus.name}</div>

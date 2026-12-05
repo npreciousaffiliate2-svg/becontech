@@ -744,24 +744,21 @@ export const AcademicsView: React.FC = () => {
                     tableColumns: [
                       { key: 'matricNumber', header: 'Matric No.', highlight: true },
                       { key: 'studentName', header: 'Candidate Full Name', bold: true },
-                      {
-                        key: 'che101',
-                        header: 'CHE 101 (3U)',
-                        align: 'center',
-                        format: (_, r) => `${r.courseScores['CHE 101'].total}% (${r.courseScores['CHE 101'].grade})`,
-                      },
-                      {
-                        key: 'che102',
-                        header: 'CHE 102 (3U)',
-                        align: 'center',
-                        format: (_, r) => `${r.courseScores['CHE 102'].total}% (${r.courseScores['CHE 102'].grade})`,
-                      },
-                      {
-                        key: 'che103',
-                        header: 'CHE 103 (4U)',
-                        align: 'center',
-                        format: (_, r) => `${r.courseScores['CHE 103'].total}% (${r.courseScores['CHE 103'].grade})`,
-                      },
+                      ...Array.from(
+                        new Set(
+                          rows.flatMap((r) => Object.keys(r.courseScores || {}))
+                        )
+                      )
+                        .slice(0, 6)
+                        .map((code) => ({
+                          key: `course_${code}`,
+                          header: code,
+                          align: 'center' as const,
+                          format: (_: any, r: BroadsheetRow) => {
+                            const cs = r.courseScores?.[code];
+                            return cs ? `${cs.total}% (${cs.grade})` : '—';
+                          },
+                        })),
                       { key: 'totalUnits', header: 'Units', align: 'right', bold: true },
                       { key: 'totalPoints', header: 'TQP', align: 'right', format: (v) => Number(v).toFixed(1) },
                       { key: 'gpa', header: 'GPA', align: 'right', bold: true, format: (v) => Number(v).toFixed(2) },
@@ -795,12 +792,22 @@ export const AcademicsView: React.FC = () => {
                     columns: [
                       { key: 'matricNumber', header: 'Matric Number' },
                       { key: 'studentName', header: 'Candidate Full Name' },
-                      { key: 'che101Score', header: 'CHE 101 Score (%)', format: (_, r) => r.courseScores['CHE 101'].total },
-                      { key: 'che101Grade', header: 'CHE 101 Grade', format: (_, r) => r.courseScores['CHE 101'].grade },
-                      { key: 'che102Score', header: 'CHE 102 Score (%)', format: (_, r) => r.courseScores['CHE 102'].total },
-                      { key: 'che102Grade', header: 'CHE 102 Grade', format: (_, r) => r.courseScores['CHE 102'].grade },
-                      { key: 'che103Score', header: 'CHE 103 Score (%)', format: (_, r) => r.courseScores['CHE 103'].total },
-                      { key: 'che103Grade', header: 'CHE 103 Grade', format: (_, r) => r.courseScores['CHE 103'].grade },
+                      ...Array.from(
+                        new Set(
+                          rows.flatMap((r) => Object.keys(r.courseScores || {}))
+                        )
+                      ).flatMap((code) => [
+                        {
+                          key: `score_${code}`,
+                          header: `${code} Score (%)`,
+                          format: (_: any, r: BroadsheetRow) => r.courseScores?.[code]?.total ?? '—',
+                        },
+                        {
+                          key: `grade_${code}`,
+                          header: `${code} Grade`,
+                          format: (_: any, r: BroadsheetRow) => r.courseScores?.[code]?.grade ?? '—',
+                        },
+                      ]),
                       { key: 'totalUnits', header: 'Total Units' },
                       { key: 'totalPoints', header: 'Total Quality Points', format: (v) => Number(v).toFixed(1) },
                       { key: 'gpa', header: 'Semester GPA', format: (v) => Number(v).toFixed(2) },
@@ -838,64 +845,85 @@ export const AcademicsView: React.FC = () => {
               </div>
             }
           >
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse font-sans">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-[11px]">
-                  <tr>
-                    <th className="p-3">Matric No.</th>
-                    <th className="p-3">Candidate Full Name</th>
-                    <th className="p-3 text-center">CHE 101 (3U)</th>
-                    <th className="p-3 text-center">CHE 102 (3U)</th>
-                    <th className="p-3 text-center">CHE 103 (4U)</th>
-                    <th className="p-3 text-right">Units</th>
-                    <th className="p-3 text-right">TQP</th>
-                    <th className="p-3 text-right font-bold">GPA</th>
-                    <th className="p-3 text-right font-bold">CGPA</th>
-                    <th className="p-3 text-center">Academic Standing</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {(isStudent
-                    ? broadsheetData.filter(
-                        (b) => b.matricNumber === (persona?.matricNumber || 'CHE/2026/0014')
-                      )
-                    : broadsheetData
-                  ).map((row) => (
-                    <tr key={row.matricNumber} className="hover:bg-slate-50/50">
-                      <td className="p-3 font-extrabold text-[#0F7640] whitespace-nowrap">{row.matricNumber}</td>
-                      <td className="p-3 font-bold text-slate-900 whitespace-nowrap">{row.studentName}</td>
-                      <td className="p-3 text-center font-medium text-slate-800">
-                        {row.courseScores['CHE 101'].total}% ({row.courseScores['CHE 101'].grade})
-                      </td>
-                      <td className="p-3 text-center font-medium text-slate-800">
-                        {row.courseScores['CHE 102'].total}% ({row.courseScores['CHE 102'].grade})
-                      </td>
-                      <td className="p-3 text-center font-medium text-slate-800">
-                        {row.courseScores['CHE 103'].total}% ({row.courseScores['CHE 103'].grade})
-                      </td>
-                      <td className="p-3 text-right font-semibold text-slate-700">{row.totalUnits}</td>
-                      <td className="p-3 text-right font-semibold text-slate-700">{row.totalPoints.toFixed(1)}</td>
-                      <td className="p-3 text-right font-bold text-slate-900">{row.gpa.toFixed(2)}</td>
-                      <td className="p-3 text-right font-extrabold text-[#0F7640]">{row.cgpa.toFixed(2)}</td>
-                      <td className="p-3 text-center">
-                        <Badge
-                          size="sm"
-                          variant={
-                            row.standing === 'DEAN_LIST'
-                              ? 'primary'
-                              : row.standing === 'PASS'
-                              ? 'success'
-                              : 'danger'
-                          }
-                        >
-                          {row.standing.replace('_', ' ')}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {(() => {
+              const visibleBroadsheetRows = isStudent
+                ? broadsheetData.filter(
+                    (b) => b.matricNumber === (persona?.matricNumber || '')
+                  )
+                : broadsheetData;
+              const dynamicCourseCodes = Array.from(
+                new Set(
+                  visibleBroadsheetRows.flatMap((r) => Object.keys(r.courseScores || {}))
+                )
+              ).slice(0, 6);
+              return (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse font-sans">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-[11px]">
+                      <tr>
+                        <th className="p-3">Matric No.</th>
+                        <th className="p-3">Candidate Full Name</th>
+                        {dynamicCourseCodes.map((code) => {
+                          const cm = courses.find((c) => c.code === code);
+                          return (
+                            <th key={code} className="p-3 text-center">
+                              {code} ({cm?.creditUnits || 3}U)
+                            </th>
+                          );
+                        })}
+                        <th className="p-3 text-right">Units</th>
+                        <th className="p-3 text-right">TQP</th>
+                        <th className="p-3 text-right font-bold">GPA</th>
+                        <th className="p-3 text-right font-bold">CGPA</th>
+                        <th className="p-3 text-center">Academic Standing</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {visibleBroadsheetRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={dynamicCourseCodes.length + 7} className="p-6 text-center text-slate-500">
+                            No examination scores recorded yet. Enter CA and exam scores in the Score Entry tab to generate this broadsheet.
+                          </td>
+                        </tr>
+                      ) : (
+                        visibleBroadsheetRows.map((row) => (
+                          <tr key={row.matricNumber} className="hover:bg-slate-50/50">
+                            <td className="p-3 font-extrabold text-[#0F7640] whitespace-nowrap">{row.matricNumber}</td>
+                            <td className="p-3 font-bold text-slate-900 whitespace-nowrap">{row.studentName}</td>
+                            {dynamicCourseCodes.map((code) => {
+                              const cs = row.courseScores?.[code];
+                              return (
+                                <td key={code} className="p-3 text-center font-medium text-slate-800">
+                                  {cs ? `${cs.total}% (${cs.grade})` : '—'}
+                                </td>
+                              );
+                            })}
+                            <td className="p-3 text-right font-semibold text-slate-700">{row.totalUnits}</td>
+                            <td className="p-3 text-right font-semibold text-slate-700">{Number(row.totalPoints || 0).toFixed(1)}</td>
+                            <td className="p-3 text-right font-bold text-slate-900">{Number(row.gpa || 0).toFixed(2)}</td>
+                            <td className="p-3 text-right font-extrabold text-[#0F7640]">{Number(row.cgpa || 0).toFixed(2)}</td>
+                            <td className="p-3 text-center">
+                              <Badge
+                                size="sm"
+                                variant={
+                                  row.standing === 'DEAN_LIST'
+                                    ? 'primary'
+                                    : row.standing === 'PASS'
+                                    ? 'success'
+                                    : 'danger'
+                                }
+                              >
+                                {String(row.standing || 'PASS').replace(/_/g, ' ')}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
           </Card>
         </div>
       )}

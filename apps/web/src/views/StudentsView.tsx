@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
 import { supabase } from '../lib/supabase.ts';
+import { callManageSchoolUsers } from '../lib/adminUsersApi.ts';
 import {
   Card,
   Button,
@@ -789,37 +790,23 @@ export const StudentsView: React.FC = () => {
     let loginError = '';
     if (createStudentLogin) {
       try {
-        const { data: authData } = await supabase.auth.getSession();
-        const token = authData.session?.access_token;
-        if (!token) {
-          loginError = 'No active admin session token.';
+        const { ok, json } = await callManageSchoolUsers({
+          subAction: 'CREATE',
+          fullName: newStudent.fullName,
+          email: newStudent.email,
+          password: newStudentPassword,
+          role: 'STU',
+          departmentCode: newStudent.departmentCode,
+          matricNumber: newStudent.matricNumber,
+          phone: newStudent.phone,
+        });
+        if (ok) {
+          loginCreated = true;
         } else {
-          const res = await fetch('/api/admin/users', {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-            },
-            body: JSON.stringify({
-              fullName: newStudent.fullName,
-              email: newStudent.email,
-              password: newStudentPassword,
-              role: 'STU',
-              departmentCode: newStudent.departmentCode,
-              matricNumber: newStudent.matricNumber,
-              phone: newStudent.phone,
-            }),
-          });
-          const json = await res.json();
-          if (res.ok && json?.success) {
-            loginCreated = true;
-          } else {
-            loginError = json?.error?.message || 'Portal login could not be created.';
-          }
+          loginError = json?.error?.message || 'Portal login could not be created.';
         }
       } catch (err: any) {
-        loginError = err?.message || 'Could not reach user provisioning API.';
+        loginError = err?.message || 'Could not reach user provisioning service.';
       }
     }
 

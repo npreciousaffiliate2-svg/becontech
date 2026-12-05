@@ -1029,12 +1029,13 @@ export const LearningView: React.FC = () => {
       header: 'Cognitive Level',
       nowrap: true,
       render: (q: QuestionItem) => {
-        const badgeMap = {
-          FOUNDATION: { variant: 'neutral' as const, label: 'Foundation' },
-          INTERMEDIATE: { variant: 'warning' as const, label: 'Intermediate' },
-          ADVANCED: { variant: 'primary' as const, label: 'Advanced' },
+        const badgeMap: Record<string, { variant: 'neutral' | 'warning' | 'primary'; label: string }> = {
+          FOUNDATION: { variant: 'neutral', label: 'Foundation' },
+          INTERMEDIATE: { variant: 'warning', label: 'Intermediate' },
+          ADVANCED: { variant: 'primary', label: 'Advanced' },
         };
-        return <Badge variant={badgeMap[q.difficulty].variant} size="sm">{badgeMap[q.difficulty].label}</Badge>;
+        const info = badgeMap[q.difficulty] || { variant: 'neutral' as const, label: 'Standard' };
+        return <Badge variant={info.variant} size="sm">{info.label}</Badge>;
       },
     },
     {

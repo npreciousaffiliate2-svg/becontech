@@ -3,7 +3,7 @@ import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar.tsx';
 import { Topbar } from './Topbar.tsx';
 import { useApp } from '../../context/AppContext.tsx';
-import { useToast, Modal, Button } from '@campusone/ui';
+import { useToast } from '@campusone/ui';
 import { SAVE_ERROR_EVENT } from '../../lib/sharedRecords.ts';
 import { lazyWithRetry, RouteSkeleton } from '../../lib/lazyChunk.tsx';
 import { supabase } from '../../lib/supabase.ts';
@@ -19,8 +19,6 @@ export const AppLayout: React.FC = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [platformNotice, setPlatformNotice] = useState<{ id: string; title: string; body: string; severity: string } | null>(null);
-  const [isResetDemoModalOpen, setIsResetDemoModalOpen] = useState(false);
-  const [isResettingDemo, setIsResettingDemo] = useState(false);
   const {
     isImpersonating,
     hqImpersonatedBy,
@@ -56,54 +54,6 @@ export const AppLayout: React.FC = () => {
     (isTrialExpired || isSubscriptionSuspended) && !Boolean(hqImpersonatedBy);
   const canManageBilling =
     isSuperAdmin || session.activeRole === 'SADMIN' || String(session.activeRole) === 'ICT';
-  const showDemoResetBar =
-    activeCollegeId === 'demo' && (isSuperAdmin || session.activeRole === 'SADMIN');
-
-  const handleConfirmResetDemo = async () => {
-    setIsResettingDemo(true);
-    try {
-      const { data: sessData } = await supabase.auth.getSession();
-      const token = sessData?.session?.access_token || '';
-      const supabaseUrl = ((import.meta as any).env?.VITE_SUPABASE_URL || '').replace(/\/$/, '');
-      const supabaseAnonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
-      const res = await fetch(`${supabaseUrl}/functions/v1/tenant-integrations?action=reset-demo-sandbox`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}),
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ action: 'reset-demo-sandbox' }),
-      });
-      const payload = await res.json().catch(() => null);
-      if (!res.ok || !payload?.success) {
-        throw new Error(payload?.error?.message || 'Could not reset demo sandbox.');
-      }
-      // Clear cached demo localStorage keys so fresh seeded data hydrates cleanly on reload
-      try {
-        Object.keys(localStorage).forEach((k) => {
-          if (k.includes('_demo_') || k.includes(':demo:')) {
-            localStorage.removeItem(k);
-          }
-        });
-      } catch {}
-      showToast({
-        type: 'success',
-        title: 'Demo Sandbox Reset',
-        message: 'Fresh demo walkthrough data restored. Reloading portal...',
-      });
-      setIsResetDemoModalOpen(false);
-      window.setTimeout(() => window.location.reload(), 400);
-    } catch (err: any) {
-      showToast({
-        type: 'danger',
-        title: 'Reset Failed',
-        message: err?.message || 'Unable to reset demo data right now.',
-      });
-    } finally {
-      setIsResettingDemo(false);
-    }
-  };
   const isOnBillingOrSupportRoute =
     location.pathname.startsWith('/settings/billing') || location.pathname.startsWith('/support');
 
@@ -497,25 +447,6 @@ export const AppLayout: React.FC = () => {
               </div>
             )}
 
-          {showDemoResetBar && (
-            <div className="mb-4 px-4 py-2.5 rounded-[4px] border border-emerald-200 bg-emerald-50/80 text-emerald-950 text-xs flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <RefreshCw className="w-4 h-4 text-[#0F7640] shrink-0" />
-                <span>
-                  <strong>Sandbox Demo Portal:</strong> Isolated walkthrough environment — changes made here never affect any real school.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsResetDemoModalOpen(true)}
-                className="px-3 py-1 rounded-[4px] bg-[#0F7640] hover:bg-[#093322] text-white font-bold text-[11px] shrink-0 cursor-pointer flex items-center gap-1.5 transition-colors"
-              >
-                <RefreshCw className="w-3 h-3" />
-                Reset Demo Data
-              </button>
-            </div>
-          )}
-
           {isSubscriptionLocked && !isOnBillingOrSupportRoute ? (
             <div className="max-w-xl mx-auto my-10 bg-white border border-slate-200 rounded-[4px] p-6 shadow-sm text-center space-y-4">
               <div className="w-12 h-12 mx-auto rounded-[4px] bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center">
@@ -559,44 +490,6 @@ export const AppLayout: React.FC = () => {
           )}
         </div>
       </main>
-      {/* Demo Sandbox 1-Click Reset Confirmation Modal (Strictly Demo Tenant Only) */}
-      {showDemoResetBar && (
-        <Modal
-          isOpen={isResetDemoModalOpen}
-          onClose={() => !isResettingDemo && setIsResetDemoModalOpen(false)}
-          title="Reset Sandbox Demo Data"
-          description="Restore the demo portal back to its clean starting state."
-          size="sm"
-        >
-          <div className="space-y-4 text-xs text-slate-600">
-            <p className="leading-relaxed">
-              This will clear any test records created during walkthroughs inside <strong className="text-slate-900">OneCampusOS Demo College</strong> and restore the default campuses, departments, students, receipts, hostel rooms, and inventory items.
-            </p>
-            <p className="p-2.5 rounded-[4px] bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
-              Your demo login account remains active, and no real school data on OneCampusOS is ever affected.
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={isResettingDemo}
-                onClick={() => setIsResetDemoModalOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                className="bg-[#0F7640] hover:bg-[#093322]"
-                isLoading={isResettingDemo}
-                leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-                onClick={() => void handleConfirmResetDemo()}
-              >
-                Confirm Reset
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 };

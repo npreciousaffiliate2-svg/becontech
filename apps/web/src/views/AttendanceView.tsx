@@ -393,22 +393,28 @@ export const AttendanceView: React.FC = () => {
       key: 'cumulative',
       header: 'Course Attendance Rate',
       render: (s: AttendanceStudent) => {
-        const pct = Math.round((s.attendedSessions / s.totalSessions) * 100);
-        const isEligible = pct >= 75 || s.waiverGranted;
+        const total = Number(s.totalSessions || 0);
+        const attended = Number(s.attendedSessions || 0);
+        const pct = total > 0 ? Math.round((attended / total) * 100) : 0;
+        const isEligible = total > 0 && (pct >= 75 || s.waiverGranted);
         return (
           <div className="flex items-center gap-2">
             <div>
               <span className="font-semibold text-slate-800 block">
-                {s.attendedSessions} of {s.totalSessions} lectures ({pct}%)
+                {attended} of {total} lectures ({pct}%)
               </span>
               <div className="w-24 bg-slate-200 h-1.5 rounded-[4px] overflow-hidden mt-1">
                 <div
-                  className={`h-full ${pct >= 75 ? 'bg-[#13A348]' : 'bg-[#F83A20]'}`}
+                  className={`h-full ${total === 0 ? 'bg-slate-300' : pct >= 75 ? 'bg-[#13A348]' : 'bg-[#F83A20]'}`}
                   style={{ width: `${Math.min(pct, 100)}%` }}
                 />
               </div>
             </div>
-            {s.waiverGranted ? (
+            {total === 0 ? (
+              <Badge variant="neutral" size="sm">
+                No Lectures Yet
+              </Badge>
+            ) : s.waiverGranted ? (
               <Badge variant="primary" size="sm">
                 Waiver Approved
               </Badge>
@@ -580,20 +586,22 @@ export const AttendanceView: React.FC = () => {
       key: 'attendanceCheck',
       header: 'Attendance (75% Rule)',
       render: (s: AttendanceStudent) => {
-        const pct = Math.round((s.attendedSessions / s.totalSessions) * 100);
-        const isEligible = pct >= 75 || s.waiverGranted;
+        const total = Number(s.totalSessions || 0);
+        const attended = Number(s.attendedSessions || 0);
+        const pct = total > 0 ? Math.round((attended / total) * 100) : 0;
+        const isEligible = total > 0 && (pct >= 75 || s.waiverGranted);
         return (
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-bold text-slate-900">{pct}%</span>
+              <span className="font-bold text-slate-900">{total > 0 ? `${pct}%` : '—'}</span>
               {s.waiverGranted && (
                 <span className="text-[10px] px-1 py-0.5 rounded-[4px] bg-emerald-50 text-[#0F7640] font-bold">
                   WAIVER
                 </span>
               )}
             </div>
-            <span className={`text-[11px] font-semibold ${isEligible ? 'text-[#13A348]' : 'text-[#F83A20]'}`}>
-              {isEligible ? 'Qualified' : 'Barred (Below 75%)'}
+            <span className={`text-[11px] font-semibold ${total === 0 ? 'text-slate-500' : isEligible ? 'text-[#13A348]' : 'text-[#F83A20]'}`}>
+              {total === 0 ? 'No Lectures Yet' : isEligible ? 'Qualified' : 'Barred (Below 75%)'}
             </span>
           </div>
         );

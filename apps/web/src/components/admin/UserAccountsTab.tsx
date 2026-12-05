@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { UserPlus, ShieldOff, RefreshCw, CheckCircle2, Search, LogIn, KeyRound } from 'lucide-react';
 import { Card, Button, Table, Badge, Modal, Input, Select, useToast } from '@campusone/ui';
 import { supabase } from '../../lib/supabase.ts';
+import { callManageSchoolUsers } from '../../lib/adminUsersApi.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { evaluatePasswordStrength } from '../../utils/passwordPolicy.ts';
 import { PasswordStrengthMeter } from '../common/PasswordStrengthMeter.tsx';
@@ -122,21 +123,16 @@ export const UserAccountsTab: React.FC = () => {
   const loadUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const authHeader = await getBearerHeader();
-      if (authHeader) {
-        const res = await fetch(`/api/admin/users?collegeId=${encodeURIComponent(activeCollegeId)}`, {
-          headers: { ...authHeader, Accept: 'application/json' },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (Array.isArray(json?.data)) {
-            setUsers(json.data);
-            setLoading(false);
-            return;
-          }
-        }
+      const { ok, json } = await callManageSchoolUsers<ManagedUserRow[]>({
+        subAction: 'LIST',
+        collegeId: activeCollegeId,
+      });
+      if (ok && Array.isArray(json?.data)) {
+        setUsers(json.data);
+        setLoading(false);
+        return;
       }
-      // Fallback direct Supabase read for authenticated staff when running local vite dev
+      // Fallback direct Supabase read for authenticated staff
       const { data } = await supabase
         .from('profiles')
         .select('id, email, full_name, role, department_code, matric_number, phone, status, offboarded_at, offboard_reason, created_at')
@@ -172,21 +168,12 @@ export const UserAccountsTab: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const authHeader = await getBearerHeader();
-      if (!authHeader) {
-        throw new Error('Active administrator session is required.');
-      }
-      const res = await fetch('/api/admin/users', {
-        method: 'POST',
-        headers: {
-          ...authHeader,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({ ...createForm, collegeId: activeCollegeId }),
+      const { ok, json } = await callManageSchoolUsers({
+        subAction: 'CREATE',
+        ...createForm,
+        collegeId: activeCollegeId,
       });
-      const json = await res.json();
-      if (!res.ok || !json?.success) {
+      if (!ok) {
         throw new Error(json?.error?.message || 'Could not create user account.');
       }
 
@@ -224,24 +211,15 @@ export const UserAccountsTab: React.FC = () => {
   ) => {
     setIsSubmitting(true);
     try {
-      const authHeader = await getBearerHeader();
-      if (!authHeader) throw new Error('Active administrator session is required.');
-
-      const res = await fetch('/api/admin/users', {
-        method: 'PATCH',
-        headers: {
-          ...authHeader,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          email: target.email,
-          status,
-          reason: reason || undefined,
-        }),
+      const { ok, json } = await callManageSchoolUsers({
+        subAction: 'UPDATE_STATUS',
+        collegeId: activeCollegeId,
+        id: target.id,
+        email: target.email,
+        status,
+        reason: reason || undefined,
       });
-      const json = await res.json();
-      if (!res.ok || !json?.success) {
+      if (!ok) {
         throw new Error(json?.error?.message || 'Could not update account status.');
       }
 

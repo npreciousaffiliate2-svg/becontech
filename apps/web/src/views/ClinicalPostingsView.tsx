@@ -681,14 +681,17 @@ export const ClinicalPostingsView: React.FC = () => {
       header: 'Logbook Audit',
       nowrap: true,
       render: (a: AllocationRecord) => {
-        const badgeMap = {
-          COMPLETED: { variant: 'success' as const, label: '100% Verified' },
-          IN_PROGRESS: { variant: 'warning' as const, label: `${a.proceduresCompleted}/${a.totalProceduresRequired} Signed` },
-          DEFICIENT: { variant: 'danger' as const, label: 'Incomplete' },
+        const done = Number(a.proceduresCompleted || 0);
+        const total = Number(a.totalProceduresRequired || 0);
+        const badgeMap: Record<string, { variant: 'success' | 'warning' | 'danger' | 'neutral'; label: string }> = {
+          COMPLETED: { variant: 'success', label: '100% Verified' },
+          IN_PROGRESS: { variant: 'warning', label: total > 0 ? `${done}/${total} Signed` : 'In Progress' },
+          DEFICIENT: { variant: 'danger', label: 'Incomplete' },
         };
+        const info = badgeMap[a.logbookStatus] || { variant: 'neutral' as const, label: 'In Progress' };
         return (
-          <Badge variant={badgeMap[a.logbookStatus].variant} size="sm">
-            {badgeMap[a.logbookStatus].label}
+          <Badge variant={info.variant} size="sm">
+            {info.label}
           </Badge>
         );
       },
@@ -745,15 +748,16 @@ export const ClinicalPostingsView: React.FC = () => {
       header: 'Facility Category',
       nowrap: true,
       render: (s: PostingSite) => {
-        const labels: Record<FacilityType, { label: string; variant: 'primary' | 'success' | 'warning' | 'danger' | 'neutral' }> = {
+        const labels: Record<string, { label: string; variant: 'primary' | 'success' | 'warning' | 'danger' | 'neutral' }> = {
           TEACHING_HOSPITAL: { label: 'Teaching Hospital', variant: 'primary' },
           STATE_GENERAL_HOSPITAL: { label: 'State General Hospital', variant: 'success' },
           PRIMARY_HEALTH_CENTRE: { label: 'Primary Health Center', variant: 'warning' },
           SPECIALIST_LAB: { label: 'Specialist Clinic', variant: 'neutral' },
         };
+        const info = labels[s.type] || { label: String(s.type || 'Partner Hospital').replace(/_/g, ' '), variant: 'neutral' as const };
         return (
-          <Badge variant={labels[s.type].variant} size="sm">
-            {labels[s.type].label}
+          <Badge variant={info.variant} size="sm">
+            {info.label}
           </Badge>
         );
       },
@@ -869,16 +873,21 @@ export const ClinicalPostingsView: React.FC = () => {
       key: 'procedures',
       header: 'Clinical Procedures Signed',
       nowrap: true,
-      render: (a: AllocationRecord) => (
-        <div>
-          <span className="font-bold text-slate-900 block">
-            {a.proceduresCompleted} / {a.totalProceduresRequired} Signed
-          </span>
-          <span className="text-[11px] text-slate-500">
-            {Math.round((a.proceduresCompleted / a.totalProceduresRequired) * 100)}% Complete
-          </span>
-        </div>
-      ),
+      render: (a: AllocationRecord) => {
+        const done = Number(a.proceduresCompleted || 0);
+        const total = Number(a.totalProceduresRequired || 0);
+        const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+        return (
+          <div>
+            <span className="font-bold text-slate-900 block">
+              {done} / {total} Signed
+            </span>
+            <span className="text-[11px] text-slate-500">
+              {total > 0 ? `${pct}% Complete` : 'Pending logbook setup'}
+            </span>
+          </div>
+        );
+      },
     },
     {
       key: 'supervisorScore',

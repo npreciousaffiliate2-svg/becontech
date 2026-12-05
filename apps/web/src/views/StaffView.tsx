@@ -48,6 +48,7 @@ import { printInstitutionalDocument } from '../utils/documentExport.ts';
 import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/common/PersonAvatar.tsx';
 import { StateLgaSelect } from '../components/common/StateLgaSelect.tsx';
 import { supabase } from '../lib/supabase.ts';
+import { callManageSchoolUsers } from '../lib/adminUsersApi.ts';
 
 /* ─── TYPES ─── */
 type StaffTab = 'directory' | 'payroll' | 'leave' | 'licensing';
@@ -506,42 +507,22 @@ export const StaffView: React.FC = () => {
     let loginError = '';
     if (createStaffLogin) {
       try {
-        const { data: authData } = await supabase.auth.getSession();
-        const token = authData.session?.access_token;
-        if (!token) {
-          loginError = 'No active admin session token.';
+        const { ok, status, json } = await callManageSchoolUsers({
+          subAction: 'CREATE',
+          fullName: newStaff.fullName,
+          email: newStaff.email,
+          password: newStaffPassword,
+          role: newStaffRole,
+          departmentCode: newStaff.departmentCode,
+          phone: newStaff.phone,
+        });
+        if (ok) {
+          loginCreated = true;
         } else {
-          const res = await fetch('/api/admin/users', {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-            },
-            body: JSON.stringify({
-              fullName: newStaff.fullName,
-              email: newStaff.email,
-              password: newStaffPassword,
-              role: newStaffRole,
-              departmentCode: newStaff.departmentCode,
-              phone: newStaff.phone,
-            }),
-          });
-          const rawText = await res.text();
-          let json: any = null;
-          try {
-            json = rawText ? JSON.parse(rawText) : null;
-          } catch {
-            json = null;
-          }
-          if (res.ok && json?.success) {
-            loginCreated = true;
-          } else {
-            loginError = json?.error?.message || `Portal login API returned HTTP ${res.status}.`;
-          }
+          loginError = json?.error?.message || `Portal login API returned HTTP ${status}.`;
         }
       } catch (err: any) {
-        loginError = err?.message || 'Could not reach user provisioning API.';
+        loginError = err?.message || 'Could not reach user provisioning service.';
       }
     }
 
@@ -620,20 +601,12 @@ export const StaffView: React.FC = () => {
 
     // 4. Revoke portal login if one exists
     try {
-      const { data: authData } = await supabase.auth.getSession();
-      const token = authData.session?.access_token;
-      if (token && target.email) {
-        await fetch('/api/admin/users', {
-          method: 'PATCH',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email: target.email,
-            status: 'EXITED',
-            reason: 'Staff record deleted from Staff & HR directory',
-          }),
+      if (target.email) {
+        await callManageSchoolUsers({
+          subAction: 'UPDATE_STATUS',
+          email: target.email,
+          status: 'EXITED',
+          reason: 'Staff record deleted from Staff & HR directory',
         });
       }
     } catch {
@@ -801,20 +774,12 @@ export const StaffView: React.FC = () => {
                 )
               );
               try {
-                const { data: authData } = await supabase.auth.getSession();
-                const token = authData.session?.access_token;
-                if (token && s.email) {
-                  await fetch('/api/admin/users', {
-                    method: 'PATCH',
-                    headers: {
-                      Authorization: `Bearer ${token}`,
-                      'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                      email: s.email,
-                      status: nextStatus,
-                      reason: nextStatus === 'EXITED' ? 'Offboarded from Staff Directory' : 'Reactivated from Staff Directory',
-                    }),
+                if (s.email) {
+                  await callManageSchoolUsers({
+                    subAction: 'UPDATE_STATUS',
+                    email: s.email,
+                    status: nextStatus,
+                    reason: nextStatus === 'EXITED' ? 'Offboarded from Staff Directory' : 'Reactivated from Staff Directory',
                   });
                 }
               } catch {}
@@ -977,7 +942,11 @@ export const StaffView: React.FC = () => {
       header: 'Leave Category',
       nowrap: true,
       render: (l: LeaveRecord) => (
-        <span className="font-semibold text-slate-800 text-xs">{l.leaveType}</span>
+        <span className="font-semibold text-slate-800 text-xs">
+          {String(l.leaveType || 'Annual Leave')
+            .replace(/_/g, ' ')
+            .replace(/\b\w/g, (c) => c.toUpperCase())}
+        </span>
       ),
     },
     {

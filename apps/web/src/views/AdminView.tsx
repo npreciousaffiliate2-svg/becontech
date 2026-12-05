@@ -44,6 +44,7 @@ import { supabase } from '../lib/supabase.ts';
 import { optimizeImage } from '../utils/imageOptimizer.ts';
 import { SchoolSubscriptionCard } from '../components/admin/SchoolSubscriptionCard.tsx';
 import { MultiCampusManagerCard } from '../components/admin/MultiCampusManagerCard.tsx';
+import { DemoSandboxResetCard } from '../components/admin/DemoSandboxResetCard.tsx';
 import { exportToCsv } from '../utils/documentExport.ts';
 import { UserAccountsTab } from '../components/admin/UserAccountsTab.tsx';
 import { setTenantUseOneIdConfig } from '../lib/useOneIdService.ts';
@@ -1996,6 +1997,9 @@ export const AdminView: React.FC = () => {
 
           {/* Multi-Campus & Branch Registry */}
           <MultiCampusManagerCard />
+
+          {/* Sandbox Demo 1-Click Reset (Strictly Demo Tenant Only) */}
+          <DemoSandboxResetCard />
         </div>
       )}
 
