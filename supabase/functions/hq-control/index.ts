@@ -623,6 +623,7 @@ serve(async (req: Request) => {
       const name = String(body.name || '').trim();
       const code = String(body.code || name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')).trim();
       const isCustomPricing = Boolean(body.isCustomPricing);
+      const isPrivate = Boolean(body.isPrivate) || String(body.billingCycle || '').toUpperCase() === 'LIFETIME';
       const priceKobo = isCustomPricing ? 0 : Math.max(0, Number(body.priceKobo || 0));
       const billingCycle = ['MONTHLY', 'TERMLY', 'ANNUAL', 'LIFETIME'].includes(String(body.billingCycle || '').toUpperCase())
         ? String(body.billingCycle).toUpperCase()
@@ -655,6 +656,7 @@ serve(async (req: Request) => {
           max_staff: maxStaff,
           custom_domain_allowed: body.customDomainAllowed !== false,
           is_custom_pricing: isCustomPricing,
+          is_private: isPrivate,
           sort_order: sortOrder,
           features,
           is_active: true,

@@ -100,7 +100,7 @@ export const SchoolSubscriptionCard: React.FC = () => {
         fetch(`${supabaseUrl}/functions/v1/tenant-integrations?action=public-plans`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...(supabaseAnonKey ? { apikey: supabaseAnonKey } : {}) },
-          body: JSON.stringify({ action: 'public-plans' }),
+          body: JSON.stringify({ action: 'public-plans', collegeId: activeCollegeId }),
         })
           .then((r) => r.json())
           .catch(() => null),
@@ -116,7 +116,15 @@ export const SchoolSubscriptionCard: React.FC = () => {
       });
 
       if (plansRes?.success && Array.isArray(plansRes.data)) {
-        setAvailablePlans(plansRes.data as SaasPlanOption[]);
+        const publicList = plansRes.data as SaasPlanOption[];
+        const assigned = plansRes.assignedPlan as SaasPlanOption | null;
+        if (assigned?.name) setPlanName(assigned.name);
+        // If this school is assigned a Private / HQ-Only plan, show it ONLY in this school's billing view
+        if (assigned && !publicList.some((x) => x.id === assigned.id)) {
+          setAvailablePlans([assigned, ...publicList]);
+        } else {
+          setAvailablePlans(publicList);
+        }
       }
 
       if (subRes.data) {

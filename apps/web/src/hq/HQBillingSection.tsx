@@ -112,6 +112,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
     maxStaff: '50',
     customDomainAllowed: true,
     isCustomPricing: false,
+    isPrivate: false,
     sortOrder: '25',
     featuresText: '',
   });
@@ -236,6 +237,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
         maxStaff: Number(planForm.maxStaff) || (planForm.isCustomPricing ? 10000 : 50),
         customDomainAllowed: planForm.customDomainAllowed,
         isCustomPricing: planForm.isCustomPricing,
+        isPrivate: planForm.isPrivate,
         sortOrder: Number(planForm.sortOrder) || (planForm.isCustomPricing ? 40 : 25),
         features: parsedFeatures,
       });
@@ -451,6 +453,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                   maxStaff: '80',
                   customDomainAllowed: true,
                   isCustomPricing: false,
+                  isPrivate: false,
                   sortOrder: String((plans.length + 1) * 10),
                   featuresText: '',
                 });
@@ -758,9 +761,16 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                           {subscriberCount} {subscriberCount === 1 ? 'institution' : 'institutions'} subscribed
                         </span>
                       </div>
-                      <Badge variant={isCustom ? 'primary' : 'neutral'} size="sm">
-                        {isCustom ? 'CUSTOM' : p.billing_cycle}
-                      </Badge>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {p.is_private && (
+                          <Badge variant="warning" size="sm">
+                            HQ-Only
+                          </Badge>
+                        )}
+                        <Badge variant={isCustom ? 'primary' : 'neutral'} size="sm">
+                          {isCustom ? 'CUSTOM' : p.billing_cycle}
+                        </Badge>
+                      </div>
                     </div>
 
                     <div className="py-1">
@@ -809,6 +819,7 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
                           maxStaff: String(p.max_staff),
                           customDomainAllowed: p.custom_domain_allowed,
                           isCustomPricing: isCustom,
+                          isPrivate: Boolean(p.is_private),
                           sortOrder: String(p.sort_order ?? 20),
                           featuresText: customFeatures.join('\n'),
                         });
@@ -1205,6 +1216,14 @@ export const HQBillingSection: React.FC<HQBillingSectionProps> = ({
               onChange={(checked) => setPlanForm({ ...planForm, isCustomPricing: checked })}
               label="Custom Pricing (Talk to Our Team)"
             />
+            <div className="sm:col-span-2 pt-2 border-t border-slate-200/80">
+              <Checkbox
+                id="plan-is-private"
+                checked={planForm.isPrivate}
+                onChange={(checked) => setPlanForm({ ...planForm, isPrivate: checked })}
+                label="Private / HQ-Only Plan (Hidden from public website; visible only to HQ and the school assigned to it)"
+              />
+            </div>
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 block">

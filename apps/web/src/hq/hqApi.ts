@@ -78,6 +78,7 @@ export interface HQPlan {
   max_staff: number;
   custom_domain_allowed: boolean;
   is_custom_pricing?: boolean;
+  is_private?: boolean;
   sort_order?: number;
   features?: string[];
   default_modules?: string[];
@@ -411,6 +412,7 @@ export async function savePlan(payload: {
   maxStaff: number;
   customDomainAllowed: boolean;
   isCustomPricing?: boolean;
+  isPrivate?: boolean;
   sortOrder?: number;
   features?: string[];
 }) {

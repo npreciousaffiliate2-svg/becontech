@@ -1255,7 +1255,24 @@ Deno.serve(async (req: Request) => {
     if (planErr) {
       return json(500, { success: false, error: { code: 'PLANS_FETCH_FAILED', message: planErr.message } });
     }
-    return json(200, { success: true, data: plans || [] });
+    let assignedPlan: Record<string, unknown> | null = null;
+    const reqCollegeId = String(body.collegeId || '').trim().toLowerCase();
+    if (reqCollegeId) {
+      const { data: subRow } = await admin
+        .from('school_subscriptions')
+        .select('plan_id')
+        .eq('college_id', reqCollegeId)
+        .maybeSingle();
+      if (subRow?.plan_id) {
+        const { data: pRow } = await admin
+          .from('saas_plans')
+          .select('id, code, name, description, price_kobo, billing_cycle, max_students, max_staff, custom_domain_allowed, is_custom_pricing, is_private, sort_order, features')
+          .eq('id', subRow.plan_id)
+          .maybeSingle();
+        if (pRow) assignedPlan = pRow;
+      }
+    }
+    return json(200, { success: true, data: plans || [], assignedPlan });
   }
 
   return json(400, { success: false, error: { code: 'UNKNOWN_ACTION', message: 'Supported actions: paystack-verify, paystack-webhook, useoneid-lookup, useoneid-webhook, dispatch-email, dispatch-sms, saas-invoice-verify, school-password-reset, send-school-email, submit-lead, self-onboard-school, public-plans.' } });
