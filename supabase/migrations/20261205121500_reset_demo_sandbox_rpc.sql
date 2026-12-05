@@ -147,12 +147,12 @@ BEGIN
   ('demo:timetable.schedules:sch-demo-01', 'demo', 'timetable.schedules', '{"id":"sch-demo-01","courseCode":"CHE 101","courseTitle":"Introduction to Primary Healthcare","departmentCode":"CHE","departmentName":"Community Health Department","level":"100 Level","sessionType":"THEORY","day":"Monday","startTime":"09:00","endTime":"11:00","venueCode":"LH-01","venueName":"Main Lecture Hall A","instructorName":"Dr. Chidi Okonkwo","instructorId":"DEMO/ACAD/0001","creditUnits":3,"enrolledStudents":35,"clashDetected":false}'::jsonb, NOW()),
   ('demo:timetable.schedules:sch-demo-02', 'demo', 'timetable.schedules', '{"id":"sch-demo-02","courseCode":"MLS 101","courseTitle":"Clinical Hematology & Lab Safety","departmentCode":"MLS","departmentName":"Medical Laboratory Science","level":"100 Level","sessionType":"PRACTICAL_LAB","day":"Tuesday","startTime":"10:00","endTime":"12:00","venueCode":"LAB-01","venueName":"Clinical Diagnostics Lab 1","instructorName":"Mrs. Amina Garba","instructorId":"DEMO/ACAD/0002","creditUnits":3,"enrolledStudents":28,"clashDetected":false}'::jsonb, NOW()),
   ('demo:timetable.schedules:sch-demo-03', 'demo', 'timetable.schedules', '{"id":"sch-demo-03","courseCode":"HIM 101","courseTitle":"Medical Terminology & Health Records","departmentCode":"HIM","departmentName":"Health Information Management","level":"100 Level","sessionType":"THEORY","day":"Wednesday","startTime":"11:00","endTime":"13:00","venueCode":"LH-01","venueName":"Main Lecture Hall A","instructorName":"Mr. Tunde Balogun","instructorId":"DEMO/ACAD/0003","creditUnits":3,"enrolledStudents":24,"clashDetected":false}'::jsonb, NOW()),
-  ('demo:timetable.practicals:prc-demo-01', 'demo', 'timetable.practicals', '{"id":"prc-demo-01","labName":"Clinical Diagnostics Lab 1","courseCode":"MLS 101","practicalTopic":"Hematology Blood Film Staining & Microscopy","batchGroup":"Group A (100L MLS)","day":"Tuesday","timeRange":"10:00 – 12:00","technologistName":"Mrs. Amina Garba","equipmentRequired":"Binocular Microscopes, Giemsa Stain, Slides","status":"SCHEDULED"}'::jsonb, NOW());
+  ('demo:timetable.practicals:prc-demo-01', 'demo', 'timetable.practicals', '{"id":"prc-demo-01","labName":"Clinical Diagnostics Lab 1","courseCode":"MLS 101","practicalTopic":"Hematology Blood Film Staining & Microscopy","batchGroup":"Group A (100L MLS)","day":"Tuesday","timeRange":"10:00 – 12:00","technologistName":"Mrs. Amina Garba","requiredPPE":["Lab Coat","Nitrile Gloves","Safety Goggles"],"equipmentRequired":"Binocular Microscopes, Giemsa Stain, Slides","status":"SCHEDULED"}'::jsonb, NOW());
 
   -- Restore demo tenant settings & official logo URL (publicly reachable for emails & dockets)
   UPDATE public.tenant_settings
   SET
-    logo_url = 'https://demo.onecampusos.useoneid.com/onecampus-logo.png',
+    logo_url = 'https://demo.onecampusos.useoneid.com/onecampusos-logo.png',
     updated_at = NOW()
   WHERE college_id = 'demo';
 

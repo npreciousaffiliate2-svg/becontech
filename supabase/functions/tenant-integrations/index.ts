@@ -692,7 +692,7 @@ Deno.serve(async (req: Request) => {
       : rawLogo.startsWith('/')
       ? `${portalUrl.replace(/\/$/, '')}${rawLogo}`
       : collegeId === 'demo'
-      ? `${portalUrl.replace(/\/$/, '')}/onecampus-logo.png`
+      ? `${portalUrl.replace(/\/$/, '')}/onecampusos-logo.png`
       : null;
     return {
       institutionName: t?.institution_name || collegeId.toUpperCase(),

@@ -685,11 +685,10 @@ export const AcademicsView: React.FC = () => {
               <div className="w-52">
                 <Select
                   options={[
-                    { value: 'CHE', label: 'Department of Community Health' },
-                    { value: 'MLT', label: 'Department of Medical Lab Tech' },
-                    { value: 'PHT', label: 'Department of Pharmacy Tech' },
-                    { value: 'HIM', label: 'Department of Health Info Mgmt' },
-                    { value: 'EHT', label: 'Department of Environmental Health' },
+                    { value: 'ALL', label: 'All Departments' },
+                    ...(departments || [])
+                      .filter((d) => !d.isArchived)
+                      .map((d) => ({ value: d.code, label: d.name })),
                   ]}
                   value={broadsheetDept}
                   onChange={(val) => setBroadsheetDept(val)}
@@ -836,7 +835,7 @@ export const AcademicsView: React.FC = () => {
                     Official Departmental Examination Broadsheet — {broadsheetDept} {broadsheetLevel}
                   </span>
                   <span className="text-xs text-slate-500 font-medium block">
-                    {broadsheetSemester} Semester 2026/2027 • Approved by Senate Examination Board
+                    {broadsheetSemester.toLowerCase().includes('semester') ? broadsheetSemester : `${broadsheetSemester} Semester`} {schoolProfile?.activeSession || '2026/2027'} • Approved by Senate Examination Board
                   </span>
                 </div>
                 <Badge variant={isBroadsheetRatified ? 'success' : 'warning'}>

@@ -925,7 +925,7 @@ export const TimetableView: React.FC = () => {
       header: 'Mandatory PPE Protocols',
       render: (p: PracticalSession) => (
         <div className="flex items-center gap-1 flex-wrap">
-          {p.requiredPPE.map((ppe, i) => (
+          {(Array.isArray(p.requiredPPE) && p.requiredPPE.length > 0 ? p.requiredPPE : ['Lab Coat']).map((ppe, i) => (
             <span key={i} className="px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded-[4px] text-[10px] font-medium">
               {ppe}
             </span>
@@ -973,7 +973,7 @@ export const TimetableView: React.FC = () => {
       header: 'Audio/Visual & Power Utilities',
       render: (v: VenueItem) => (
         <div className="flex items-center gap-1.5 flex-wrap">
-          {v.amenities.map((a, i) => (
+          {(Array.isArray(v.amenities) ? v.amenities : []).map((a, i) => (
             <span key={i} className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-[4px] text-[10px] font-medium">
               {a}
             </span>
@@ -1044,7 +1044,7 @@ export const TimetableView: React.FC = () => {
       header: 'Allocated Course Load',
       render: (f: FacultyLoadItem) => (
         <div className="flex items-center gap-1.5 flex-wrap">
-          {f.allocatedCourses.map((c, i) => (
+          {(Array.isArray(f.allocatedCourses) ? f.allocatedCourses : []).map((c, i) => (
             <span key={i} className="px-2 py-0.5 bg-emerald-50 text-[#0F7640] rounded-[4px] text-[10px] font-bold">
               {c}
             </span>
