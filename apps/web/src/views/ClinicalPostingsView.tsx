@@ -3,6 +3,8 @@ import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
 import { PERSONA_PROFILES } from '../context/personas.ts';
+import { resolveHodDepartmentCode } from '../lib/courseScope.ts';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 import {
   Card,
   Button,
@@ -87,8 +89,13 @@ export const ClinicalPostingsView: React.FC = () => {
   const navigate = useNavigate();
   const { tab: routeTab } = useParams<{ tab: string }>();
 
-  const currentPersona = PERSONA_PROFILES[session?.activeRole || 'PROVOST'] || PERSONA_PROFILES.STU;
-  const isStudent = session?.activeRole === 'STU' || session?.activeRole === 'SPON';
+  const activeRole = normalizeRoleCode(session?.activeRole || 'PROVOST');
+  const currentPersona = persona || PERSONA_PROFILES[activeRole] || PERSONA_PROFILES.STU;
+  const isStudent = activeRole === 'STU' || activeRole === 'SPON';
+  const isHod = activeRole === 'HOD';
+  const hodDeptCode = isHod ? (resolveHodDepartmentCode(currentPersona?.department, departments) || '') : '';
+  const canManageSites = ['SADMIN', 'PROVOST', 'REG', 'CLINSUP'].includes(activeRole);
+  const canAllocate = ['SADMIN', 'PROVOST', 'REG', 'HOD', 'CLINSUP'].includes(activeRole);
   const isApplicant = isStudent && persona?.scopeBadge === 'Admission Applicant';
   const studentMatric = currentPersona.matricNumber || 'CHE/2026/0014';
 
@@ -380,9 +387,14 @@ export const ClinicalPostingsView: React.FC = () => {
     },
   ]);
 
-  /* ─── DERIVED FILTERED ALLOCATIONS (Scoped by Student Role) ─── */
-  const filteredAllocations = allocations.filter((a) => {
-    if (isStudent && a.matricNumber !== studentMatric) return false;
+  /* ─── DERIVED FILTERED ALLOCATIONS (Scoped by Student & HOD Role) ─── */
+  const scopedAllocations = allocations.filter((a) => {
+    if (isStudent) return a.matricNumber === studentMatric;
+    if (isHod && hodDeptCode) return String(a.departmentCode || '').toUpperCase() === hodDeptCode;
+    return true;
+  });
+
+  const filteredAllocations = scopedAllocations.filter((a) => {
     if (selectedHospitalFilter !== 'ALL' && a.siteId !== selectedHospitalFilter) return false;
     if (selectedDeptFilter !== 'ALL' && a.departmentCode !== selectedDeptFilter) return false;
     if (selectedStatusFilter !== 'ALL' && a.status !== selectedStatusFilter) return false;
@@ -397,13 +409,11 @@ export const ClinicalPostingsView: React.FC = () => {
   });
 
   /* ─── STATS COMPUTATION ─── */
-  const totalAllocated = isStudent ? 1 : allocations.length;
-  const completedCount = isStudent ? 1 : allocations.filter((a) => a.status === 'COMPLETED').length;
-  const logbooksCompleted = isStudent ? 1 : allocations.filter((a) => a.logbookStatus === 'COMPLETED').length;
-  const certifiedCount = isStudent ? 1 : allocations.filter((a) => a.clearanceGenerated).length;
-  const logbookPct = isStudent
-    ? 100
-    : totalAllocated > 0
+  const totalAllocated = scopedAllocations.length;
+  const completedCount = scopedAllocations.filter((a) => a.status === 'COMPLETED').length;
+  const logbooksCompleted = scopedAllocations.filter((a) => a.logbookStatus === 'COMPLETED').length;
+  const certifiedCount = scopedAllocations.filter((a) => a.clearanceGenerated).length;
+  const logbookPct = totalAllocated > 0
     ? Math.round((logbooksCompleted / totalAllocated) * 100)
     : 0;
 
@@ -826,26 +836,32 @@ export const ClinicalPostingsView: React.FC = () => {
       nowrap: true,
       render: (s: PostingSite) => (
         <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setEditingSite({ ...s });
-              setIsEditSiteOpen(true);
-            }}
-          >
-            Edit
-          </Button>
-          <Button
-            size="sm"
-            variant="danger"
-            onClick={() => {
-              setDeletingSite(s);
-              setIsDeleteSiteOpen(true);
-            }}
-          >
-            Delete
-          </Button>
+          {canManageSites ? (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setEditingSite({ ...s });
+                  setIsEditSiteOpen(true);
+                }}
+              >
+                Edit
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => {
+                  setDeletingSite(s);
+                  setIsDeleteSiteOpen(true);
+                }}
+              >
+                Delete
+              </Button>
+            </>
+          ) : (
+            <Badge variant="neutral" size="sm">View Only</Badge>
+          )}
         </div>
       ),
     },
@@ -1044,7 +1060,7 @@ export const ClinicalPostingsView: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {activeTab === 'allocations' && !isStudent && (
+          {activeTab === 'allocations' && canAllocate && (
             <Button
               size="sm"
               onClick={() => setIsAddAllocationOpen(true)}
@@ -1054,7 +1070,7 @@ export const ClinicalPostingsView: React.FC = () => {
               Allocate Placement
             </Button>
           )}
-          {activeTab === 'sites' && (
+          {activeTab === 'sites' && canManageSites && (
             <Button
               size="sm"
               onClick={() => setIsAddSiteModalOpen(true)}
@@ -1117,7 +1133,7 @@ export const ClinicalPostingsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{allocations.length}</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{totalAllocated}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#13A348] font-semibold">Active postings</span>
               <span className="text-slate-300">•</span>
@@ -1237,16 +1253,18 @@ export const ClinicalPostingsView: React.FC = () => {
                   ]}
                 />
               </div>
-              <div className="w-40">
-                <Select
-                  value={selectedDeptFilter}
-                  onChange={(val) => setSelectedDeptFilter(val)}
-                  options={[
-                    { value: 'ALL', label: 'All Programmes' },
-                    ...(departments || []).map((d) => ({ value: d.code, label: d.name })),
-                  ]}
-                />
-              </div>
+              {!isStudent && !hodDeptCode && (
+                <div className="w-40">
+                  <Select
+                    value={selectedDeptFilter}
+                    onChange={(val) => setSelectedDeptFilter(val)}
+                    options={[
+                      { value: 'ALL', label: 'All Programmes' },
+                      ...(departments || []).map((d) => ({ value: d.code, label: d.name })),
+                    ]}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="relative w-full sm:w-64">

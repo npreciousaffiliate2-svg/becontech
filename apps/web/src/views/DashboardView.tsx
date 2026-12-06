@@ -34,7 +34,8 @@ import { printInstitutionalDocument } from '../utils/documentExport.ts';
 import { OnlineEntranceCbtModal } from '../components/admissions/OnlineEntranceCbtModal.tsx';
 import { UseOneIDButton } from '../components/ui/index.ts';
 import { useOneIdService } from '../lib/useOneIdService.ts';
-import { filterCoursesByRole } from '../lib/courseScope.ts';
+import { filterCoursesByRole, resolveHodDepartmentCode } from '../lib/courseScope.ts';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -53,6 +54,11 @@ export const DashboardView: React.FC = () => {
   const [liveHostelAllocations] = useSharedRecords<any>('hostels.allocations', []);
   const [liveTimetableSlots] = useSharedRecords<any>('timetable.schedules', []);
   const [liveClinicalPostings] = useSharedRecords<any>('clinical.postings', []);
+  const [liveClinicalAllocations] = useSharedRecords<any>('clinical.allocations', []);
+  const [liveClinicalSites] = useSharedRecords<any>('clinical.sites', []);
+  const [liveCourseWorkflow] = useSharedRecords<any>('academics.workflow', []);
+  const [liveAttendanceRoster] = useSharedRecords<any>('attendance.roster', []);
+  const [liveLearningTests] = useSharedRecords<any>('learning.tests', []);
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [linkedOneIdSession, setLinkedOneIdSession] = useState<{ idNumber?: string } | null>(null);
@@ -62,8 +68,9 @@ export const DashboardView: React.FC = () => {
   const [hoveredDeptIndex, setHoveredDeptIndex] = useState<number | null>(null);
   const [isOnlineCbtOpen, setIsOnlineCbtOpen] = useState(false);
 
-  const activeRole = session?.activeRole || 'PROVOST';
+  const activeRole = normalizeRoleCode(session?.activeRole || 'PROVOST');
   const currentPersona = persona || PERSONA_PROFILES[activeRole] || PERSONA_PROFILES.PROVOST;
+  const showFinancialPanels = ['SADMIN', 'PROVOST', 'BURSAR'].includes(activeRole);
 
   // All hooks MUST run unconditionally before any role-based early return (prevents React error #300)
   const activeStudentCount = liveStudents.length || departments.reduce((sum, dept) => sum + (Number(dept.studentsCount) || 0), 0);
@@ -92,6 +99,7 @@ export const DashboardView: React.FC = () => {
     const rawSession = schoolProfile?.activeSession || '2026/2027';
     const sessionLabel = rawSession.toLowerCase().includes('session') ? rawSession : `${rawSession} Session`;
     const periodLabel = timeframe === '30D' ? 'Last 30 days' : timeframe === '90D' ? 'Last 90 days' : sessionLabel;
+    const admittedCount = candidates.filter((c: any) => ['ADMITTED', 'ENROLLED'].includes(String(c.status || '').toUpperCase())).length;
     return [
       {
         title: 'Active Students Enrolled',
@@ -101,14 +109,23 @@ export const DashboardView: React.FC = () => {
         isPositive: true,
         icon: <Users className="w-5 h-5 text-slate-400" />,
       },
-      {
-        title: 'School Fees Collected',
-        value: formatKobo(collectedKobo),
-        trend: `${receipts.length} verified receipts`,
-        subtext: periodLabel,
-        isPositive: true,
-        icon: <CreditCard className="w-5 h-5 text-slate-400" />,
-      },
+      showFinancialPanels
+        ? {
+            title: 'School Fees Collected',
+            value: formatKobo(collectedKobo),
+            trend: `${receipts.length} verified receipts`,
+            subtext: periodLabel,
+            isPositive: true,
+            icon: <CreditCard className="w-5 h-5 text-slate-400" />,
+          }
+        : {
+            title: 'Admission Applicants',
+            value: String(candidates.length),
+            trend: `${admittedCount} admitted`,
+            subtext: sessionLabel,
+            isPositive: true,
+            icon: <UserCheck className="w-5 h-5 text-slate-400" />,
+          },
       {
         title: 'Registered Departments',
         value: String(departments?.length || 0),
@@ -117,16 +134,25 @@ export const DashboardView: React.FC = () => {
         isPositive: true,
         icon: <GraduationCap className="w-5 h-5 text-slate-400" />,
       },
-      {
-        title: 'Outstanding Fees',
-        value: formatKobo(outstandingKobo),
-        trend: outstandingKobo > 0 ? 'Unpaid balances' : 'No arrears recorded',
-        subtext: 'Live student receivables',
-        isPositive: outstandingKobo === 0,
-        icon: <AlertCircle className="w-5 h-5 text-slate-400" />,
-      },
+      showFinancialPanels
+        ? {
+            title: 'Outstanding Fees',
+            value: formatKobo(outstandingKobo),
+            trend: outstandingKobo > 0 ? 'Unpaid balances' : 'No arrears recorded',
+            subtext: 'Live student receivables',
+            isPositive: outstandingKobo === 0,
+            icon: <AlertCircle className="w-5 h-5 text-slate-400" />,
+          }
+        : {
+            title: 'Accredited Courses',
+            value: String(courses.length),
+            trend: `${liveHostelAllocations.length} hostel beds`,
+            subtext: 'Curriculum & records',
+            isPositive: true,
+            icon: <BookOpen className="w-5 h-5 text-slate-400" />,
+          },
     ];
-  }, [timeframe, schoolProfile, activeStudentCount, collectedKobo, outstandingKobo, departments, receipts]);
+  }, [timeframe, schoolProfile, activeStudentCount, collectedKobo, outstandingKobo, departments, receipts, showFinancialPanels, candidates, courses, liveHostelAllocations]);
 
   const monthlyRevenue = useMemo(() => {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1438,7 +1464,298 @@ export const DashboardView: React.FC = () => {
   }
 
   /* ──────────────────────────────────────────────────────────────────────────
-   * 3. EXECUTIVE DASHBOARD (PROVOST, BURSAR, REG, EXAM, HOD, SADMIN)
+   * 3. HEAD OF DEPARTMENT (HOD) OVERVIEW — Strictly Department Scoped
+   * ────────────────────────────────────────────────────────────────────────── */
+  if (activeRole === 'HOD') {
+    const hodDeptCode = resolveHodDepartmentCode(currentPersona?.department, departments) || '';
+    const hodDept = departments.find((d) => String(d.code || '').toUpperCase() === hodDeptCode);
+    const deptCourses = filterCoursesByRole(courses, activeRole, currentPersona, departments);
+    const deptStudents = liveStudents.filter(
+      (s: any) => !hodDeptCode || String(s.departmentCode || '').toUpperCase() === hodDeptCode
+    );
+    const deptClinical = liveClinicalAllocations.filter(
+      (c: any) => !hodDeptCode || String(c.departmentCode || '').toUpperCase() === hodDeptCode
+    );
+    const wfByCode = new Map<string, string>(
+      liveCourseWorkflow.map((w: any) => [String(w.courseCode || w.id || '').toUpperCase(), String(w.status || 'DRAFT').toUpperCase()])
+    );
+    const submittedCount = deptCourses.filter((c) => wfByCode.get(String(c.code).toUpperCase()) === 'SUBMITTED').length;
+
+    return (
+      <div className="flex flex-col gap-6 font-sans">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+              Department Overview — {hodDept?.name || hodDeptCode || 'Academic Unit'}
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {schoolProfile?.activeSession || '2026/2027'} Academic Session &bull; {schoolProfile?.activeSemester || 'First Semester'} &bull; Scoped to {hodDeptCode || 'Assigned Department'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              className="bg-[#0F7640] hover:bg-[#093322]"
+              onClick={() => navigate('/academics')}
+            >
+              Review Scores &amp; Approvals
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate('/attendance')}
+            >
+              Department Attendance
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Department Students</span>
+            <div className="mt-3 text-2xl font-extrabold text-slate-900">{deptStudents.length}</div>
+            <p className="mt-1 text-xs text-slate-500">Enrolled in {hodDeptCode || 'Department'}</p>
+          </div>
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Department Courses</span>
+            <div className="mt-3 text-2xl font-extrabold text-[#0F7640]">{deptCourses.length}</div>
+            <p className="mt-1 text-xs text-slate-500">Curriculum modules</p>
+          </div>
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Awaiting HOD Sign-Off</span>
+            <div className="mt-3 text-2xl font-extrabold text-amber-600">{submittedCount}</div>
+            <p className="mt-1 text-xs text-slate-500">Submitted score sheets</p>
+          </div>
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Clinical Rotations</span>
+            <div className="mt-3 text-2xl font-extrabold text-slate-900">{deptClinical.length}</div>
+            <p className="mt-1 text-xs text-slate-500">Active trainees in department</p>
+          </div>
+        </div>
+
+        <Card className="p-0 overflow-hidden border border-slate-200 rounded-[4px]">
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Department Courses &amp; Result Approval Pipeline</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Lecturers, credit units, and current score ratification stages</p>
+            </div>
+            <Button size="sm" variant="secondary" onClick={() => navigate('/academics')}>
+              Open Academics
+            </Button>
+          </div>
+          <Table
+            columns={[
+              { key: 'code', header: 'Course Code', render: (c: any) => <span className="font-bold text-slate-900">{c.code}</span> },
+              { key: 'title', header: 'Course Title', render: (c: any) => <span className="text-slate-700">{c.title}</span> },
+              { key: 'level', header: 'Level', render: (c: any) => <Badge variant="neutral" size="sm">{c.level || '100 Level'}</Badge> },
+              { key: 'lecturer', header: 'Assigned Lecturer', render: (c: any) => <span className="text-slate-600">{c.lecturer || 'Unassigned'}</span> },
+              {
+                key: 'stage',
+                header: 'Result Stage',
+                render: (c: any) => {
+                  const st = wfByCode.get(String(c.code).toUpperCase()) || 'DRAFT';
+                  const variant = st === 'PUBLISHED' ? 'success' : st === 'SUBMITTED' ? 'warning' : 'neutral';
+                  return <Badge variant={variant} size="sm">{st}</Badge>;
+                },
+              },
+            ]}
+            data={deptCourses}
+            searchable={false}
+            keyExtractor={(c: any) => c.code}
+          />
+        </Card>
+      </div>
+    );
+  }
+
+  /* ──────────────────────────────────────────────────────────────────────────
+   * 4. EXAMINATIONS & RECORDS OFFICER (EXAM) OVERVIEW
+   * ────────────────────────────────────────────────────────────────────────── */
+  if (activeRole === 'EXAM') {
+    const wfByCode = new Map<string, string>(
+      liveCourseWorkflow.map((w: any) => [String(w.courseCode || w.id || '').toUpperCase(), String(w.status || 'DRAFT').toUpperCase()])
+    );
+    const pendingRatification = courses.filter((c) => ['SUBMITTED', 'HOD_APPROVED', 'DEAN_APPROVED'].includes(wfByCode.get(String(c.code).toUpperCase()) || 'DRAFT'));
+    const publishedCourses = courses.filter((c) => wfByCode.get(String(c.code).toUpperCase()) === 'PUBLISHED');
+    const barredCount = liveAttendanceRoster.filter((r: any) => {
+      const pct = Number(r.totalSessions) > 0 ? (Number(r.attendedSessions || 0) / Number(r.totalSessions)) * 100 : 100;
+      return pct < 75 && !r.waiverGranted;
+    }).length;
+
+    return (
+      <div className="flex flex-col gap-6 font-sans">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight">Examinations &amp; Records Overview</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {schoolProfile?.activeSession || '2026/2027'} Academic Session &bull; Result Ratification, Exam Attendance Clearance &amp; CBT Administration
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              className="bg-[#0F7640] hover:bg-[#093322]"
+              onClick={() => navigate('/academics/broadsheets')}
+            >
+              Open Broadsheets
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => navigate('/attendance/clearance')}>
+              Exam Clearance
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Accredited Courses</span>
+            <div className="mt-3 text-2xl font-extrabold text-slate-900">{courses.length}</div>
+            <p className="mt-1 text-xs text-slate-500">Across {departments.length} departments</p>
+          </div>
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Awaiting Ratification</span>
+            <div className="mt-3 text-2xl font-extrabold text-amber-600">{pendingRatification.length}</div>
+            <p className="mt-1 text-xs text-slate-500">Submitted for Senate / Exam review</p>
+          </div>
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Published Results</span>
+            <div className="mt-3 text-2xl font-extrabold text-[#13A348]">{publishedCourses.length}</div>
+            <p className="mt-1 text-xs text-slate-500">Released to student portals</p>
+          </div>
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Barred Under 75% Rule</span>
+            <div className="mt-3 text-2xl font-extrabold text-[#F83A20]">{barredCount}</div>
+            <p className="mt-1 text-xs text-slate-500">{liveLearningTests.length} active CBT assessments</p>
+          </div>
+        </div>
+
+        <Card className="p-0 overflow-hidden border border-slate-200 rounded-[4px]">
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">College-Wide Course Result Ratification Status</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Live grading workflow stage across every accredited course</p>
+            </div>
+            <Button size="sm" variant="secondary" onClick={() => navigate('/academics')}>
+              Manage Approvals
+            </Button>
+          </div>
+          <Table
+            columns={[
+              { key: 'code', header: 'Course Code', render: (c: any) => <span className="font-bold text-slate-900">{c.code}</span> },
+              { key: 'title', header: 'Course Title', render: (c: any) => <span className="text-slate-700">{c.title}</span> },
+              { key: 'departmentCode', header: 'Department', render: (c: any) => <Badge variant="neutral" size="sm">{c.departmentCode}</Badge> },
+              { key: 'lecturer', header: 'Course Lecturer', render: (c: any) => <span className="text-slate-600">{c.lecturer || 'Unassigned'}</span> },
+              {
+                key: 'stage',
+                header: 'Approval Stage',
+                render: (c: any) => {
+                  const st = wfByCode.get(String(c.code).toUpperCase()) || 'DRAFT';
+                  const variant = st === 'PUBLISHED' ? 'success' : st === 'DRAFT' ? 'neutral' : 'warning';
+                  return <Badge variant={variant} size="sm">{st}</Badge>;
+                },
+              },
+            ]}
+            data={courses}
+            searchable={false}
+            keyExtractor={(c: any) => c.code}
+          />
+        </Card>
+      </div>
+    );
+  }
+
+  /* ──────────────────────────────────────────────────────────────────────────
+   * 5. CLINICAL PRECEPTOR / SUPERVISOR (CLINSUP) OVERVIEW
+   * ────────────────────────────────────────────────────────────────────────── */
+  if (activeRole === 'CLINSUP') {
+    const completedLogbooks = liveClinicalAllocations.filter((a: any) => a.logbookStatus === 'COMPLETED').length;
+    const certifiedCount = liveClinicalAllocations.filter((a: any) => a.clearanceGenerated).length;
+
+    return (
+      <div className="flex flex-col gap-6 font-sans">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight">Clinical Preceptor Overview</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {schoolProfile?.activeSession || '2026/2027'} Session &bull; Partner Training Hospitals, Logbook Grading &amp; Preceptor Clearance
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              className="bg-[#0F7640] hover:bg-[#093322]"
+              onClick={() => navigate('/postings/logbooks')}
+            >
+              Grade Clinical Logbooks
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => navigate('/postings/clearance')}>
+              Final Clearance
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Partner Hospitals</span>
+            <div className="mt-3 text-2xl font-extrabold text-slate-900">{liveClinicalSites.length}</div>
+            <p className="mt-1 text-xs text-slate-500">Accredited clinical training facilities</p>
+          </div>
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Trainees on Rotation</span>
+            <div className="mt-3 text-2xl font-extrabold text-[#0F7640]">{liveClinicalAllocations.length}</div>
+            <p className="mt-1 text-xs text-slate-500">Active hospital placements</p>
+          </div>
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Logbooks Completed</span>
+            <div className="mt-3 text-2xl font-extrabold text-[#13A348]">{completedLogbooks}</div>
+            <p className="mt-1 text-xs text-slate-500">Signed off by preceptors</p>
+          </div>
+          <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Certified Clearances</span>
+            <div className="mt-3 text-2xl font-extrabold text-slate-900">{certifiedCount}</div>
+            <p className="mt-1 text-xs text-slate-500">Eligible for Council Boards</p>
+          </div>
+        </div>
+
+        <Card className="p-0 overflow-hidden border border-slate-200 rounded-[4px]">
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Active Hospital Placements &amp; Logbook Status</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Live clinical rotations requiring preceptor evaluation or sign-off</p>
+            </div>
+            <Button size="sm" variant="secondary" onClick={() => navigate('/postings')}>
+              Manage Postings
+            </Button>
+          </div>
+          <Table
+            columns={[
+              { key: 'matricNumber', header: 'Matric No.', render: (a: any) => <span className="font-bold text-[#0F7640]">{a.matricNumber}</span> },
+              { key: 'studentName', header: 'Trainee Name', render: (a: any) => <span className="font-semibold text-slate-900">{a.studentName}</span> },
+              { key: 'siteName', header: 'Hospital Site', render: (a: any) => <span className="text-slate-700">{a.siteName}</span> },
+              { key: 'clinicalUnit', header: 'Clinical Unit', render: (a: any) => <span className="text-slate-600">{a.clinicalUnit}</span> },
+              {
+                key: 'logbookStatus',
+                header: 'Logbook',
+                render: (a: any) => (
+                  <Badge variant={a.logbookStatus === 'COMPLETED' ? 'success' : 'warning'} size="sm">
+                    {a.logbookStatus || 'IN_PROGRESS'}
+                  </Badge>
+                ),
+              },
+            ]}
+            data={liveClinicalAllocations}
+            searchable={false}
+            keyExtractor={(a: any) => a.id || a.matricNumber}
+          />
+        </Card>
+      </div>
+    );
+  }
+
+  /* ──────────────────────────────────────────────────────────────────────────
+   * 6. EXECUTIVE DASHBOARD (PROVOST, BURSAR, REG, SADMIN)
    * ────────────────────────────────────────────────────────────────────────── */
   return (
     <div className="flex flex-col gap-6 font-sans">
@@ -1517,8 +1834,8 @@ export const DashboardView: React.FC = () => {
       </div>
 
       {/* Primary Analytics Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left (2/3): Revenue & Fee Collections Bar Chart */}
+      <div className={`grid grid-cols-1 ${showFinancialPanels ? 'lg:grid-cols-3' : ''} gap-6`}>
+        {showFinancialPanels && (
         <div className="lg:col-span-2 bg-white rounded-[4px] border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
@@ -1599,6 +1916,7 @@ export const DashboardView: React.FC = () => {
             </div>
           </div>
         </div>
+        )}
 
         {/* Right (1/3): Student Enrollment by Department */}
         <div className="bg-white rounded-[4px] border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
@@ -1645,9 +1963,9 @@ export const DashboardView: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom Grid: Recent School Payments & Pending Approvals */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left (2/3): Recent School Payments */}
+      {/* Bottom Grid: Recent School Payments (Finance Roles Only) & Pending Approvals */}
+      <div className={`grid grid-cols-1 ${showFinancialPanels ? 'lg:grid-cols-3' : ''} gap-6`}>
+        {showFinancialPanels && (
         <div className="lg:col-span-2 bg-white rounded-[4px] border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-5 border-b border-slate-100 flex items-center justify-between">
             <div>
@@ -1713,6 +2031,7 @@ export const DashboardView: React.FC = () => {
             keyExtractor={(p: any) => `${p.item}-${p.student}`}
           />
         </div>
+        )}
 
         {/* Right (1/3): Action Required Workflow Items (100% Live — Zero Fake Demo Tasks) */}
         <div className="bg-white rounded-[4px] border border-slate-200 p-5 shadow-sm flex flex-col justify-between">

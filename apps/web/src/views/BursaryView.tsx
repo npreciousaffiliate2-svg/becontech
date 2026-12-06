@@ -46,6 +46,7 @@ import { formatNaira, nairaToKobo, FeeCategory, PaymentMethod } from '@campusone
 import { exportToCsv, printInstitutionalDocument } from '../utils/documentExport.ts';
 import { PersonAvatar, pluralize } from '../components/common/PersonAvatar.tsx';
 import { sendSchoolTemplateEmail } from '../lib/schoolEmailClient.ts';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 
 /* ─── TYPES ─── */
 type BursaryTab = 'ledger' | 'receipts' | 'transfers' | 'structure' | 'debtors' | 'reconciliation';
@@ -149,8 +150,10 @@ export const BursaryView: React.FC = () => {
   const navigate = useNavigate();
   const { tab: routeTab } = useParams<{ tab: string }>();
 
-  // Role Scope Enforcer: Students & Sponsors only view their own records
-  const isStudent = session.activeRole === 'STU' || session.activeRole === 'SPON';
+  // Role Scope Enforcer: Students & Sponsors only view their own records; Finance roles manage ledgers
+  const activeBursaryRole = normalizeRoleCode(session.activeRole);
+  const isStudent = activeBursaryRole === 'STU' || activeBursaryRole === 'SPON';
+  const canManageBursary = ['SADMIN', 'PROVOST', 'BURSAR'].includes(activeBursaryRole);
   const userMatric = persona?.matricNumber || persona?.applicationNumber || 'CHE/2026/0014';
 
   // Tab synchronization
@@ -1687,6 +1690,17 @@ export const BursaryView: React.FC = () => {
       setReviewingTransferId(null);
     }
   };
+
+  if (!isStudent && !canManageBursary) {
+    return (
+      <Card className="p-6 text-center max-w-lg mx-auto my-10 border border-slate-200 rounded-[4px]">
+        <h2 className="text-base font-bold text-slate-900">Bursary Ledger Restricted</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          School fee ledgers, receipts, and payment reconciliations are restricted to Bursary and Executive Management roles.
+        </p>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">

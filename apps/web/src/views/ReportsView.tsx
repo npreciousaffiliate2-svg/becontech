@@ -35,6 +35,8 @@ import {
 } from 'lucide-react';
 import { formatNaira } from '@campusone/contracts';
 import { escapeHtml, exportToCsv, printInstitutionalDocument } from '../utils/documentExport.ts';
+import { resolveHodDepartmentCode } from '../lib/courseScope.ts';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 
 /* ─── TYPE DEFINITIONS ─── */
 export type AccreditationStatus = 'FULL_ACCREDITATION' | 'INTERIM_ACCREDITATION' | 'RENEWAL_DUE';
@@ -80,8 +82,35 @@ export interface StandardReportItem {
 export const ReportsView: React.FC = () => {
   const { tab } = useParams<{ tab?: string }>();
   const navigate = useNavigate();
-  const { isDense, recordAudit, schoolProfile, departments } = useApp();
+  const { isDense, recordAudit, schoolProfile, departments, session, persona } = useApp();
   const { showToast } = useToast();
+
+  const activeRole = normalizeRoleCode(session?.activeRole || 'PROVOST');
+  const hodDeptCode = activeRole === 'HOD' ? (resolveHodDepartmentCode(persona?.department, departments) || '') : '';
+
+  const allowedReportCategories = useMemo<StandardReportItem['domainCategory'][]>(() => {
+    if (activeRole === 'BURSAR') return ['Financial', 'Hostels'];
+    if (activeRole === 'EXAM') return ['Regulatory', 'Academic'];
+    if (activeRole === 'HOD') return ['Academic', 'Clinical'];
+    if (activeRole === 'REG') return ['Regulatory', 'Academic', 'Clinical', 'Hostels'];
+    return ['Academic', 'Financial', 'Regulatory', 'Clinical', 'Human Resources', 'Hostels'];
+  }, [activeRole]);
+
+  const allowedBuilderDomains = useMemo<{ value: string; label: string }[]>(() => {
+    const all = [
+      { value: 'STUDENTS', label: 'Student Enrolment & Profiles' },
+      { value: 'BURSARY', label: 'Bursary Fee Ledgers & Payments' },
+      { value: 'ACADEMICS', label: 'Academic Broadsheets & Grades' },
+      { value: 'CLINICAL', label: 'Hospital Rotation Logbooks' },
+      { value: 'STAFF', label: 'Staff Personnel & Payroll' },
+      { value: 'HOSTELS', label: 'Hostel Bed Space Custody' },
+    ];
+    if (activeRole === 'BURSAR') return all.filter((d) => ['BURSARY', 'HOSTELS'].includes(d.value));
+    if (activeRole === 'EXAM') return all.filter((d) => ['STUDENTS', 'ACADEMICS'].includes(d.value));
+    if (activeRole === 'HOD') return all.filter((d) => ['STUDENTS', 'ACADEMICS', 'CLINICAL'].includes(d.value));
+    if (activeRole === 'REG') return all.filter((d) => ['STUDENTS', 'ACADEMICS', 'CLINICAL', 'HOSTELS'].includes(d.value));
+    return all;
+  }, [activeRole]);
 
   /* ─── TAB ROUTING STATE ─── */
   const validTabs = ['accreditation', 'rosters', 'repository', 'builder'];
@@ -119,63 +148,73 @@ export const ReportsView: React.FC = () => {
   const [hostelAllocations] = useSharedRecords<any>('hostels.allocations', []);
   const [bursaryPayments] = useSharedRecords<any>('bursary.payments', []);
 
+  const effectiveBuilderDomain = allowedBuilderDomains.some((d) => d.value === builderDomain)
+    ? builderDomain
+    : allowedBuilderDomains[0]?.value || 'STUDENTS';
+  const effectiveBuilderDept = hodDeptCode || builderDept;
+
   const liveCustomRecordCount = useMemo(() => {
-    const deptFilter = builderDept;
+    const deptFilter = effectiveBuilderDept;
     const matchDept = (item: any) =>
       deptFilter === 'ALL' ||
       String(item?.departmentCode || item?.department || '').toUpperCase().includes(deptFilter.toUpperCase());
-    if (builderDomain === 'STUDENTS') return (sisStudents || []).filter(matchDept).length;
-    if (builderDomain === 'STAFF') return (hrStaffMembers || []).filter(matchDept).length;
-    if (builderDomain === 'FINANCE' || builderDomain === 'BURSARY') return (bursaryPayments || []).length;
-    if (builderDomain === 'CLINICAL') return (clinicalAllocations || []).filter(matchDept).length;
-    if (builderDomain === 'HOSTELS') return (hostelAllocations || []).length;
+    if (effectiveBuilderDomain === 'STUDENTS' || effectiveBuilderDomain === 'ACADEMICS') return (sisStudents || []).filter(matchDept).length;
+    if (effectiveBuilderDomain === 'STAFF') return (hrStaffMembers || []).filter(matchDept).length;
+    if (effectiveBuilderDomain === 'FINANCE' || effectiveBuilderDomain === 'BURSARY') return (bursaryPayments || []).length;
+    if (effectiveBuilderDomain === 'CLINICAL') return (clinicalAllocations || []).filter(matchDept).length;
+    if (effectiveBuilderDomain === 'HOSTELS') return (hostelAllocations || []).length;
     return (sisStudents || []).filter(matchDept).length;
-  }, [builderDomain, builderDept, sisStudents, hrStaffMembers, bursaryPayments, clinicalAllocations, hostelAllocations]);
+  }, [effectiveBuilderDomain, effectiveBuilderDept, sisStudents, hrStaffMembers, bursaryPayments, clinicalAllocations, hostelAllocations]);
 
   const accreditations: CouncilAccreditationItem[] = useMemo(() => {
     if (savedAccreditations.length > 0) return savedAccreditations;
     const validCouncils = new Set(['NBTE', 'CHPRBN', 'MLSCN', 'PCN', 'HRORBN', 'EHORECON']);
-    return (registryProgrammes || []).map((p: any, idx: number) => {
-      const rawCouncil = String(p.regulatoryBody || 'NBTE').toUpperCase();
-      const councilCode = (validCouncils.has(rawCouncil) ? rawCouncil : 'NBTE') as CouncilAccreditationItem['councilCode'];
-      const status: AccreditationStatus =
-        p.status === 'Provisional' || p.status === 'Interim / Pending'
-          ? 'INTERIM_ACCREDITATION'
-          : 'FULL_ACCREDITATION';
-      return {
-        id: p.id || `acc-${idx + 1}`,
-        councilCode,
-        councilName: p.regulatoryBody || 'Institutional Academic Board',
-        programmesCovered: p.name || 'Programme',
-        status,
-        inspectionScore: 100,
-        accreditedDate: '—',
-        expiryDate: '—',
-        statutoryQuota: Number(p.boardQuota || 100),
-        approvedLabs: [],
-        chiefInspector: 'Academic Registry',
-      };
-    });
-  }, [savedAccreditations, registryProgrammes]);
+    return (registryProgrammes || [])
+      .filter((p: any) => !hodDeptCode || String(p.departmentCode || '').toUpperCase() === hodDeptCode)
+      .map((p: any, idx: number) => {
+        const rawCouncil = String(p.regulatoryBody || 'NBTE').toUpperCase();
+        const councilCode = (validCouncils.has(rawCouncil) ? rawCouncil : 'NBTE') as CouncilAccreditationItem['councilCode'];
+        const status: AccreditationStatus =
+          p.status === 'Provisional' || p.status === 'Interim / Pending'
+            ? 'INTERIM_ACCREDITATION'
+            : 'FULL_ACCREDITATION';
+        return {
+          id: p.id || `acc-${idx + 1}`,
+          councilCode,
+          councilName: p.regulatoryBody || 'Institutional Academic Board',
+          programmesCovered: p.name || 'Programme',
+          status,
+          inspectionScore: 100,
+          accreditedDate: '—',
+          expiryDate: '—',
+          statutoryQuota: Number(p.boardQuota || 100),
+          approvedLabs: [],
+          chiefInspector: 'Academic Registry',
+        };
+      });
+  }, [savedAccreditations, registryProgrammes, hodDeptCode]);
 
   /* ─── DATA: CANDIDATE NOMINAL ROSTER (ONE BRAIN — DERIVED FROM SIS STUDENTS) ─── */
   const [savedRosterCandidates] = useSharedRecords<CandidateRosterItem>('reports.rosters', []);
   const rosterCandidates: CandidateRosterItem[] = useMemo(() => {
-    if (savedRosterCandidates.length > 0) return savedRosterCandidates;
-    return (sisStudents || []).map((s: any, idx: number) => ({
-      id: s.id || `cnd-${idx + 1}`,
-      matricNo: s.matricNumber || s.id || '—',
-      fullName: s.fullName || s.name || 'Student',
-      departmentCode: (s.departmentCode || 'CHE') as CandidateRosterItem['departmentCode'],
-      departmentName: s.programme || s.departmentName || 'General',
-      level: s.level || '100L',
-      cgpa: s.cgpa ? String(s.cgpa) : '0.00',
-      feeClearanceStatus: ['PAID', 'CLEARED'].includes(String(s.feesStatus || s.feeStatus || '').toUpperCase()) ? 'CLEARED' : 'PENDING',
-      logbookStatus: ['CLEARED', 'VERIFIED'].includes(String(s.clinicalClearance || '').toUpperCase()) ? 'VERIFIED' : 'PENDING',
-      councilIndexNo: s.councilIndexNo || 'Pending',
-      boardEligibility: ['PAID', 'CLEARED'].includes(String(s.feesStatus || s.feeStatus || '').toUpperCase()) ? 'QUALIFIED' : 'BARRED',
-    }));
-  }, [savedRosterCandidates, sisStudents]);
+    const raw = savedRosterCandidates.length > 0
+      ? savedRosterCandidates
+      : (sisStudents || []).map((s: any, idx: number) => ({
+          id: s.id || `cnd-${idx + 1}`,
+          matricNo: s.matricNumber || s.id || '—',
+          fullName: s.fullName || s.name || 'Student',
+          departmentCode: (s.departmentCode || 'CHE') as CandidateRosterItem['departmentCode'],
+          departmentName: s.programme || s.departmentName || 'General',
+          level: s.level || '100L',
+          cgpa: s.cgpa ? String(s.cgpa) : '0.00',
+          feeClearanceStatus: (['PAID', 'CLEARED'].includes(String(s.feesStatus || s.feeStatus || '').toUpperCase()) ? 'CLEARED' : 'PENDING') as 'CLEARED' | 'PENDING',
+          logbookStatus: (['CLEARED', 'VERIFIED'].includes(String(s.clinicalClearance || '').toUpperCase()) ? 'VERIFIED' : 'PENDING') as 'VERIFIED' | 'PENDING',
+          councilIndexNo: s.councilIndexNo || 'Pending',
+          boardEligibility: (['PAID', 'CLEARED'].includes(String(s.feesStatus || s.feeStatus || '').toUpperCase()) ? 'QUALIFIED' : 'BARRED') as 'QUALIFIED' | 'BARRED',
+        }));
+    if (!hodDeptCode) return raw;
+    return raw.filter((item) => String(item.departmentCode || '').toUpperCase() === hodDeptCode);
+  }, [savedRosterCandidates, sisStudents, hodDeptCode]);
 
   /* ─── DATA: STANDARD REPORTS REPOSITORY (LIVE RECORD COUNTS) ─── */
   const [savedStandardReports] = useSharedRecords<StandardReportItem>('reports.standard', []);
@@ -267,6 +306,7 @@ export const ReportsView: React.FC = () => {
   });
 
   const filteredReports = standardReports.filter((r) => {
+    if (!allowedReportCategories.includes(r.domainCategory)) return false;
     if (reportDomainFilter !== 'ALL' && r.domainCategory !== reportDomainFilter) return false;
     if (reportSearch.trim()) {
       const q = reportSearch.toLowerCase();
@@ -750,16 +790,18 @@ export const ReportsView: React.FC = () => {
             onSearchChange={setRosterSearch}
             searchPlaceholder="Search matric no, candidate name, or index no..."
             toolbarFilters={
-              <div className="w-52">
-                <Select
-                  value={rosterDeptFilter}
-                  onChange={(val) => setRosterDeptFilter(val)}
-                  options={[
-                    { value: 'ALL', label: 'All Departments' },
-                    ...departments.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
-                  ]}
-                />
-              </div>
+              !hodDeptCode ? (
+                <div className="w-52">
+                  <Select
+                    value={rosterDeptFilter}
+                    onChange={(val) => setRosterDeptFilter(val)}
+                    options={[
+                      { value: 'ALL', label: 'All Departments' },
+                      ...departments.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
+                    ]}
+                  />
+                </div>
+              ) : null
             }
           />
         </Card>
@@ -782,13 +824,15 @@ export const ReportsView: React.FC = () => {
                   value={reportDomainFilter}
                   onChange={(val) => setReportDomainFilter(val)}
                   options={[
-                    { value: 'ALL', label: 'All Domains' },
-                    { value: 'Academic', label: 'Academic & Broadsheets' },
-                    { value: 'Financial', label: 'Bursary & Payments' },
-                    { value: 'Regulatory', label: 'Regulatory Councils' },
-                    { value: 'Clinical', label: 'Clinical Postings' },
-                    { value: 'Human Resources', label: 'Staff & Payroll' },
-                    { value: 'Hostels', label: 'Hostels & Accommodations' },
+                    { value: 'ALL', label: 'All Permitted Domains' },
+                    ...[
+                      { value: 'Academic', label: 'Academic & Broadsheets' },
+                      { value: 'Financial', label: 'Bursary & Payments' },
+                      { value: 'Regulatory', label: 'Regulatory Councils' },
+                      { value: 'Clinical', label: 'Clinical Postings' },
+                      { value: 'Human Resources', label: 'Staff & Payroll' },
+                      { value: 'Hostels', label: 'Hostels & Accommodations' },
+                    ].filter((o) => allowedReportCategories.includes(o.value as StandardReportItem['domainCategory'])),
                   ]}
                 />
               </div>
@@ -812,16 +856,9 @@ export const ReportsView: React.FC = () => {
                 <div className="space-y-1.5">
                   <label className="font-bold text-slate-900 block">Data Domain:</label>
                   <Select
-                    value={builderDomain}
+                    value={effectiveBuilderDomain}
                     onChange={(v) => setBuilderDomain(v)}
-                    options={[
-                      { value: 'STUDENTS', label: 'Student Enrolment & Profiles' },
-                      { value: 'BURSARY', label: 'Bursary Fee Ledgers & Payments' },
-                      { value: 'ACADEMICS', label: 'Academic Broadsheets & Grades' },
-                      { value: 'CLINICAL', label: 'Hospital Rotation Logbooks' },
-                      { value: 'STAFF', label: 'Staff Personnel & Payroll' },
-                      { value: 'HOSTELS', label: 'Hostel Bed Space Custody' },
-                    ]}
+                    options={allowedBuilderDomains}
                   />
                 </div>
 
@@ -841,16 +878,18 @@ export const ReportsView: React.FC = () => {
                 <div className="space-y-1.5">
                   <label className="font-bold text-slate-900 block">Department Filter:</label>
                   <Select
-                    value={builderDept}
-                    onChange={(v) => setBuilderDept(v)}
-                    options={[
-                      { value: 'ALL', label: 'All Departments' },
-                      { value: 'CHE', label: 'Community Health' },
-                      { value: 'MLT', label: 'Medical Laboratory' },
-                      { value: 'PHT', label: 'Pharmacy Tech' },
-                      { value: 'HIM', label: 'Health Information' },
-                      { value: 'EHT', label: 'Environmental Health' },
-                    ]}
+                    value={effectiveBuilderDept}
+                    onChange={(v) => { if (!hodDeptCode) setBuilderDept(v); }}
+                    options={
+                      hodDeptCode
+                        ? departments
+                            .filter((d) => String(d.code || '').toUpperCase() === hodDeptCode)
+                            .map((d) => ({ value: d.code, label: `${d.name} (${d.code})` }))
+                        : [
+                            { value: 'ALL', label: 'All Departments' },
+                            ...departments.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
+                          ]
+                    }
                   />
                 </div>
 

@@ -40,6 +40,7 @@ import {
 import { formatNaira } from '@campusone/contracts';
 import { exportToCsv, printInstitutionalDocument } from '../utils/documentExport.ts';
 import { PersonAvatar, pluralize } from '../components/common/PersonAvatar.tsx';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 
 /* ─── TYPE DEFINITIONS ─── */
 export type HostelGender = 'FEMALE' | 'MALE';
@@ -135,16 +136,18 @@ export interface MaintenanceTicket {
 export const HostelsView: React.FC = () => {
   const { tab } = useParams<{ tab?: string }>();
   const navigate = useNavigate();
-  const { isDense, recordAudit, session, schoolProfile } = useApp();
+  const { isDense, recordAudit, session, persona, schoolProfile } = useApp();
   const { showToast } = useToast();
 
-  const currentPersona = PERSONA_PROFILES[session?.activeRole || 'PROVOST'] || PERSONA_PROFILES.STU;
-  const isStudent = session?.activeRole === 'STU' || session?.activeRole === 'SPON';
+  const activeRole = normalizeRoleCode(session?.activeRole || 'PROVOST');
+  const currentPersona = persona || PERSONA_PROFILES[activeRole] || PERSONA_PROFILES.STU;
+  const isStudent = activeRole === 'STU' || activeRole === 'SPON';
+  const canManageHostels = ['SADMIN', 'PROVOST', 'REG', 'BURSAR'].includes(activeRole);
   const studentMatric = currentPersona.matricNumber || 'CHE/2026/0014';
 
   /* ─── TAB ROUTING STATE ─── */
   const validTabs = isStudent
-    ? ['allocations', 'inventory', 'maintenance']
+    ? ['allocations', 'maintenance']
     : ['inventory', 'allocations', 'checkin', 'maintenance'];
   const activeTab = tab && validTabs.includes(tab) ? tab : (isStudent ? 'allocations' : 'inventory');
 
@@ -759,6 +762,11 @@ export const HostelsView: React.FC = () => {
   });
 
   const filteredMaintenance = maintenanceTickets.filter((m) => {
+    if (isStudent) {
+      const ownName = String(currentPersona.fullName || '').toLowerCase();
+      const rep = String(m.reportedBy || '').toLowerCase();
+      if (!(rep === ownName || rep.includes(studentMatric.toLowerCase()))) return false;
+    }
     if (maintenanceSearch.trim()) {
       const q = maintenanceSearch.toLowerCase();
       const matchNum = m.ticketNumber.toLowerCase().includes(q);
@@ -1340,7 +1348,7 @@ export const HostelsView: React.FC = () => {
           >
             Report Defect
           </Button>
-          {!isStudent && (
+          {canManageHostels && (
             <Button
               onClick={() => setIsAllocateModalOpen(true)}
               leftIcon={<Plus className="w-4 h-4" />}
@@ -1352,8 +1360,42 @@ export const HostelsView: React.FC = () => {
         </div>
       </div>
 
-      {/* ─── TOP STAT CARDS (100% LIVE COMPUTED FROM ROOMS, ALLOCATIONS & TICKETS) ─── */}
+      {/* ─── TOP STAT CARDS (100% LIVE COMPUTED & ROLE-SCOPED) ─── */}
       {(() => {
+        if (isStudent) {
+          const ownAlloc = filteredAllocations[0];
+          const ownOpenRepairs = filteredMaintenance.filter((t) => t.status !== 'RESOLVED').length;
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Assigned Hall &amp; Room</span>
+                <div className="mt-3 text-xl font-bold text-slate-900 font-sans tracking-tight truncate">
+                  {ownAlloc ? `${ownAlloc.roomCode} (${ownAlloc.bedSlot})` : 'Not Allocated'}
+                </div>
+                <p className="mt-1 text-xs text-slate-500 truncate">{ownAlloc?.blockName || 'No active residence hall'}</p>
+              </Card>
+              <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Allocation Status</span>
+                <div className="mt-3 text-xl font-bold text-[#0F7640] font-sans tracking-tight">
+                  {ownAlloc ? ownAlloc.status : 'UNASSIGNED'}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">{ownAlloc?.allocationRef || 'Apply via Bursary/Registry'}</p>
+              </Card>
+              <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Hostel Fee Clearance</span>
+                <div className="mt-3 text-xl font-bold text-[#13A348] font-sans tracking-tight">
+                  {ownAlloc ? ownAlloc.bursaryClearance : 'PENDING'}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">Key Tag: {ownAlloc?.keyTag || 'Pending'}</p>
+              </Card>
+              <Card className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] shadow-sm">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">My Open Repairs</span>
+                <div className="mt-3 text-xl font-bold text-slate-900 font-sans tracking-tight">{ownOpenRepairs}</div>
+                <p className="mt-1 text-xs text-slate-500">Submitted facility tickets</p>
+              </Card>
+            </div>
+          );
+        }
         const totalBeds = rooms.reduce((sum, r) => sum + (Number(r.capacity) || 0), 0);
         const uniqueHalls = new Set(rooms.map((r) => r.blockName).filter(Boolean)).size;
         const allocatedBeds = allocations.length;
@@ -1451,7 +1493,6 @@ export const HostelsView: React.FC = () => {
           isStudent
             ? [
                 { id: 'allocations', label: 'My Bed Space Pass' },
-                { id: 'inventory', label: 'My Room Details' },
                 { id: 'maintenance', label: 'Maintenance & Repairs' },
               ]
             : [
