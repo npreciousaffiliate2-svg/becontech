@@ -104,6 +104,16 @@ export const StudentsView: React.FC = () => {
   const isHod = session.activeRole === 'HOD';
   const canEnrollStudents = ['SADMIN', 'PROVOST', 'REG'].includes(String(session.activeRole || ''));
   const hodDeptCode = isHod ? resolveHodDepartmentCode(persona?.department, departments || []) : null;
+
+  const hasPaidIdCardFee = (stu?: Student | null) => {
+    if (!stu) return false;
+    return receipts.some(
+      (r) =>
+        r.category === 'student_id_card' &&
+        (r.matricNumber === stu.matricNumber ||
+          r.studentName?.toLowerCase() === stu.fullName?.toLowerCase())
+    );
+  };
   const isHealthCollege = schoolProfile?.institutionType === 'HEALTH_COLLEGE';
   const studentMatric = persona?.matricNumber || 'CHE/2026/0014';
   const { showToast } = useToast();
@@ -1090,7 +1100,7 @@ export const StudentsView: React.FC = () => {
                 </>
               )}
             </>
-          ) : (
+          ) : hasPaidIdCardFee(scopedStudents[0] || students[0]) ? (
             <Button
               size="sm"
               variant="secondary"
@@ -1100,6 +1110,15 @@ export const StudentsView: React.FC = () => {
               }}
             >
               Print My ID Card
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="primary"
+              className="bg-[#0F7640] hover:bg-[#093322]"
+              onClick={() => navigate('/bursary?pay=student_id_card')}
+            >
+              Pay ID Card Fee
             </Button>
           )}
         </div>
@@ -1703,25 +1722,26 @@ export const StudentsView: React.FC = () => {
                           </Badge>
                         </div>
                         <div className="flex items-center gap-2">
-                          {isStudent && !idFeePaid && (
+                          {isStudent && !idFeePaid ? (
                             <Button
                               size="sm"
                               variant="primary"
                               className="w-full bg-[#0F7640] hover:bg-[#093322]"
                               onClick={() => navigate('/bursary?pay=student_id_card')}
                             >
-                              Pay ID Card Fee
+                              Pay ID Card Fee to Unlock Print
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="w-full"
+                              leftIcon={<Printer className="w-3.5 h-3.5" />}
+                              onClick={() => setSelectedIdCard(s)}
+                            >
+                              Preview &amp; Print Duplex Card
                             </Button>
                           )}
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className="w-full"
-                            leftIcon={<Printer className="w-3.5 h-3.5" />}
-                            onClick={() => setSelectedIdCard(s)}
-                          >
-                            Preview &amp; Print Duplex Card
-                          </Button>
                         </div>
                       </div>
                     );
@@ -2348,30 +2368,43 @@ export const StudentsView: React.FC = () => {
         size="lg"
         footer={
           <div className="flex items-center justify-end gap-2 w-full">
-            <Button
-              size="sm"
-              leftIcon={<Printer className="w-3.5 h-3.5" />}
-              onClick={() => {
-                if (selectedIdCard) {
-                  printStudentIdCards(
-                    [
-                      {
-                        ...selectedIdCard,
-                        avatarUrl: resolveAvatarUrl({
-                          avatarUrl: selectedIdCard.avatarUrl,
-                          email: selectedIdCard.email,
-                          matricNumber: selectedIdCard.matricNumber,
-                          name: selectedIdCard.fullName,
-                        }),
-                      },
-                    ],
-                    schoolProfile
-                  );
-                }
-              }}
-            >
-              Print Front &amp; Back Plastic Card
-            </Button>
+            {isStudent && !hasPaidIdCardFee(selectedIdCard) ? (
+              <Button
+                size="sm"
+                className="bg-[#0F7640] hover:bg-[#093322]"
+                onClick={() => {
+                  setSelectedIdCard(null);
+                  navigate('/bursary?pay=student_id_card');
+                }}
+              >
+                Pay ID Card Fee to Unlock Print
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                leftIcon={<Printer className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  if (selectedIdCard) {
+                    printStudentIdCards(
+                      [
+                        {
+                          ...selectedIdCard,
+                          avatarUrl: resolveAvatarUrl({
+                            avatarUrl: selectedIdCard.avatarUrl,
+                            email: selectedIdCard.email,
+                            matricNumber: selectedIdCard.matricNumber,
+                            name: selectedIdCard.fullName,
+                          }),
+                        },
+                      ],
+                      schoolProfile
+                    );
+                  }
+                }}
+              >
+                Print Front &amp; Back Plastic Card
+              </Button>
+            )}
             <Button size="sm" variant="ghost" onClick={() => setSelectedIdCard(null)}>
               Close
             </Button>
