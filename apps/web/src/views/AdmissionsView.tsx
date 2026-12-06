@@ -48,6 +48,7 @@ import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/commo
 import { StateLgaSelect } from '../components/common/StateLgaSelect.tsx';
 import { UseOneIDLookup, UseOneIDButton } from '../components/ui/index.ts';
 import { EntranceExamCbtTab } from '../components/admissions/EntranceExamCbtTab.tsx';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 import {
   NIGERIAN_STATES,
   OLEVEL_EXAM_BODIES,
@@ -84,7 +85,11 @@ export const AdmissionsView: React.FC = () => {
     institutionProfile,
     activeCollegeId,
     departments,
+    session,
   } = useApp();
+
+  const activeAdmissionsRole = normalizeRoleCode(session?.activeRole || 'PROVOST');
+  const canManageAdmissions = ['SADMIN', 'PROVOST', 'REG'].includes(activeAdmissionsRole);
 
   const { tenantDepartments, tenantProgrammes } = React.useMemo(() => {
     const activeDepts = (departments || []).filter((d) => !d.isArchived);
@@ -642,15 +647,17 @@ export const AdmissionsView: React.FC = () => {
           >
             View
           </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            leftIcon={<Edit2 className="w-3 h-3" />}
-            onClick={() => handleOpenEditCandidate(c)}
-          >
-            Edit
-          </Button>
-          {c.status === 'SCREENED' && (
+          {canManageAdmissions && (
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<Edit2 className="w-3 h-3" />}
+              onClick={() => handleOpenEditCandidate(c)}
+            >
+              Edit
+            </Button>
+          )}
+          {canManageAdmissions && c.status === 'SCREENED' && (
             <Button size="sm" onClick={() => handleAdmitCandidate(c.id)}>
               Admit
             </Button>
@@ -665,18 +672,20 @@ export const AdmissionsView: React.FC = () => {
               Letter
             </Button>
           )}
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-red-600 hover:bg-red-50"
-            onClick={() => {
-              setDeleteCandidateTarget(c);
-              setIsDeleteCandidateOpen(true);
-            }}
-            title="Delete Application"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </Button>
+          {canManageAdmissions && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-red-600 hover:bg-red-50"
+              onClick={() => {
+                setDeleteCandidateTarget(c);
+                setIsDeleteCandidateOpen(true);
+              }}
+              title="Delete Application"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </Button>
+          )}
         </div>
       ),
     },
@@ -709,13 +718,15 @@ export const AdmissionsView: React.FC = () => {
           >
             Batch Screening
           </Button>
-          <Button
-            size="sm"
-            leftIcon={<Plus className="w-3.5 h-3.5" />}
-            onClick={() => setIsNewAppOpen(true)}
-          >
-            New Application
-          </Button>
+          {canManageAdmissions && (
+            <Button
+              size="sm"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => setIsNewAppOpen(true)}
+            >
+              New Application
+            </Button>
+          )}
         </div>
       </div>
 
@@ -1347,7 +1358,7 @@ export const AdmissionsView: React.FC = () => {
               Statutory Board: {selectedCandidate?.regulatoryBody}
             </span>
             <div className="flex items-center gap-2">
-              {selectedCandidate?.status === 'SCREENED' && (
+              {canManageAdmissions && selectedCandidate?.status === 'SCREENED' && (
                 <Button
                   size="sm"
                   onClick={() => {

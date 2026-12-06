@@ -49,6 +49,7 @@ import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/commo
 import { StateLgaSelect } from '../components/common/StateLgaSelect.tsx';
 import { supabase } from '../lib/supabase.ts';
 import { callManageSchoolUsers } from '../lib/adminUsersApi.ts';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 
 /* ─── TYPES ─── */
 type StaffTab = 'directory' | 'payroll' | 'leave' | 'licensing';
@@ -127,10 +128,17 @@ export const StaffView: React.FC = () => {
   const navigate = useNavigate();
   const { tab: routeTab } = useParams<{ tab: string }>();
 
+  const activeStaffRole = normalizeRoleCode(session?.activeRole || 'PROVOST');
+  const canAccessPayroll = ['SADMIN', 'PROVOST', 'BURSAR'].includes(activeStaffRole);
+  const canManageStaffDirectory = ['SADMIN', 'PROVOST', 'REG'].includes(activeStaffRole);
+
   // Tab synchronization
   const resolveTab = (tabStr?: string | null): StaffTab => {
     if (!tabStr) return 'directory';
-    if (['directory', 'payroll', 'leave', 'licensing'].includes(tabStr)) {
+    const allowed: StaffTab[] = canAccessPayroll
+      ? ['directory', 'payroll', 'leave', 'licensing']
+      : ['directory', 'leave', 'licensing'];
+    if (allowed.includes(tabStr as StaffTab)) {
       return tabStr as StaffTab;
     }
     return 'directory';
@@ -1091,7 +1099,7 @@ export const StaffView: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {activeTab === 'directory' && (
+          {activeTab === 'directory' && canManageStaffDirectory && (
             <Button
               size="sm"
               onClick={() => setIsAddStaffModalOpen(true)}
@@ -1101,7 +1109,7 @@ export const StaffView: React.FC = () => {
               Add New Staff
             </Button>
           )}
-          {activeTab === 'payroll' && !isPayrollLocked && (
+          {activeTab === 'payroll' && canAccessPayroll && !isPayrollLocked && (
             <Button
               size="sm"
               onClick={handleLockPayroll}
@@ -1111,7 +1119,7 @@ export const StaffView: React.FC = () => {
               Lock & Authorize Payroll Run
             </Button>
           )}
-          {activeTab === 'payroll' && isPayrollLocked && (
+          {activeTab === 'payroll' && canAccessPayroll && isPayrollLocked && (
             <Badge variant="success" size="md">
               <Check className="w-3.5 h-3.5 inline mr-1" /> November Payroll Frozen & Audited
             </Badge>
@@ -1164,24 +1172,26 @@ export const StaffView: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] flex flex-col justify-between h-full min-w-0">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
-              Monthly Payroll
-            </span>
-            <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center shrink-0">
-              <DollarSign className="w-4 h-4" />
+        {canAccessPayroll && (
+          <div className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] flex flex-col justify-between h-full min-w-0">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">
+                Monthly Payroll
+              </span>
+              <div className="w-8 h-8 rounded-[4px] bg-emerald-50 text-[#0F7640] flex items-center justify-center shrink-0">
+                <DollarSign className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{formatNaira(totalNetKobo)}</div>
+              <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
+                <span className="text-[#13A348] font-semibold">Net Payout</span>
+                <span className="text-slate-300">•</span>
+                <span className="text-[11px] text-slate-400">PAYE: {formatNaira(totalPayeKobo)}</span>
+              </div>
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{formatNaira(totalNetKobo)}</div>
-            <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[#13A348] font-semibold">Net Payout</span>
-              <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-400">PAYE: {formatNaira(totalPayeKobo)}</span>
-            </div>
-          </div>
-        </div>
+        )}
 
         <div className="p-4 sm:p-5 bg-white border border-slate-200/90 rounded-[4px] flex flex-col justify-between h-full min-w-0">
           <div className="flex items-center justify-between">
@@ -1228,7 +1238,7 @@ export const StaffView: React.FC = () => {
       <Tabs
         tabs={[
           { id: 'directory', label: 'Staff Directory' },
-          { id: 'payroll', label: 'Monthly Salaries' },
+          ...(canAccessPayroll ? [{ id: 'payroll', label: 'Monthly Salaries' }] : []),
           { id: 'leave', label: 'Staff Leaves' },
           { id: 'licensing', label: 'Licensing Audits' },
         ]}

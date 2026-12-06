@@ -110,6 +110,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const isStudent = session.activeRole === 'STU' || session.activeRole === 'SPON';
+  const canSeeFinance = ['SADMIN', 'PROVOST', 'BURSAR'].includes(String(session.activeRole || ''));
 
   const navGroups: NavGroup[] = [
     {
@@ -122,7 +123,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           icon: <BarChart3 size={19} />,
           subItems: [
             { name: 'Enrollment & Growth', path: '/analytics' },
-            { name: 'Fee Recovery', path: '/analytics/fees' },
+            ...(canSeeFinance ? [{ name: 'Fee Recovery', path: '/analytics/fees' }] : []),
             { name: 'Academic Pass Rates', path: '/analytics/academic' },
             { name: 'Clinical Compliance', path: '/analytics/clinical' },
           ],
@@ -301,7 +302,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           icon: <Briefcase size={19} />,
           subItems: [
             { name: 'Staff Directory', path: '/staff/directory' },
-            { name: 'Monthly Salaries', path: '/staff/payroll' },
+            ...(canSeeFinance ? [{ name: 'Monthly Salaries', path: '/staff/payroll' }] : []),
             { name: 'Staff Leaves', path: '/staff/leave' },
             { name: 'Licensing Audits', path: '/staff/licensing' },
           ],
@@ -313,7 +314,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           subItems: isStudent
             ? [
                 { name: 'My Bed Space Pass', path: '/hostels/allocations' },
-                { name: 'Check-In Clearance', path: '/hostels/checkin' },
+                { name: 'Maintenance & Repairs', path: '/hostels/maintenance' },
               ]
             : [
                 { name: 'Room Inventory', path: '/hostels/inventory' },

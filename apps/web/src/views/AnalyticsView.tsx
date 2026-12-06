@@ -32,6 +32,7 @@ import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
 import { formatNaira } from '@campusone/contracts';
 import { exportToCsv, printInstitutionalDocument } from '../utils/documentExport.ts';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 
 /* ─── TYPE DEFINITIONS ─── */
 export interface DepartmentPassRate {
@@ -74,10 +75,13 @@ export interface HospitalCompliance {
 }
 
 export const AnalyticsView: React.FC = () => {
-  const { isDense, schoolProfile, departments, candidates, receipts, ledgerEntries } = useApp();
+  const { isDense, schoolProfile, departments, candidates, receipts, ledgerEntries, session } = useApp();
   const { showToast } = useToast();
   const { tab: routeTab } = useParams();
   const navigate = useNavigate();
+
+  const activeAnalyticsRole = normalizeRoleCode(session?.activeRole || 'PROVOST');
+  const canViewFinancialAnalytics = ['SADMIN', 'PROVOST', 'BURSAR'].includes(activeAnalyticsRole);
 
   // Live institutional aggregates (100% real data — zero hardcoded demo figures)
   const [liveStudents] = useSharedRecords<any>('sis.students', []);
@@ -113,10 +117,10 @@ export const AnalyticsView: React.FC = () => {
   const bankShare = totalCollectedKobo > 0 ? Math.round((bankKobo / totalCollectedKobo) * 100) : 0;
   const otherShare = totalCollectedKobo > 0 ? Math.max(0, 100 - paystackShare - bankShare) : 0;
 
-  // Industry-standard page routing
+  // Industry-standard page routing (finance recovery restricted to Finance & Executive roles)
   const activeTab =
     routeTab === 'fees'
-      ? 'financial'
+      ? (canViewFinancialAnalytics ? 'financial' : 'enrollment')
       : routeTab === 'enrollment' || !routeTab
       ? 'enrollment'
       : routeTab;
@@ -626,7 +630,7 @@ export const AnalyticsView: React.FC = () => {
       <Tabs
         tabs={[
           { id: 'enrollment', label: 'Enrollment & Demographics' },
-          { id: 'financial', label: 'Fee Recovery & Collections' },
+          ...(canViewFinancialAnalytics ? [{ id: 'financial', label: 'Fee Recovery & Collections' }] : []),
           { id: 'academic', label: 'Academic & Board Pass Rates' },
           { id: 'clinical', label: 'Clinical Posting Compliance' },
         ]}

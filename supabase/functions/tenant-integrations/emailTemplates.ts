@@ -130,7 +130,7 @@ function wrapShell(
             <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:18px 28px;font-size:11px;line-height:1.6;color:#64748B;">
               <div style="font-weight:700;color:#334155;margin-bottom:4px;">${esc(brand.institutionName)}</div>
               ${contactParts.length ? `<div>${esc(contactParts.join(' • '))}</div>` : ''}
-              <div style="margin-top:6px;color:#94A3B8;">This is an automated institutional communication from ${esc(brand.institutionName)}. Please do not reply directly unless instructed.</div>
+              <div style="margin-top:6px;color:#94A3B8;">This is an automated notification from ${esc(brand.institutionName)}. Please do not reply directly unless instructed.</div>
             </td>
           </tr>
         </table>
