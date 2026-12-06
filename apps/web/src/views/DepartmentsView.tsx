@@ -38,6 +38,7 @@ import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
 import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/common/PersonAvatar.tsx';
 import { resolveHodDepartmentCode } from '../lib/courseScope.ts';
+import { normalizeRoleCode } from '../lib/roleUtils.ts';
 
 interface FacultyMember {
   id: string;
@@ -111,8 +112,14 @@ export const DepartmentsView: React.FC = () => {
   const { tab: routeTab } = useParams();
   const navigate = useNavigate();
 
+  const activeDeptRole = normalizeRoleCode(session?.activeRole || 'PROVOST');
+  const isHod = activeDeptRole === 'HOD';
+  const canManageInstitutionDepts = ['SADMIN', 'PROVOST', 'REG'].includes(activeDeptRole);
+  const canManageCourses = ['SADMIN', 'PROVOST', 'REG', 'HOD'].includes(activeDeptRole);
+
   // Clean page routing (/departments, /departments/programmes, /departments/hods, etc.)
-  const activeTab = routeTab || 'directory';
+  const allowedDeptTabs = isHod ? ['directory', 'programmes', 'faculty', 'courses'] : ['directory', 'programmes', 'hods', 'faculty', 'courses'];
+  const activeTab = routeTab && allowedDeptTabs.includes(routeTab) ? routeTab : 'directory';
 
   const handleTabChange = (tabId: string) => {
     if (tabId === 'directory') {
@@ -272,16 +279,33 @@ export const DepartmentsView: React.FC = () => {
     lecturer: '',
   });
 
-  const isHod = session?.activeRole === 'HOD';
-  const canManageInstitutionDepts = ['SADMIN', 'PROVOST', 'REG'].includes(String(session?.activeRole || ''));
   const hodDeptCode = useMemo(
     () => (isHod ? resolveHodDepartmentCode(persona?.department, departments || []) : null),
     [isHod, persona?.department, departments]
   );
 
+  const scopedDepts = useMemo(
+    () => (isHod && hodDeptCode ? departments.filter((d) => d.code.toUpperCase() === hodDeptCode.toUpperCase()) : departments),
+    [departments, isHod, hodDeptCode]
+  );
+
+  const scopedProgrammes = useMemo(
+    () => (isHod && hodDeptCode ? programmesList.filter((p) => String(p.departmentCode || '').toUpperCase() === hodDeptCode.toUpperCase()) : programmesList),
+    [programmesList, isHod, hodDeptCode]
+  );
+
+  const scopedFaculty = useMemo(
+    () => (isHod && hodDeptCode ? facultyList.filter((f) => String(f.departmentCode || '').toUpperCase() === hodDeptCode.toUpperCase()) : facultyList),
+    [facultyList, isHod, hodDeptCode]
+  );
+
+  const scopedCourses = useMemo(
+    () => (isHod && hodDeptCode ? courses.filter((c) => String(c.departmentCode || '').toUpperCase() === hodDeptCode.toUpperCase()) : courses),
+    [courses, isHod, hodDeptCode]
+  );
+
   // Filtered Departments (HODs are strictly scoped to their own department)
-  const filteredDepartments = departments.filter((d) => {
-    if (isHod && hodDeptCode && d.code.toUpperCase() !== hodDeptCode.toUpperCase()) return false;
+  const filteredDepartments = scopedDepts.filter((d) => {
     const matchesSearch =
       d.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       d.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -726,55 +750,59 @@ export const DepartmentsView: React.FC = () => {
           >
             View
           </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            leftIcon={<Edit2 className="w-3 h-3" />}
-            onClick={() => handleOpenEditDept(d)}
-          >
-            Edit
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setHodFormDeptCode(d.code);
-              setReassignForm({
-                selectedFacultyId: '',
-                newHodName: '',
-                newHodTitle: 'Dr.',
-                newHodEmail: '',
-                newHodPhone: '',
-                newHodAvatarUrl: '',
-                effectiveDate: new Date().toISOString().slice(0, 10),
-                memoRef: `${schoolProfile?.institutionAcronym || 'SCH'}/PROV/HOD/2026/${d.code}`,
-              });
-              setIsReassignHODOpen(true);
-            }}
-          >
-            HOD
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className={d.isArchived ? "text-emerald-600 hover:bg-emerald-50" : "text-amber-600 hover:bg-amber-50"}
-            onClick={() => handleToggleArchiveDept(d)}
-            title={d.isArchived ? "Restore Department" : "Archive Department"}
-          >
-            {d.isArchived ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-red-600 hover:bg-red-50"
-            onClick={() => {
-              setDeleteDeptTarget(d);
-              setIsDeleteDeptOpen(true);
-            }}
-            title="Delete Department"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </Button>
+          {canManageInstitutionDepts && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Edit2 className="w-3 h-3" />}
+                onClick={() => handleOpenEditDept(d)}
+              >
+                Edit
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setHodFormDeptCode(d.code);
+                  setReassignForm({
+                    selectedFacultyId: '',
+                    newHodName: '',
+                    newHodTitle: 'Dr.',
+                    newHodEmail: '',
+                    newHodPhone: '',
+                    newHodAvatarUrl: '',
+                    effectiveDate: new Date().toISOString().slice(0, 10),
+                    memoRef: `${schoolProfile?.institutionAcronym || 'SCH'}/PROV/HOD/2026/${d.code}`,
+                  });
+                  setIsReassignHODOpen(true);
+                }}
+              >
+                HOD
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className={d.isArchived ? "text-emerald-600 hover:bg-emerald-50" : "text-amber-600 hover:bg-amber-50"}
+                onClick={() => handleToggleArchiveDept(d)}
+                title={d.isArchived ? "Restore Department" : "Archive Department"}
+              >
+                {d.isArchived ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-red-600 hover:bg-red-50"
+                onClick={() => {
+                  setDeleteDeptTarget(d);
+                  setIsDeleteDeptOpen(true);
+                }}
+                title="Delete Department"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </Button>
+            </>
+          )}
         </div>
       ),
     },
@@ -813,7 +841,7 @@ export const DepartmentsView: React.FC = () => {
               </Button>
             </>
           )}
-          {activeTab === 'programmes' && (
+          {activeTab === 'programmes' && canManageInstitutionDepts && (
             <Button
               size="sm"
               leftIcon={<Plus className="w-3.5 h-3.5" />}
@@ -821,11 +849,11 @@ export const DepartmentsView: React.FC = () => {
                 setNewProgForm({
                   name: '',
                   code: '',
-                  departmentCode: departments[0]?.code || 'CHE',
+                  departmentCode: scopedDepts[0]?.code || 'CHE',
                   duration: '3 Years (6 Semesters)',
                   boardQuota: '150',
                   credentialAwarded: 'Professional National Diploma',
-                  regulatoryBody: departments[0]?.regulatoryBody || 'CHPRBN',
+                  regulatoryBody: scopedDepts[0]?.regulatoryBody || 'CHPRBN',
                   status: 'Full Accreditation',
                 });
                 setIsAddProgOpen(true);
@@ -835,7 +863,7 @@ export const DepartmentsView: React.FC = () => {
               Add Programme
             </Button>
           )}
-          {activeTab === 'faculty' && (
+          {activeTab === 'faculty' && canManageInstitutionDepts && (
             <Button
               size="sm"
               leftIcon={<Users className="w-3.5 h-3.5" />}
@@ -845,7 +873,7 @@ export const DepartmentsView: React.FC = () => {
               Add / Manage in Staff & HR
             </Button>
           )}
-          {activeTab === 'courses' && (
+          {activeTab === 'courses' && canManageCourses && (
             <Button
               size="sm"
               leftIcon={<Plus className="w-3.5 h-3.5" />}
@@ -853,11 +881,11 @@ export const DepartmentsView: React.FC = () => {
                 setNewCourseForm({
                   code: '',
                   title: '',
-                  departmentCode: departments[0]?.code || '',
+                  departmentCode: hodDeptCode || scopedDepts[0]?.code || '',
                   creditUnits: '3',
                   level: schoolProfile?.academicLevels[0] || '100 Level',
                   semester: schoolProfile?.academicSemesters[0] || 'First Semester',
-                  lecturer: facultyList[0]?.name || '',
+                  lecturer: scopedFaculty[0]?.name || '',
                 });
                 setIsAddCourseOpen(true);
               }}
@@ -881,7 +909,7 @@ export const DepartmentsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{departments.length}</div>
+            <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">{scopedDepts.length}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-slate-600 font-semibold">Academic units</span>
               <span className="text-slate-300">•</span>
@@ -900,7 +928,7 @@ export const DepartmentsView: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">{programmesList.length}</div>
+            <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">{scopedProgrammes.length}</div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#13A348] font-semibold">Diploma & Certificate</span>
               <span className="text-slate-300">•</span>
@@ -920,7 +948,7 @@ export const DepartmentsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-[#0F7640] font-sans tracking-tight">
-              {facultyList.length}
+              {scopedFaculty.length}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#0F7640] font-semibold">Lecturers & Preceptors</span>
@@ -941,7 +969,7 @@ export const DepartmentsView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {courses.length}
+              {scopedCourses.length}
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#13A348] font-semibold">Active semester subjects</span>
@@ -957,7 +985,7 @@ export const DepartmentsView: React.FC = () => {
         tabs={[
           { id: 'directory', label: 'Department Directory' },
           { id: 'programmes', label: 'Accredited Programmes' },
-          { id: 'hods', label: 'Heads of Department' },
+          ...(!isHod ? [{ id: 'hods', label: 'Heads of Department' }] : []),
           { id: 'faculty', label: 'Faculty Roster' },
           { id: 'courses', label: 'Curriculum & Courses' },
         ]}
@@ -1003,7 +1031,7 @@ export const DepartmentsView: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-2">
                 <span className="font-bold text-slate-900">Enrolled Academic Departments</span>
                 <span className="text-xs text-slate-500 font-medium shrink-0">
-                  Showing {filteredDepartments.length} of {departments.length} departments
+                  Showing {filteredDepartments.length} of {scopedDepts.length} departments
                 </span>
               </div>
             }
@@ -1033,41 +1061,45 @@ export const DepartmentsView: React.FC = () => {
                   className="w-full h-9 pl-9 pr-3 text-xs rounded-[4px] border border-slate-300 focus:outline-none focus:ring-1 focus:ring-[#0F7640] font-sans"
                 />
               </div>
-              <div className="w-full sm:w-56">
-                <Select
-                  value={progDeptFilter}
-                  onChange={(val) => setProgDeptFilter(val)}
-                  options={[
-                    { value: 'ALL', label: 'All Departments' },
-                    ...departments.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
-                  ]}
-                />
-              </div>
+              {!isHod && (
+                <div className="w-full sm:w-56">
+                  <Select
+                    value={progDeptFilter}
+                    onChange={(val) => setProgDeptFilter(val)}
+                    options={[
+                      { value: 'ALL', label: 'All Departments' },
+                      ...scopedDepts.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
+                    ]}
+                  />
+                </div>
+              )}
             </div>
-            <Button
-              size="sm"
-              leftIcon={<Plus className="w-3.5 h-3.5" />}
-              onClick={() => {
-                setNewProgForm({
-                  name: '',
-                  code: '',
-                  departmentCode: departments[0]?.code || 'CHE',
-                  duration: '3 Years (6 Semesters)',
-                  boardQuota: '150',
-                  credentialAwarded: 'Professional National Diploma',
-                  regulatoryBody: departments[0]?.regulatoryBody || 'CHPRBN',
-                  status: 'Full Accreditation',
-                });
-                setIsAddProgOpen(true);
-              }}
-              className="bg-[#0F7640] hover:bg-[#093322] shrink-0"
-            >
-              Add Programme
-            </Button>
+            {canManageInstitutionDepts && (
+              <Button
+                size="sm"
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  setNewProgForm({
+                    name: '',
+                    code: '',
+                    departmentCode: scopedDepts[0]?.code || 'CHE',
+                    duration: '3 Years (6 Semesters)',
+                    boardQuota: '150',
+                    credentialAwarded: 'Professional National Diploma',
+                    regulatoryBody: scopedDepts[0]?.regulatoryBody || 'CHPRBN',
+                    status: 'Full Accreditation',
+                  });
+                  setIsAddProgOpen(true);
+                }}
+                className="bg-[#0F7640] hover:bg-[#093322] shrink-0"
+              >
+                Add Programme
+              </Button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {programmesList
+            {scopedProgrammes
               .filter((p) => {
                 if (progDeptFilter !== 'ALL' && p.departmentCode !== progDeptFilter) return false;
                 if (!progSearch.trim()) return true;
@@ -1151,31 +1183,33 @@ export const DepartmentsView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      leftIcon={<Edit2 className="w-3 h-3" />}
-                      onClick={() => {
-                        setEditingProg({ ...p });
-                        setIsEditProgOpen(true);
-                      }}
-                    >
-                      Edit Programme
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-red-600 hover:bg-red-50"
-                      leftIcon={<Trash2 className="w-3.5 h-3.5" />}
-                      onClick={() => {
-                        setDeleteProgTarget(p);
-                        setIsDeleteProgOpen(true);
-                      }}
-                    >
-                      Delete
-                    </Button>
-                  </div>
+                  {canManageInstitutionDepts && (
+                    <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        leftIcon={<Edit2 className="w-3 h-3" />}
+                        onClick={() => {
+                          setEditingProg({ ...p });
+                          setIsEditProgOpen(true);
+                        }}
+                      >
+                        Edit Programme
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-red-600 hover:bg-red-50"
+                        leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                        onClick={() => {
+                          setDeleteProgTarget(p);
+                          setIsDeleteProgOpen(true);
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -1198,12 +1232,12 @@ export const DepartmentsView: React.FC = () => {
               />
             </div>
             <span className="text-xs text-slate-500 font-medium">
-              {pluralize(departments.length, 'Appointed Department Head')}
+              {pluralize(scopedDepts.length, 'Appointed Department Head')}
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {departments
+            {scopedDepts
               .filter((d) => {
                 if (!hodSearch.trim()) return true;
                 const q = hodSearch.toLowerCase();
@@ -1264,48 +1298,52 @@ export const DepartmentsView: React.FC = () => {
                   >
                     View Details
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    leftIcon={<UserCheck className="w-3.5 h-3.5" />}
-                    onClick={() => {
-                      setHodFormDeptCode(d.code);
-                      setReassignForm({
-                        selectedFacultyId: '',
-                        newHodName: '',
-                        newHodTitle: 'Dr.',
-                        newHodEmail: '',
-                        newHodPhone: '',
-                        newHodAvatarUrl: '',
-                        effectiveDate: new Date().toISOString().slice(0, 10),
-                        memoRef: `${schoolProfile?.institutionAcronym || 'SCH'}/PROV/HOD/2026/${d.code}`,
-                      });
-                      setIsReassignHODOpen(true);
-                    }}
-                  >
-                    Reassign HOD
-                  </Button>
-                  {d.hod && d.hod !== 'Unassigned' && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-red-600 hover:bg-red-50"
-                      onClick={() => {
-                        updateDepartment(d.id, {
-                          hod: 'Unassigned',
-                          hodEmail: '',
-                          hodPhone: '',
-                          hodAvatarUrl: undefined,
-                        });
-                        showToast({
-                          type: 'success',
-                          title: 'HOD Unassigned',
-                          message: `${d.hod} has been removed as Head of ${d.name}.`,
-                        });
-                      }}
-                    >
-                      Unassign
-                    </Button>
+                  {canManageInstitutionDepts && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        leftIcon={<UserCheck className="w-3.5 h-3.5" />}
+                        onClick={() => {
+                          setHodFormDeptCode(d.code);
+                          setReassignForm({
+                            selectedFacultyId: '',
+                            newHodName: '',
+                            newHodTitle: 'Dr.',
+                            newHodEmail: '',
+                            newHodPhone: '',
+                            newHodAvatarUrl: '',
+                            effectiveDate: new Date().toISOString().slice(0, 10),
+                            memoRef: `${schoolProfile?.institutionAcronym || 'SCH'}/PROV/HOD/2026/${d.code}`,
+                          });
+                          setIsReassignHODOpen(true);
+                        }}
+                      >
+                        Reassign HOD
+                      </Button>
+                      {d.hod && d.hod !== 'Unassigned' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-600 hover:bg-red-50"
+                          onClick={() => {
+                            updateDepartment(d.id, {
+                              hod: 'Unassigned',
+                              hodEmail: '',
+                              hodPhone: '',
+                              hodAvatarUrl: undefined,
+                            });
+                            showToast({
+                              type: 'success',
+                              title: 'HOD Unassigned',
+                              message: `${d.hod} has been removed as Head of ${d.name}.`,
+                            });
+                          }}
+                        >
+                          Unassign
+                        </Button>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -1325,30 +1363,34 @@ export const DepartmentsView: React.FC = () => {
                   Automatically synced from Staff & HR. Add or update lecturers in Staff & HR so payroll, portal logins, HOD appointments, and course allocations stay in sync.
                 </p>
               </div>
-              <Button
-                size="sm"
-                leftIcon={<Users className="w-3.5 h-3.5" />}
-                onClick={() => navigate('/staff')}
-                className="bg-[#0F7640] hover:bg-[#093322] shrink-0"
-              >
-                Add / Manage in Staff & HR
-              </Button>
+              {canManageInstitutionDepts && (
+                <Button
+                  size="sm"
+                  leftIcon={<Users className="w-3.5 h-3.5" />}
+                  onClick={() => navigate('/staff')}
+                  className="bg-[#0F7640] hover:bg-[#093322] shrink-0"
+                >
+                  Add / Manage in Staff & HR
+                </Button>
+              )}
             </div>
           }
         >
           <Table
             searchPlaceholder="Search lecturer name, qualification, rank, or email..."
             toolbarFilters={
-              <div className="w-56">
-                <Select
-                  value={facultyDeptFilter}
-                  onChange={(val) => setFacultyDeptFilter(val)}
-                  options={[
-                    { value: 'ALL', label: 'All Departments' },
-                    ...departments.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
-                  ]}
-                />
-              </div>
+              !isHod ? (
+                <div className="w-56">
+                  <Select
+                    value={facultyDeptFilter}
+                    onChange={(val) => setFacultyDeptFilter(val)}
+                    options={[
+                      { value: 'ALL', label: 'All Departments' },
+                      ...scopedDepts.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
+                    ]}
+                  />
+                </div>
+              ) : null
             }
             columns={[
               {
@@ -1421,7 +1463,9 @@ export const DepartmentsView: React.FC = () => {
                 align: 'right' as const,
                 render: (f: FacultyMember) => (
                   <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                    {f.source === 'STAFF_HR' ? (
+                    {!canManageInstitutionDepts ? (
+                      <Badge variant="neutral" size="sm">View Only</Badge>
+                    ) : f.source === 'STAFF_HR' ? (
                       <Button
                         size="sm"
                         variant="secondary"
@@ -1462,8 +1506,8 @@ export const DepartmentsView: React.FC = () => {
             ]}
             data={
               facultyDeptFilter === 'ALL'
-                ? facultyList
-                : facultyList.filter((f) => f.departmentCode === facultyDeptFilter)
+                ? scopedFaculty
+                : scopedFaculty.filter((f) => f.departmentCode === facultyDeptFilter)
             }
             keyExtractor={(f) => f.id}
             isDense={isDense}
@@ -1477,25 +1521,27 @@ export const DepartmentsView: React.FC = () => {
           header={
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full gap-2">
               <span className="font-bold text-slate-900">Curriculum Course Offerings</span>
-              <Button
-                size="sm"
-                leftIcon={<Plus className="w-3.5 h-3.5" />}
-                onClick={() => {
-                  setNewCourseForm({
-                    code: '',
-                    title: '',
-                    departmentCode: departments[0]?.code || 'CHE',
-                    creditUnits: '3',
-                    level: schoolProfile?.academicLevels[0] || '100 Level',
-                    semester: schoolProfile?.academicSemesters[0] || 'First Semester',
-                    lecturer: facultyList[0]?.name || '',
-                  });
-                  setIsAddCourseOpen(true);
-                }}
-                className="bg-[#0F7640] hover:bg-[#093322]"
-              >
-                Add Course
-              </Button>
+              {canManageCourses && (
+                <Button
+                  size="sm"
+                  leftIcon={<Plus className="w-3.5 h-3.5" />}
+                  onClick={() => {
+                    setNewCourseForm({
+                      code: '',
+                      title: '',
+                      departmentCode: hodDeptCode || scopedDepts[0]?.code || 'CHE',
+                      creditUnits: '3',
+                      level: schoolProfile?.academicLevels[0] || '100 Level',
+                      semester: schoolProfile?.academicSemesters[0] || 'First Semester',
+                      lecturer: scopedFaculty[0]?.name || '',
+                    });
+                    setIsAddCourseOpen(true);
+                  }}
+                  className="bg-[#0F7640] hover:bg-[#093322]"
+                >
+                  Add Course
+                </Button>
+              )}
             </div>
           }
         >
@@ -1503,16 +1549,18 @@ export const DepartmentsView: React.FC = () => {
             searchPlaceholder="Search course code, title, or lecturer..."
             toolbarFilters={
               <div className="flex flex-wrap items-center gap-2">
-                <div className="w-48">
-                  <Select
-                    value={courseDeptFilter}
-                    onChange={(val) => setCourseDeptFilter(val)}
-                    options={[
-                      { value: 'ALL', label: 'All Departments' },
-                      ...departments.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
-                    ]}
-                  />
-                </div>
+                {!isHod && (
+                  <div className="w-48">
+                    <Select
+                      value={courseDeptFilter}
+                      onChange={(val) => setCourseDeptFilter(val)}
+                      options={[
+                        { value: 'ALL', label: 'All Departments' },
+                        ...scopedDepts.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
+                      ]}
+                    />
+                  </div>
+                )}
                 <div className="w-40">
                   <Select
                     value={courseLevelFilter}
@@ -1595,34 +1643,40 @@ export const DepartmentsView: React.FC = () => {
                 align: 'right' as const,
                 render: (c: any) => (
                   <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      leftIcon={<Edit2 className="w-3 h-3" />}
-                      onClick={() => {
-                        setEditingCourse({ ...c });
-                        setIsEditCourseOpen(true);
-                      }}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-red-600 hover:bg-red-50"
-                      onClick={() => {
-                        setDeleteCourseTarget(c);
-                        setIsDeleteCourseOpen(true);
-                      }}
-                      title="Delete Course"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                    {canManageCourses ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={<Edit2 className="w-3 h-3" />}
+                          onClick={() => {
+                            setEditingCourse({ ...c });
+                            setIsEditCourseOpen(true);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-600 hover:bg-red-50"
+                          onClick={() => {
+                            setDeleteCourseTarget(c);
+                            setIsDeleteCourseOpen(true);
+                          }}
+                          title="Delete Course"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </>
+                    ) : (
+                      <Badge variant="neutral" size="sm">View Only</Badge>
+                    )}
                   </div>
                 ),
               },
             ]}
-            data={courses.filter((c) => {
+            data={scopedCourses.filter((c) => {
               if (courseDeptFilter !== 'ALL' && c.departmentCode !== courseDeptFilter) return false;
               if (courseLevelFilter !== 'ALL' && c.level !== courseLevelFilter) return false;
               return true;
@@ -1647,18 +1701,20 @@ export const DepartmentsView: React.FC = () => {
               Accredited by {selectedDept?.regulatoryBodyFull}
             </span>
             <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  if (selectedDept) {
-                    setHodFormDeptCode(selectedDept.code);
-                    setIsReassignHODOpen(true);
-                  }
-                }}
-              >
-                Reassign HOD
-              </Button>
+              {canManageInstitutionDepts && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    if (selectedDept) {
+                      setHodFormDeptCode(selectedDept.code);
+                      setIsReassignHODOpen(true);
+                    }
+                  }}
+                >
+                  Reassign HOD
+                </Button>
+              )}
               <Button size="sm" onClick={() => setSelectedDept(null)}>
                 Close
               </Button>
@@ -2406,9 +2462,11 @@ export const DepartmentsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
               label="Department"
-              options={departments.map((d) => ({ value: d.code, label: d.name }))}
-              value={newCourseForm.departmentCode}
-              onChange={(val) => setNewCourseForm({ ...newCourseForm, departmentCode: val })}
+              options={scopedDepts.map((d) => ({ value: d.code, label: d.name }))}
+              value={hodDeptCode || newCourseForm.departmentCode}
+              onChange={(val) => {
+                if (!isHod) setNewCourseForm({ ...newCourseForm, departmentCode: val });
+              }}
             />
             <Input
               label="Credit Units"

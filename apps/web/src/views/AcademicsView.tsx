@@ -115,6 +115,20 @@ export const AcademicsView: React.FC = () => {
   const isStudent = session.activeRole === 'STU' || session.activeRole === 'SPON';
   const isLecturer = session.activeRole === 'INSTR';
   const isHod = session.activeRole === 'HOD';
+  const canManageCurriculum = ['SADMIN', 'PROVOST', 'REG', 'HOD'].includes(String(session.activeRole || ''));
+  const hodDeptCode = useMemo(() => {
+    if (!isHod) return '';
+    const myDept = String(persona?.department || '').trim().toLowerCase();
+    if (!myDept) return '';
+    const matched = (departments || []).find(
+      (d) =>
+        d.code.toLowerCase() === myDept ||
+        d.name.toLowerCase() === myDept ||
+        d.name.toLowerCase().includes(myDept) ||
+        myDept.includes(d.name.toLowerCase())
+    );
+    return matched ? matched.code : String(persona?.department || '').trim().toUpperCase();
+  }, [isHod, persona?.department, departments]);
   const isApplicant = isStudent && persona.scopeBadge === 'Admission Applicant';
 
   // Industry-standard page routing with strict role defaults
@@ -327,8 +341,8 @@ export const AcademicsView: React.FC = () => {
   const [transcriptMatric, setTranscriptMatric] = useState('');
   const [selectedTranscript, setSelectedTranscript] = useState<boolean>(false);
 
-  // Curriculum State (One Brain — Reads directly from AppContext registry.courses)
-  const curriculumCourses: CurriculumCourse[] = courses || [];
+  // Curriculum State (Role-scoped: HOD sees only own department courses)
+  const curriculumCourses: CurriculumCourse[] = scopedCourses as CurriculumCourse[];
 
   // Modal State for New Course
   const [isNewCourseOpen, setIsNewCourseOpen] = useState(false);
@@ -1314,13 +1328,20 @@ export const AcademicsView: React.FC = () => {
             <span className="font-bold text-slate-900 text-sm">
               {schoolProfile?.institutionName || 'Academic'} Curriculum ({curriculumCourses.length} Courses)
             </span>
-            <Button
-              size="sm"
-              leftIcon={<Plus className="w-3.5 h-3.5" />}
-              onClick={() => setIsNewCourseOpen(true)}
-            >
-              Add Course
-            </Button>
+            {canManageCurriculum && (
+              <Button
+                size="sm"
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  if (hodDeptCode) {
+                    setNewCourseForm((prev) => ({ ...prev, departmentCode: hodDeptCode }));
+                  }
+                  setIsNewCourseOpen(true);
+                }}
+              >
+                Add Course
+              </Button>
+            )}
           </div>
 
           <Card>
@@ -1382,7 +1403,7 @@ export const AcademicsView: React.FC = () => {
                     </div>
                   ),
                 },
-                ...(!isStudent ? [{
+                ...(canManageCurriculum ? [{
                   key: 'actions',
                   header: 'Actions',
                   align: 'right' as const,
@@ -1604,15 +1625,13 @@ export const AcademicsView: React.FC = () => {
             />
             <Select
               label="Department"
-              options={[
-                { value: 'CHE', label: 'Community Health' },
-                { value: 'MLT', label: 'Medical Laboratory' },
-                { value: 'PHT', label: 'Pharmacy Technician' },
-                { value: 'HIM', label: 'Health Information' },
-                { value: 'EHT', label: 'Environmental Health' },
-              ]}
-              value={newCourseForm.departmentCode}
-              onChange={(val) => setNewCourseForm({ ...newCourseForm, departmentCode: val })}
+              options={(departments || [])
+                .filter((d) => !hodDeptCode || d.code.toUpperCase() === hodDeptCode.toUpperCase())
+                .map((d) => ({ value: d.code, label: `${d.name} (${d.code})` }))}
+              value={hodDeptCode || newCourseForm.departmentCode}
+              onChange={(val) => {
+                if (!hodDeptCode) setNewCourseForm({ ...newCourseForm, departmentCode: val });
+              }}
             />
           </div>
 

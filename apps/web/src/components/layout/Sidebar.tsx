@@ -139,7 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           subItems: [
             { name: 'Department Directory', path: '/departments' },
             { name: 'Accredited Programmes', path: '/departments/programmes' },
-            { name: 'Heads of Department', path: '/departments/hods' },
+            ...(session.activeRole !== 'HOD' ? [{ name: 'Heads of Department', path: '/departments/hods' }] : []),
             { name: 'Faculty Roster', path: '/departments/faculty' },
             { name: 'Curriculum & Courses', path: '/departments/courses' },
           ],

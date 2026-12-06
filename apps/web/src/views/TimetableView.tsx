@@ -1206,15 +1206,15 @@ export const TimetableView: React.FC = () => {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {schedules.length} Sessions
+              {filteredSchedules.length} Sessions
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-[#0F7640] font-semibold">
-                {new Set(schedules.map((s) => s.departmentCode).filter(Boolean)).size} Departments
+                {new Set(filteredSchedules.map((s) => s.departmentCode).filter(Boolean)).size} Departments
               </span>
               <span className="text-slate-300">•</span>
               <span className="text-[11px] text-slate-400">
-                {new Set(schedules.map((s) => s.level).filter(Boolean)).size} Active Levels
+                {new Set(filteredSchedules.map((s) => s.level).filter(Boolean)).size} Active Levels
               </span>
             </div>
           </div>
@@ -1313,16 +1313,18 @@ export const TimetableView: React.FC = () => {
           {/* Controls & View Switcher */}
           <div className="p-4 bg-white border border-slate-200/90 rounded-[4px] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap flex-1">
-              <div className="w-48">
-                <Select
-                  value={deptFilter}
-                  onChange={(val) => setDeptFilter(val)}
-                  options={[
-                    { value: 'ALL', label: 'All Departments' },
-                    ...activeDepartments.map((d) => ({ value: d.code, label: d.name })),
-                  ]}
-                />
-              </div>
+              {!isHod && !isInstructor && !isStudent && (
+                <div className="w-48">
+                  <Select
+                    value={deptFilter}
+                    onChange={(val) => setDeptFilter(val)}
+                    options={[
+                      { value: 'ALL', label: 'All Departments' },
+                      ...activeDepartments.map((d) => ({ value: d.code, label: d.name })),
+                    ]}
+                  />
+                </div>
+              )}
               <div className="w-36">
                 <Select
                   value={levelFilter}

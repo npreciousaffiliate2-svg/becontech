@@ -1,5 +1,19 @@
 import type { SchoolProfile } from '../context/AppContext.tsx';
 
+function resolveBrandColors(schoolProfile?: Partial<SchoolProfile> | null): { primary: string; secondary: string } {
+  const safeHex = (val: unknown, fallback: string) => {
+    const s = String(val || '').trim();
+    return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+  };
+  const rootStyle = typeof document !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  const cssPrimary = rootStyle?.getPropertyValue('--brand-primary')?.trim();
+  const cssSecondary = rootStyle?.getPropertyValue('--brand-sidebar')?.trim();
+  return {
+    primary: safeHex((schoolProfile as any)?.primaryColor || cssPrimary, '#0F7640'),
+    secondary: safeHex((schoolProfile as any)?.sidebarColor || cssSecondary, '#093322'),
+  };
+}
+
 export interface CsvColumn<T = any> {
   key: string;
   header: string;
@@ -298,6 +312,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
   const officialPhone = schoolProfile?.officialPhone || '';
   const websiteUrl = schoolProfile?.websiteUrl || '';
   const logoSrc = resolveLogoUrl(schoolProfile?.logoUrl);
+  const { primary: brandPrimary, secondary: brandSecondary } = resolveBrandColors(schoolProfile);
 
   const metaGridHtml =
     metaItems.length > 0
@@ -424,14 +439,14 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
       padding: 12mm 14mm;
     }
     .doc-shell {
-      border: ${certificateStyle ? '4px double #0F7640' : '1px solid #cbd5e1'};
+      border: ${certificateStyle ? `4px double ${brandPrimary}` : '1px solid #cbd5e1'};
       border-radius: 4px;
       padding: ${certificateStyle ? '24px 28px' : '18px 20px'};
       background: #ffffff;
     }
     .letterhead {
       text-align: center;
-      border-bottom: 2px solid #0F7640;
+      border-bottom: 2px solid ${brandPrimary};
       padding-bottom: 12px;
       margin-bottom: 14px;
     }
@@ -448,7 +463,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: #093322;
+      color: ${brandSecondary};
       margin: 0;
     }
     .inst-address {
@@ -464,7 +479,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
     .office-sub {
       font-size: 10px;
       font-weight: 700;
-      color: #0F7640;
+      color: ${brandPrimary};
       text-transform: uppercase;
       letter-spacing: 0.06em;
       margin-top: 4px;
@@ -476,7 +491,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
       background: #ecfdf5;
       border: 1px solid #a7f3d0;
       border-radius: 4px;
-      color: #0F7640;
+      color: ${brandPrimary};
       font-size: 10.5px;
       font-weight: 800;
       text-transform: uppercase;
@@ -524,7 +539,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
       margin-top: 1px;
     }
     .meta-highlight {
-      color: #0F7640;
+      color: ${brandPrimary};
       font-weight: 800;
     }
     .doc-body {
@@ -585,7 +600,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
     .align-center { text-align: center; }
     .align-right { text-align: right; }
     .cell-bold { font-weight: 700; color: #0f172a; }
-    .cell-highlight { font-weight: 800; color: #0F7640; }
+    .cell-highlight { font-weight: 800; color: ${brandPrimary}; }
     .empty-cell { text-align: center; padding: 16px; color: #64748b; }
     .summary-note {
       background: #f8fafc;
@@ -637,10 +652,10 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
       align-items: center;
       justify-content: center;
       padding: 6px 14px;
-      border: 1.5px dashed #0F7640;
+      border: 1.5px dashed ${brandPrimary};
       border-radius: 4px;
       background: #ecfdf5;
-      color: #0F7640;
+      color: ${brandPrimary};
       font-size: 9.5px;
       font-weight: 800;
       text-transform: uppercase;
@@ -682,7 +697,7 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
       digitalSeal
         ? `<div style="margin-top:12px; padding:8px 10px; border:1px solid #a7f3d0; background:#f0fdf4; border-radius:4px; font-size:9px; color:#065f46; display:flex; justify-content:space-between; align-items:center; gap:10px;">
             <div>
-              <strong style="color:#0F7640; text-transform:uppercase; letter-spacing:0.04em;">${escapeHtml(digitalSeal.provider || 'UseOneID Digital Signature')}</strong>
+              <strong style="color:${brandPrimary}; text-transform:uppercase; letter-spacing:0.04em;">${escapeHtml(digitalSeal.provider || 'UseOneID Digital Signature')}</strong>
               &bull; Seal ID: <strong>${escapeHtml(digitalSeal.sealId)}</strong>
               &bull; Signed: ${escapeHtml(new Date(digitalSeal.signedAt).toLocaleString('en-GB'))}
             </div>
@@ -723,6 +738,7 @@ export function printGraduationCertificate(options: PrintableGraduationCertifica
   const institutionName = (schoolProfile?.institutionName || 'Official School Portal').replace(' Ltd', '');
   const campusAddress = schoolProfile?.campusAddress || '';
   const logoSrc = resolveLogoUrl(schoolProfile?.logoUrl);
+  const { primary: brandPrimary, secondary: brandSecondary } = resolveBrandColors(schoolProfile);
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -757,7 +773,7 @@ export function printGraduationCertificate(options: PrintableGraduationCertifica
     }
     .cert-frame {
       width: 100%;
-      border: 4px double #0F7640;
+      border: 4px double ${brandPrimary};
       border-radius: 4px;
       padding: 36px 44px;
       text-align: center;
@@ -776,7 +792,7 @@ export function printGraduationCertificate(options: PrintableGraduationCertifica
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #093322;
+      color: ${brandSecondary};
       margin: 0;
     }
     .cert-address {
@@ -791,7 +807,7 @@ export function printGraduationCertificate(options: PrintableGraduationCertifica
       background: #ecfdf5;
       border: 1px solid #a7f3d0;
       border-radius: 4px;
-      color: #0F7640;
+      color: ${brandPrimary};
       font-size: 11.5px;
       font-weight: 800;
       text-transform: uppercase;
@@ -817,7 +833,7 @@ export function printGraduationCertificate(options: PrintableGraduationCertifica
     .cert-matric {
       font-size: 13px;
       font-weight: 700;
-      color: #0F7640;
+      color: ${brandPrimary};
       margin: 0 0 14px 0;
     }
     .cert-citation {
@@ -831,7 +847,7 @@ export function printGraduationCertificate(options: PrintableGraduationCertifica
       font-size: 16px;
       font-weight: 800;
       text-transform: uppercase;
-      color: #093322;
+      color: ${brandSecondary};
       margin: 0 0 14px 0;
     }
     .cert-class-pill {
@@ -882,9 +898,9 @@ export function printGraduationCertificate(options: PrintableGraduationCertifica
     .seal-box {
       display: inline-block;
       padding: 7px 14px;
-      border: 1.5px dashed #0F7640;
+      border: 1.5px dashed ${brandPrimary};
       background: #ecfdf5;
-      color: #0F7640;
+      color: ${brandPrimary};
       border-radius: 4px;
       font-size: 10px;
       font-weight: 800;
@@ -959,6 +975,7 @@ export function printStudentIdCards(
   const officialEmail = schoolProfile?.officialEmail || '';
   const websiteUrl = schoolProfile?.websiteUrl || '';
   const logoSrc = resolveLogoUrl(schoolProfile?.logoUrl);
+  const { primary: brandPrimary, secondary: brandSecondary } = resolveBrandColors(schoolProfile);
 
   const barcodeWidths = [
     2, 1, 2, 1, 1, 2, 1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 1, 2, 2, 1, 2, 1, 1, 2,
@@ -1101,7 +1118,7 @@ export function printStudentIdCards(
       flex-direction: column;
     }
     .id-header {
-      background: #0F7640;
+      background: ${brandPrimary};
       color: #ffffff;
       padding: 8px 10px;
       display: flex;
@@ -1133,11 +1150,11 @@ export function printStudentIdCards(
     }
     .id-sector {
       font-size: 8px;
-      color: #d1fae5;
+      color: rgba(255, 255, 255, 0.85);
     }
     .id-role {
       background: #ffffff;
-      color: #0F7640;
+      color: ${brandPrimary};
       font-size: 8px;
       font-weight: 800;
       padding: 2px 6px;
@@ -1192,7 +1209,7 @@ export function printStudentIdCards(
     .id-matric {
       font-size: 10px;
       font-weight: 800;
-      color: #0F7640;
+      color: ${brandPrimary};
       margin-top: 2px;
     }
     .id-prog {
@@ -1268,7 +1285,7 @@ export function printStudentIdCards(
     }
     /* BACK SIDE STYLES */
     .back-strip {
-      background: #093322;
+      background: ${brandSecondary};
       color: #ffffff;
       padding: 6px 10px;
       font-size: 7.5px;
@@ -1325,7 +1342,7 @@ export function printStudentIdCards(
       font-size: 8px;
       font-style: italic;
       font-weight: 700;
-      color: #0F7640;
+      color: ${brandPrimary};
       display: flex;
       align-items: flex-end;
     }

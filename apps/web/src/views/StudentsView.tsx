@@ -102,7 +102,7 @@ export const StudentsView: React.FC = () => {
   const { isDense, recordAudit, schoolProfile, planLimits, campuses, activeCampusId, departments, candidates, receipts, session, persona, resolveAvatarUrl, registerPersonAvatar } = useApp();
   const isStudent = session.activeRole === 'STU' || session.activeRole === 'SPON';
   const isHod = session.activeRole === 'HOD';
-  const canEnrollStudents = ['SADMIN', 'PROVOST', 'REG', 'BURSAR'].includes(String(session.activeRole || ''));
+  const canEnrollStudents = ['SADMIN', 'PROVOST', 'REG'].includes(String(session.activeRole || ''));
   const hodDeptCode = isHod ? resolveHodDepartmentCode(persona?.department, departments || []) : null;
   const isHealthCollege = schoolProfile?.institutionType === 'HEALTH_COLLEGE';
   const studentMatric = persona?.matricNumber || 'CHE/2026/0014';
@@ -1061,7 +1061,7 @@ export const StudentsView: React.FC = () => {
                 variant="secondary"
                 leftIcon={<Printer className="w-3.5 h-3.5" />}
                 onClick={() => {
-                  setSelectedIdCard(students[0]);
+                  setSelectedIdCard(scopedStudents[0] || students[0]);
                 }}
               >
                 Print ID Card
@@ -1570,8 +1570,11 @@ export const StudentsView: React.FC = () => {
                   {!isBack ? (
                     /* FRONT SIDE VISUAL REPRESENTATION */
                     <div className="bg-slate-50 border border-slate-200 rounded-[4px] overflow-hidden text-slate-900 shadow-sm">
-                      {/* Card Green Header */}
-                      <div className="bg-[#0F7640] text-white p-2.5 flex items-center justify-between gap-2">
+                      {/* Card Branded Header */}
+                      <div
+                        className="text-white p-2.5 flex items-center justify-between gap-2"
+                        style={{ backgroundColor: schoolProfile?.primaryColor || '#0F7640' }}
+                      >
                         <div className="flex items-center gap-2 min-w-0">
                           <img
                             src={schoolProfile?.logoUrl || '/school-logo-placeholder.png'}
@@ -1585,12 +1588,15 @@ export const StudentsView: React.FC = () => {
                             <span className="font-extrabold text-[11px] uppercase tracking-wider block truncate">
                               {instName}
                             </span>
-                            <span className="text-[9px] text-emerald-100 block truncate">
+                            <span className="text-[9px] text-white/85 block truncate">
                               {schoolProfile?.institutionalSector || 'Health Technology'}
                             </span>
                           </div>
                         </div>
-                        <span className="text-[9px] font-bold bg-white text-[#0F7640] px-1.5 py-0.5 rounded-[2px] uppercase shrink-0">
+                        <span
+                          className="text-[9px] font-bold bg-white px-1.5 py-0.5 rounded-[2px] uppercase shrink-0"
+                          style={{ color: schoolProfile?.primaryColor || '#0F7640' }}
+                        >
                           Student
                         </span>
                       </div>
@@ -1607,7 +1613,12 @@ export const StudentsView: React.FC = () => {
                           />
                           <div className="min-w-0 flex-1">
                             <p className="font-bold text-xs text-slate-900 truncate font-sans">{s.fullName}</p>
-                            <p className="font-extrabold text-[11px] text-[#0F7640] font-sans mt-0.5">{matricDisplay}</p>
+                            <p
+                              className="font-extrabold text-[11px] font-sans mt-0.5"
+                              style={{ color: schoolProfile?.primaryColor || '#0F7640' }}
+                            >
+                              {matricDisplay}
+                            </p>
                             <p className="text-[10px] text-slate-600 font-medium truncate mt-0.5">
                               {(s.programme || '').replace(/\s*\([^)]*\)\s*/g, '').trim()}
                             </p>
@@ -1633,7 +1644,10 @@ export const StudentsView: React.FC = () => {
                   ) : (
                     /* BACK SIDE VISUAL REPRESENTATION */
                     <div className="bg-slate-50 border border-slate-200 rounded-[4px] overflow-hidden text-slate-900 shadow-sm flex flex-col justify-between">
-                      <div className="bg-[#093322] text-white py-1.5 px-3 text-center">
+                      <div
+                        className="text-white py-1.5 px-3 text-center"
+                        style={{ backgroundColor: schoolProfile?.sidebarColor || '#093322' }}
+                      >
                         <span className="text-[9px] font-extrabold uppercase tracking-wider">
                           Official Property of {instName}
                         </span>
@@ -1655,7 +1669,12 @@ export const StudentsView: React.FC = () => {
                           </div>
                           <div className="text-right">
                             <div className="h-5 border-b border-slate-400 mb-0.5 flex items-end justify-end">
-                              <span className="text-[9px] italic font-bold text-[#0F7640]">Registrar</span>
+                              <span
+                                className="text-[9px] italic font-bold"
+                                style={{ color: schoolProfile?.primaryColor || '#0F7640' }}
+                              >
+                                Registrar
+                              </span>
                             </div>
                             <span className="text-[8px] font-bold uppercase text-slate-500 block">
                               Authorized Signature
@@ -1820,7 +1839,7 @@ export const StudentsView: React.FC = () => {
                 ),
               },
             ]}
-            data={students}
+            data={scopedStudents}
             keyExtractor={(s) => s.id}
             isDense={isDense}
           />
@@ -1840,7 +1859,7 @@ export const StudentsView: React.FC = () => {
               Enrolled: {selectedStudent?.dateEnrolled} • Session: {selectedStudent?.session}
             </span>
             <div className="flex items-center gap-2">
-              {!isStudent && (
+              {canEnrollStudents && (
                 <>
                   <Button
                     size="sm"
