@@ -193,22 +193,22 @@ serve(async (req: Request) => {
   if (req.method === 'GET') {
     const [tenRes, stuRes, profRes, tickRes, audRes, recRes, teamRes, planRes, subRes, invRes, intRes, annRes, intEvRes, appRecRes, leadRes, hqBillRes] = await Promise.all([
       fetch(
-        `${supabaseUrl}/rest/v1/tenant_settings?select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,enabled_modules,max_students,dns_verified,dns_checked_at,updated_at&order=updated_at.desc`,
+        `${supabaseUrl}/rest/v1/tenant_settings?college_id=neq.demo&select=college_id,institution_name,institution_acronym,institution_type,subdomain,custom_domain,primary_color,sidebar_color,active_session,active_semester,is_active,logo_url,official_email,official_phone,enabled_modules,max_students,dns_verified,dns_checked_at,updated_at&order=updated_at.desc`,
         { headers: restHeaders }
       ),
-      fetch(`${supabaseUrl}/rest/v1/students?select=id,college_id`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/profiles?select=id,college_id,email,full_name,role,status,created_at&order=created_at.desc&limit=300`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/support_tickets?select=id,ticket_number,college_id,user_name,user_role,subject,priority,status,created_at&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/audit_logs?select=id,college_id,actor_id,actor_role,action,entity_type,entity_id,timestamp&order=timestamp.desc&limit=120`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/official_receipts?select=college_id,amount_kobo`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/students?college_id=neq.demo&select=id,college_id`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/profiles?college_id=neq.demo&select=id,college_id,email,full_name,role,status,created_at&order=created_at.desc&limit=300`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/support_tickets?college_id=neq.demo&select=id,ticket_number,college_id,user_name,user_role,subject,priority,status,created_at&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/audit_logs?college_id=neq.demo&select=id,college_id,actor_id,actor_role,action,entity_type,entity_id,timestamp&order=timestamp.desc&limit=120`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/official_receipts?college_id=neq.demo&select=college_id,amount_kobo`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/platform_owners?select=id,email,full_name,phone,avatar_url,company_name,company_logo_url,role,status,created_at&order=created_at.asc`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/saas_plans?select=*&order=sort_order.asc,price_kobo.asc`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/school_subscriptions?select=*&order=updated_at.desc`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/saas_invoices?select=*&order=created_at.desc&limit=200`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/integration_settings?select=college_id,gateway_type,is_enabled,public_key`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/saas_plans?id=neq.plan-sandbox-demo&select=*&order=sort_order.asc,price_kobo.asc`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/school_subscriptions?college_id=neq.demo&select=*&order=updated_at.desc`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/saas_invoices?college_id=neq.demo&select=*&order=created_at.desc&limit=200`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/integration_settings?college_id=neq.demo&select=college_id,gateway_type,is_enabled,public_key`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/platform_announcements?select=*&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/integration_events?select=*&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
-      fetch(`${supabaseUrl}/rest/v1/app_records?select=college_id,kind`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/integration_events?college_id=neq.demo&select=*&order=created_at.desc&limit=100`, { headers: restHeaders }).catch(() => null),
+      fetch(`${supabaseUrl}/rest/v1/app_records?college_id=neq.demo&select=college_id,kind`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/onboarding_leads?select=*&order=created_at.desc&limit=150`, { headers: restHeaders }).catch(() => null),
       fetch(`${supabaseUrl}/rest/v1/hq_billing_settings?id=eq.default&limit=1`, { headers: restHeaders }).catch(() => null),
     ]);
@@ -217,20 +217,27 @@ serve(async (req: Request) => {
       return jsonResponse({ success: false, error: { code: 'FETCH_FAILED', message: 'Could not load institutions.' } }, 502);
     }
 
-    const tenants: any[] = await tenRes.json();
-    const students: any[] = stuRes && stuRes.ok ? await stuRes.json() : [];
-    const profiles: any[] = profRes && profRes.ok ? await profRes.json() : [];
-    const tickets: any[] = tickRes && tickRes.ok ? await tickRes.json() : [];
-    const audits: any[] = audRes && audRes.ok ? await audRes.json() : [];
-    const receipts: any[] = recRes && recRes.ok ? await recRes.json() : [];
+    const isSandboxCollege = (cid: unknown) => {
+      const normalized = String(cid || '').trim().toLowerCase();
+      return normalized === 'demo' || normalized === 'sandbox';
+    };
+
+    const tenants: any[] = ((await tenRes.json()) || []).filter((t: any) => !isSandboxCollege(t?.college_id));
+    const students: any[] = (stuRes && stuRes.ok ? await stuRes.json() : []).filter((s: any) => !isSandboxCollege(s?.college_id));
+    const profiles: any[] = (profRes && profRes.ok ? await profRes.json() : []).filter((p: any) => !isSandboxCollege(p?.college_id));
+    const tickets: any[] = (tickRes && tickRes.ok ? await tickRes.json() : []).filter((tk: any) => !isSandboxCollege(tk?.college_id));
+    const audits: any[] = (audRes && audRes.ok ? await audRes.json() : []).filter((a: any) => !isSandboxCollege(a?.college_id));
+    const receipts: any[] = (recRes && recRes.ok ? await recRes.json() : []).filter((r: any) => !isSandboxCollege(r?.college_id));
     const team: any[] = teamRes && teamRes.ok ? await teamRes.json() : [];
-    const plans: any[] = planRes && planRes.ok ? await planRes.json() : [];
-    const subscriptions: any[] = subRes && subRes.ok ? await subRes.json() : [];
-    const invoices: any[] = invRes && invRes.ok ? await invRes.json() : [];
-    const integrations: any[] = intRes && intRes.ok ? await intRes.json() : [];
+    const plans: any[] = (planRes && planRes.ok ? await planRes.json() : []).filter(
+      (pl: any) => String(pl?.id || '').toLowerCase() !== 'plan-sandbox-demo' && String(pl?.code || '').toUpperCase() !== 'SANDBOX_DEMO'
+    );
+    const subscriptions: any[] = (subRes && subRes.ok ? await subRes.json() : []).filter((s: any) => !isSandboxCollege(s?.college_id));
+    const invoices: any[] = (invRes && invRes.ok ? await invRes.json() : []).filter((i: any) => !isSandboxCollege(i?.college_id));
+    const integrations: any[] = (intRes && intRes.ok ? await intRes.json() : []).filter((i: any) => !isSandboxCollege(i?.college_id));
     const announcements: any[] = annRes && annRes.ok ? await annRes.json() : [];
-    const integrationEvents: any[] = intEvRes && intEvRes.ok ? await intEvRes.json() : [];
-    const appRecords: any[] = appRecRes && appRecRes.ok ? await appRecRes.json() : [];
+    const integrationEvents: any[] = (intEvRes && intEvRes.ok ? await intEvRes.json() : []).filter((ev: any) => !isSandboxCollege(ev?.college_id));
+    const appRecords: any[] = (appRecRes && appRecRes.ok ? await appRecRes.json() : []).filter((ar: any) => !isSandboxCollege(ar?.college_id));
     const leads: any[] = leadRes && leadRes.ok ? await leadRes.json() : [];
     const hqBillRows: any[] = hqBillRes && hqBillRes.ok ? await hqBillRes.json() : [];
     const hqBill = hqBillRows[0] || {};
