@@ -99,18 +99,54 @@ BEGIN
   ('demo:admissions.entrance_questions:eq-demo-01', 'demo', 'admissions.entrance_questions', '{"id":"eq-demo-01","subject":"Biology","question":"Which blood cells are primarily responsible for fighting infections in the human body?","options":["White blood cells (Leukocytes)","Red blood cells (Erythrocytes)","Platelets (Thrombocytes)","Plasma proteins"],"correctIndex":0,"marks":10}'::jsonb, NOW()),
   ('demo:admissions.entrance_questions:eq-demo-02', 'demo', 'admissions.entrance_questions', '{"id":"eq-demo-02","subject":"English","question":"Choose the option that best completes the sentence: The clinical supervisor insisted that every trainee ___ punctual.","options":["be","was","were","is being"],"correctIndex":0,"marks":10}'::jsonb, NOW());
 
-  -- Re-seed Bursary Ledgers & Receipts
+  -- Re-seed Bursary Ledgers & Receipts (Full Year Historical Series: Jan 2026 – Dec 2026)
   INSERT INTO public.student_ledgers (id, college_id, student_id, matric_number, entry_type, category, description, amount_kobo, balance_after_kobo, reference_id, created_at) VALUES
-  ('ldg-demo-01', 'demo', 'stu-demo-01', 'DEMO/CHE/2026/001', 'credit', 'TUITION', 'First Semester Tuition Fee Payment', 18500000, 0, 'DEMO-PAY-0001', NOW() - INTERVAL '12 days'),
-  ('ldg-demo-02', 'demo', 'stu-demo-02', 'DEMO/CHE/2026/002', 'credit', 'TUITION', 'First Semester Tuition Fee Payment', 18500000, 0, 'DEMO-PAY-0002', NOW() - INTERVAL '9 days'),
-  ('ldg-demo-03', 'demo', 'stu-demo-03', 'DEMO/MLS/2026/003', 'credit', 'TUITION', 'First Semester Tuition & Lab Fee', 21000000, 0, 'DEMO-PAY-0003', NOW() - INTERVAL '5 days'),
-  ('ldg-demo-04', 'demo', 'stu-demo-04', 'DEMO/MLS/2026/004', 'credit', 'TUITION', 'First Installment Tuition Payment', 10500000, 10500000, 'DEMO-PAY-0004', NOW() - INTERVAL '2 days');
+  ('ldg-demo-jan-01', 'demo', 'stu-demo-01', 'DEMO/CHE/2026/001', 'credit', 'TUITION', '2025/2026 Second Semester Tuition Settlement', 16500000, 0, 'DEMO-PAY-2601', '2026-01-14 10:20:00+01'),
+  ('ldg-demo-jan-02', 'demo', 'stu-demo-03', 'DEMO/MLS/2026/003', 'credit', 'TUITION', '2025/2026 Second Semester Tuition & Lab', 19500000, 0, 'DEMO-PAY-2602', '2026-01-22 14:10:00+01'),
+  ('ldg-demo-feb-01', 'demo', 'stu-demo-02', 'DEMO/CHE/2026/002', 'credit', 'HOSTEL', 'Hostel Accommodation Levy (Second Semester)', 6500000, 0, 'DEMO-PAY-2603', '2026-02-09 11:05:00+01'),
+  ('ldg-demo-feb-02', 'demo', 'stu-demo-05', 'DEMO/HIM/2026/005', 'credit', 'TUITION', '2025/2026 Second Semester Tuition Fee', 17500000, 0, 'DEMO-PAY-2604', '2026-02-19 15:40:00+01'),
+  ('ldg-demo-mar-01', 'demo', 'stu-demo-04', 'DEMO/MLS/2026/004', 'credit', 'LABORATORY', 'Clinical Hematology Practical Bench Fee', 2500000, 0, 'DEMO-PAY-2605', '2026-03-11 09:30:00+01'),
+  ('ldg-demo-mar-02', 'demo', 'stu-demo-01', 'DEMO/CHE/2026/001', 'credit', 'CLINICAL', 'Community Health Field Posting Levy', 3500000, 0, 'DEMO-PAY-2606', '2026-03-24 13:15:00+01'),
+  ('ldg-demo-apr-01', 'demo', 'stu-demo-03', 'DEMO/MLS/2026/003', 'credit', 'CLINICAL', 'Hospital Clinical Rotation Clearance Fee', 4000000, 0, 'DEMO-PAY-2607', '2026-04-08 10:45:00+01'),
+  ('ldg-demo-apr-02', 'demo', 'stu-demo-06', 'DEMO/CHE/2026/006', 'credit', 'TUITION', 'Tuition Arrears Part-Payment', 9500000, 9000000, 'DEMO-PAY-2608', '2026-04-21 16:00:00+01'),
+  ('ldg-demo-may-01', 'demo', 'stu-demo-05', 'DEMO/HIM/2026/005', 'credit', 'EXAM_FEE', 'National Board Indexing & Exam Registration', 4500000, 0, 'DEMO-PAY-2609', '2026-05-13 11:25:00+01'),
+  ('ldg-demo-may-02', 'demo', 'stu-demo-01', 'DEMO/CHE/2026/001', 'credit', 'student_id_card', 'Official PVC Student ID Card Issuance', 500000, 0, 'DEMO-PAY-2610', '2026-05-27 09:50:00+01'),
+  ('ldg-demo-jun-01', 'demo', 'stu-demo-02', 'DEMO/CHE/2026/002', 'credit', 'EXAM_FEE', 'Semester Examination Clearance Levy', 3000000, 0, 'DEMO-PAY-2611', '2026-06-10 14:30:00+01'),
+  ('ldg-demo-jun-02', 'demo', 'stu-demo-03', 'DEMO/MLS/2026/003', 'credit', 'LABORATORY', 'Microbiology & Pathology Reagents Levy', 2500000, 0, 'DEMO-PAY-2612', '2026-06-22 12:10:00+01'),
+  ('ldg-demo-jul-01', 'demo', 'stu-demo-04', 'DEMO/MLS/2026/004', 'credit', 'TUITION', 'Summer Clinical Make-Up & Tuition Balance', 12000000, 0, 'DEMO-PAY-2613', '2026-07-15 10:15:00+01'),
+  ('ldg-demo-aug-01', 'demo', 'stu-demo-01', 'DEMO/CHE/2026/001', 'credit', 'HOSTEL', '2026/2027 Early Hostel Reservation Fee', 6500000, 0, 'DEMO-PAY-2614', '2026-08-18 11:45:00+01'),
+  ('ldg-demo-sep-01', 'demo', 'stu-demo-02', 'DEMO/CHE/2026/002', 'credit', 'ACCEPTANCE', '2026/2027 Session Acceptance & Registration', 5000000, 0, 'DEMO-PAY-2615', '2026-09-09 09:20:00+01'),
+  ('ldg-demo-sep-02', 'demo', 'stu-demo-05', 'DEMO/HIM/2026/005', 'credit', 'TUITION', '2026/2027 First Semester Tuition Fee', 18500000, 0, 'DEMO-PAY-2616', '2026-09-25 15:05:00+01'),
+  ('ldg-demo-oct-01', 'demo', 'stu-demo-01', 'DEMO/CHE/2026/001', 'credit', 'TUITION', '2026/2027 First Semester Tuition Fee', 18500000, 0, 'DEMO-PAY-2617', '2026-10-14 10:35:00+01'),
+  ('ldg-demo-oct-02', 'demo', 'stu-demo-02', 'DEMO/CHE/2026/002', 'credit', 'HOSTEL', 'Emerald Male Hall Accommodation Fee', 6500000, 0, 'DEMO-PAY-2618', '2026-10-21 13:50:00+01'),
+  ('ldg-demo-01', 'demo', 'stu-demo-01', 'DEMO/CHE/2026/001', 'credit', 'CLINICAL', 'Hospital Clinical Posting Levy', 3500000, 0, 'DEMO-PAY-0001', '2026-11-12 09:40:00+01'),
+  ('ldg-demo-02', 'demo', 'stu-demo-02', 'DEMO/CHE/2026/002', 'credit', 'TUITION', 'First Semester Tuition Fee Payment', 18500000, 0, 'DEMO-PAY-0002', '2026-11-24 11:15:00+01'),
+  ('ldg-demo-03', 'demo', 'stu-demo-03', 'DEMO/MLS/2026/003', 'credit', 'TUITION', 'First Semester Tuition & Lab Fee', 21000000, 0, 'DEMO-PAY-0003', '2026-12-02 10:05:00+01'),
+  ('ldg-demo-04', 'demo', 'stu-demo-04', 'DEMO/MLS/2026/004', 'credit', 'TUITION', 'First Installment Tuition Payment', 10500000, 10500000, 'DEMO-PAY-0004', '2026-12-05 14:20:00+01');
 
   INSERT INTO public.official_receipts (receipt_number, college_id, student_id, student_name, matric_number, programme, level, category, amount_kobo, payment_method, transaction_reference, gateway_reference, qr_verification_hash, issuer, paid_at) VALUES
-  ('DEMO-RCT-2026-0001', 'demo', 'stu-demo-01', 'Zainab Abdullahi', 'DEMO/CHE/2026/001', 'Community Health Extension Worker (CHEW)', '200 Level', 'TUITION', 18500000, 'PAYSTACK', 'DEMO-PAY-0001', 'PSK-DEMO-0001', 'VERIFIED-DEMO-0001', 'Bursary Office', NOW() - INTERVAL '12 days'),
-  ('DEMO-RCT-2026-0002', 'demo', 'stu-demo-02', 'Samuel Okafor', 'DEMO/CHE/2026/002', 'Community Health Extension Worker (CHEW)', '100 Level', 'TUITION', 18500000, 'PAYSTACK', 'DEMO-PAY-0002', 'PSK-DEMO-0002', 'VERIFIED-DEMO-0002', 'Bursary Office', NOW() - INTERVAL '9 days'),
-  ('DEMO-RCT-2026-0003', 'demo', 'stu-demo-03', 'Esther Adewale', 'DEMO/MLS/2026/003', 'Medical Laboratory Technician (MLT)', '200 Level', 'TUITION', 21000000, 'BANK_TRANSFER', 'DEMO-PAY-0003', 'BNK-DEMO-0003', 'VERIFIED-DEMO-0003', 'Bursary Office', NOW() - INTERVAL '5 days'),
-  ('DEMO-RCT-2026-0004', 'demo', 'stu-demo-04', 'Ibrahim Musa', 'DEMO/MLS/2026/004', 'Medical Laboratory Technician (MLT)', '100 Level', 'TUITION', 10500000, 'PAYSTACK', 'DEMO-PAY-0004', 'PSK-DEMO-0004', 'VERIFIED-DEMO-0004', 'Bursary Office', NOW() - INTERVAL '2 days');
+  ('DEMO-RCT-2026-0101', 'demo', 'stu-demo-01', 'Zainab Abdullahi', 'DEMO/CHE/2026/001', 'Community Health Extension Worker (CHEW)', '200 Level', 'TUITION', 16500000, 'PAYSTACK', 'DEMO-PAY-2601', 'PSK-DEMO-2601', 'VERIFIED-DEMO-2601', 'Bursary Office', '2026-01-14 10:20:00+01'),
+  ('DEMO-RCT-2026-0102', 'demo', 'stu-demo-03', 'Esther Adewale', 'DEMO/MLS/2026/003', 'Medical Laboratory Technician (MLT)', '200 Level', 'TUITION', 19500000, 'BANK_TRANSFER', 'DEMO-PAY-2602', 'BNK-DEMO-2602', 'VERIFIED-DEMO-2602', 'Bursary Office', '2026-01-22 14:10:00+01'),
+  ('DEMO-RCT-2026-0201', 'demo', 'stu-demo-02', 'Samuel Okafor', 'DEMO/CHE/2026/002', 'Community Health Extension Worker (CHEW)', '100 Level', 'HOSTEL', 6500000, 'PAYSTACK', 'DEMO-PAY-2603', 'PSK-DEMO-2603', 'VERIFIED-DEMO-2603', 'Bursary Office', '2026-02-09 11:05:00+01'),
+  ('DEMO-RCT-2026-0202', 'demo', 'stu-demo-05', 'Chidinma Nwosu', 'DEMO/HIM/2026/005', 'National Diploma in Health Information (ND HIM)', '100 Level', 'TUITION', 17500000, 'FLUTTERWAVE', 'DEMO-PAY-2604', 'FLW-DEMO-2604', 'VERIFIED-DEMO-2604', 'Bursary Office', '2026-02-19 15:40:00+01'),
+  ('DEMO-RCT-2026-0301', 'demo', 'stu-demo-04', 'Ibrahim Musa', 'DEMO/MLS/2026/004', 'Medical Laboratory Technician (MLT)', '100 Level', 'LABORATORY', 2500000, 'PAYSTACK', 'DEMO-PAY-2605', 'PSK-DEMO-2605', 'VERIFIED-DEMO-2605', 'Bursary Office', '2026-03-11 09:30:00+01'),
+  ('DEMO-RCT-2026-0302', 'demo', 'stu-demo-01', 'Zainab Abdullahi', 'DEMO/CHE/2026/001', 'Community Health Extension Worker (CHEW)', '200 Level', 'CLINICAL', 3500000, 'BANK_TRANSFER', 'DEMO-PAY-2606', 'BNK-DEMO-2606', 'VERIFIED-DEMO-2606', 'Bursary Office', '2026-03-24 13:15:00+01'),
+  ('DEMO-RCT-2026-0401', 'demo', 'stu-demo-03', 'Esther Adewale', 'DEMO/MLS/2026/003', 'Medical Laboratory Technician (MLT)', '200 Level', 'CLINICAL', 4000000, 'PAYSTACK', 'DEMO-PAY-2607', 'PSK-DEMO-2607', 'VERIFIED-DEMO-2607', 'Bursary Office', '2026-04-08 10:45:00+01'),
+  ('DEMO-RCT-2026-0402', 'demo', 'stu-demo-06', 'David Akpan', 'DEMO/CHE/2026/006', 'Junior Community Health Worker (JCHEW)', '100 Level', 'TUITION', 9500000, 'BANK_TRANSFER', 'DEMO-PAY-2608', 'BNK-DEMO-2608', 'VERIFIED-DEMO-2608', 'Bursary Office', '2026-04-21 16:00:00+01'),
+  ('DEMO-RCT-2026-0501', 'demo', 'stu-demo-05', 'Chidinma Nwosu', 'DEMO/HIM/2026/005', 'National Diploma in Health Information (ND HIM)', '100 Level', 'EXAM_FEE', 4500000, 'PAYSTACK', 'DEMO-PAY-2609', 'PSK-DEMO-2609', 'VERIFIED-DEMO-2609', 'Bursary Office', '2026-05-13 11:25:00+01'),
+  ('DEMO-RCT-2026-0502', 'demo', 'stu-demo-01', 'Zainab Abdullahi', 'DEMO/CHE/2026/001', 'Community Health Extension Worker (CHEW)', '200 Level', 'student_id_card', 500000, 'PAYSTACK', 'DEMO-PAY-2610', 'PSK-DEMO-2610', 'VERIFIED-DEMO-2610', 'Bursary Office', '2026-05-27 09:50:00+01'),
+  ('DEMO-RCT-2026-0601', 'demo', 'stu-demo-02', 'Samuel Okafor', 'DEMO/CHE/2026/002', 'Community Health Extension Worker (CHEW)', '100 Level', 'EXAM_FEE', 3000000, 'FLUTTERWAVE', 'DEMO-PAY-2611', 'FLW-DEMO-2611', 'VERIFIED-DEMO-2611', 'Bursary Office', '2026-06-10 14:30:00+01'),
+  ('DEMO-RCT-2026-0602', 'demo', 'stu-demo-03', 'Esther Adewale', 'DEMO/MLS/2026/003', 'Medical Laboratory Technician (MLT)', '200 Level', 'LABORATORY', 2500000, 'PAYSTACK', 'DEMO-PAY-2612', 'PSK-DEMO-2612', 'VERIFIED-DEMO-2612', 'Bursary Office', '2026-06-22 12:10:00+01'),
+  ('DEMO-RCT-2026-0701', 'demo', 'stu-demo-04', 'Ibrahim Musa', 'DEMO/MLS/2026/004', 'Medical Laboratory Technician (MLT)', '100 Level', 'TUITION', 12000000, 'BANK_TRANSFER', 'DEMO-PAY-2613', 'BNK-DEMO-2613', 'VERIFIED-DEMO-2613', 'Bursary Office', '2026-07-15 10:15:00+01'),
+  ('DEMO-RCT-2026-0801', 'demo', 'stu-demo-01', 'Zainab Abdullahi', 'DEMO/CHE/2026/001', 'Community Health Extension Worker (CHEW)', '200 Level', 'HOSTEL', 6500000, 'PAYSTACK', 'DEMO-PAY-2614', 'PSK-DEMO-2614', 'VERIFIED-DEMO-2614', 'Bursary Office', '2026-08-18 11:45:00+01'),
+  ('DEMO-RCT-2026-0901', 'demo', 'stu-demo-02', 'Samuel Okafor', 'DEMO/CHE/2026/002', 'Community Health Extension Worker (CHEW)', '100 Level', 'ACCEPTANCE', 5000000, 'PAYSTACK', 'DEMO-PAY-2615', 'PSK-DEMO-2615', 'VERIFIED-DEMO-2615', 'Bursary Office', '2026-09-09 09:20:00+01'),
+  ('DEMO-RCT-2026-0902', 'demo', 'stu-demo-05', 'Chidinma Nwosu', 'DEMO/HIM/2026/005', 'National Diploma in Health Information (ND HIM)', '100 Level', 'TUITION', 18500000, 'FLUTTERWAVE', 'DEMO-PAY-2616', 'FLW-DEMO-2616', 'VERIFIED-DEMO-2616', 'Bursary Office', '2026-09-25 15:05:00+01'),
+  ('DEMO-RCT-2026-1001', 'demo', 'stu-demo-01', 'Zainab Abdullahi', 'DEMO/CHE/2026/001', 'Community Health Extension Worker (CHEW)', '200 Level', 'TUITION', 18500000, 'PAYSTACK', 'DEMO-PAY-2617', 'PSK-DEMO-2617', 'VERIFIED-DEMO-2617', 'Bursary Office', '2026-10-14 10:35:00+01'),
+  ('DEMO-RCT-2026-1002', 'demo', 'stu-demo-02', 'Samuel Okafor', 'DEMO/CHE/2026/002', 'Community Health Extension Worker (CHEW)', '100 Level', 'HOSTEL', 6500000, 'BANK_TRANSFER', 'DEMO-PAY-2618', 'BNK-DEMO-2618', 'VERIFIED-DEMO-2618', 'Bursary Office', '2026-10-21 13:50:00+01'),
+  ('DEMO-RCT-2026-0001', 'demo', 'stu-demo-01', 'Zainab Abdullahi', 'DEMO/CHE/2026/001', 'Community Health Extension Worker (CHEW)', '200 Level', 'CLINICAL', 3500000, 'PAYSTACK', 'DEMO-PAY-0001', 'PSK-DEMO-0001', 'VERIFIED-DEMO-0001', 'Bursary Office', '2026-11-12 09:40:00+01'),
+  ('DEMO-RCT-2026-0002', 'demo', 'stu-demo-02', 'Samuel Okafor', 'DEMO/CHE/2026/002', 'Community Health Extension Worker (CHEW)', '100 Level', 'TUITION', 18500000, 'PAYSTACK', 'DEMO-PAY-0002', 'PSK-DEMO-0002', 'VERIFIED-DEMO-0002', 'Bursary Office', '2026-11-24 11:15:00+01'),
+  ('DEMO-RCT-2026-0003', 'demo', 'stu-demo-03', 'Esther Adewale', 'DEMO/MLS/2026/003', 'Medical Laboratory Technician (MLT)', '200 Level', 'TUITION', 21000000, 'BANK_TRANSFER', 'DEMO-PAY-0003', 'BNK-DEMO-0003', 'VERIFIED-DEMO-0003', 'Bursary Office', '2026-12-02 10:05:00+01'),
+  ('DEMO-RCT-2026-0004', 'demo', 'stu-demo-04', 'Ibrahim Musa', 'DEMO/MLS/2026/004', 'Medical Laboratory Technician (MLT)', '100 Level', 'TUITION', 10500000, 'PAYSTACK', 'DEMO-PAY-0004', 'PSK-DEMO-0004', 'VERIFIED-DEMO-0004', 'Bursary Office', '2026-12-05 14:20:00+01');
 
   -- Re-seed Hostel Halls & Rooms
   INSERT INTO public.operational_records (id, college_id, record_kind, payload, updated_at) VALUES
@@ -124,6 +160,9 @@ BEGIN
   ('demo:inventory.items:inv-demo-01', 'demo', 'inventory.items', '{"id":"inv-demo-01","sku":"INV-0001","name":"Binocular Compound Microscope","category":"MEDICAL_EQUIPMENT","unit":"Units","quantity":14,"reorderLevel":5,"unitCostKobo":28500000,"location":"Pathology Lab 1","campusId":"campus-demo-main","campusName":"Main Campus (Lagos)","supplier":"MedEquip Nigeria Ltd","condition":"GOOD","updatedAt":"2026-12-01T09:00:00Z"}'::jsonb, NOW()),
   ('demo:inventory.items:inv-demo-02', 'demo', 'inventory.items', '{"id":"inv-demo-02","sku":"INV-0002","name":"Disposable Latex Gloves (Box of 100)","category":"LAB_CONSUMABLES","unit":"Boxes","quantity":8,"reorderLevel":15,"unitCostKobo":850000,"location":"Central Medical Store","campusId":"campus-demo-main","campusName":"Main Campus (Lagos)","supplier":"HealthCare Supply Co.","condition":"GOOD","updatedAt":"2026-12-02T10:30:00Z"}'::jsonb, NOW()),
   ('demo:inventory.items:inv-demo-03', 'demo', 'inventory.items', '{"id":"inv-demo-03","sku":"INV-0003","name":"Exam Answer Booklets (Pack of 100)","category":"STATIONERY_OFFICE","unit":"Packs","quantity":42,"reorderLevel":10,"unitCostKobo":1200000,"location":"Exams & Records Store","campusId":"campus-demo-annex","campusName":"Ikeja Annex Campus","supplier":"EduPrint Press","condition":"GOOD","updatedAt":"2026-12-03T11:15:00Z"}'::jsonb, NOW()),
+  ('demo:inventory.movements:mv-demo-00', 'demo', 'inventory.movements', '{"id":"mv-demo-00","itemId":"inv-demo-01","sku":"INV-0001","itemName":"Binocular Compound Microscope","type":"STOCK_IN","quantity":6,"balanceAfter":14,"departmentName":"Medical Laboratory Science","recipientOrSupplier":"MedEquip Nigeria Ltd","reference":"MV-2026-0000","notes":"Annual laboratory accreditation restock","recordedBy":"Store Officer","createdAt":"2026-03-14T09:00:00Z"}'::jsonb, NOW()),
+  ('demo:inventory.movements:mv-demo-02', 'demo', 'inventory.movements', '{"id":"mv-demo-02","itemId":"inv-demo-03","sku":"INV-0003","itemName":"Exam Answer Booklets (Pack of 100)","type":"STOCK_OUT","quantity":18,"balanceAfter":42,"departmentName":"Examinations & Records","recipientOrSupplier":"Exams Office","reference":"MV-2026-0002","notes":"Second Semester 2025/2026 examination booklets","recordedBy":"Store Officer","createdAt":"2026-06-18T11:20:00Z"}'::jsonb, NOW()),
+  ('demo:inventory.movements:mv-demo-03', 'demo', 'inventory.movements', '{"id":"mv-demo-03","itemId":"inv-demo-02","sku":"INV-0002","itemName":"Disposable Latex Gloves (Box of 100)","type":"STOCK_IN","quantity":20,"balanceAfter":14,"departmentName":"Central Medical Store","recipientOrSupplier":"HealthCare Supply Co.","reference":"MV-2026-0003","notes":"New session clinical consumables replenishment","recordedBy":"Store Officer","createdAt":"2026-09-20T08:45:00Z"}'::jsonb, NOW()),
   ('demo:inventory.movements:mv-demo-01', 'demo', 'inventory.movements', '{"id":"mv-demo-01","itemId":"inv-demo-02","sku":"INV-0002","itemName":"Disposable Latex Gloves (Box of 100)","type":"STOCK_OUT","quantity":6,"balanceAfter":8,"departmentName":"Medical Laboratory Science","recipientOrSupplier":"Mrs. Amina Garba","reference":"MV-2026-0001","notes":"Weekly hematology lab practicals","recordedBy":"Store Officer","createdAt":"2026-12-02T10:30:00Z"}'::jsonb, NOW()),
   ('demo:inventory.requisitions:req-demo-01', 'demo', 'inventory.requisitions', '{"id":"req-demo-01","reqNumber":"REQ-2026-0001","itemId":"inv-demo-03","sku":"INV-0003","itemName":"Exam Answer Booklets (Pack of 100)","quantityRequested":5,"departmentName":"Community Health Department","requestedBy":"Dr. Chidi Okonkwo","purpose":"First Semester continuous assessment test","status":"PENDING","createdAt":"2026-12-04T09:15:00Z"}'::jsonb, NOW());
 
@@ -193,24 +232,53 @@ BEGIN
   ('demo:hostels.allocations:alc-demo-02', 'demo', 'hostels.allocations', '{"id":"alc-demo-02","allocationRef":"HST-DEMO-002","studentName":"Samuel Okafor","matricNo":"DEMO/CHE/2026/002","gender":"MALE","department":"Community Health Department","level":"100 Level","blockCode":"EMH","blockName":"Emerald Male Hall","roomCode":"EMH-101","bedSlot":"Bed A","keyTag":"KEY-EMH-101A","session":"2026/2027 Academic Session","bursaryClearance":"CLEARED","feeAmountKobo":6500000,"allocationDate":"2026-10-21","status":"ACTIVE","wardenNotes":"Checked in cleanly."}'::jsonb, NOW()),
   ('demo:hostels.maintenance:mnt-demo-01', 'demo', 'hostels.maintenance', '{"id":"mnt-demo-01","ticketNumber":"MNT-DEMO-001","blockName":"Unity Female Hall","roomCode":"UFH-101","category":"Electrical","description":"Replace study lamp switch on Bed B wall socket.","severity":"NORMAL","reportedDate":"2026-12-01","reportedBy":"Hall Warden","assignedArtisan":"Campus Works Team","status":"IN_PROGRESS","resolutionNotes":"Replacement switch issued from central store."}'::jsonb, NOW());
 
-  -- Re-seed Communications Circulars & Broadcasts (exact BroadcastBatch fields)
+  -- Re-seed Communications Circulars & Broadcasts (Full Year Historical Series: Jan – Dec 2026)
   INSERT INTO public.operational_records (id, college_id, record_kind, payload, updated_at) VALUES
+  ('demo:comms.notices:ntc-demo-02', 'demo', 'comms.notices', '{"id":"ntc-demo-02","memoRef":"DEMO/REG/2026/002","title":"2025/2026 Second Semester Resumption & Course Registration","category":"Academic Calendar","targetAudience":"All Registered Students & Faculty","publishedDate":"2026-02-02","signedBy":"Office of the Registrar","bodyContent":"Lectures for the Second Semester resume on Monday, 2 February 2026. All students are advised to complete online course registration within the first two weeks.","pinned":false,"showOnPublicPortal":true,"viewsCount":118}'::jsonb, NOW()),
+  ('demo:comms.notices:ntc-demo-03', 'demo', 'comms.notices', '{"id":"ntc-demo-03","memoRef":"DEMO/REG/2026/003","title":"2026/2027 Admissions Entrance CBT Screening Notice","category":"Admissions","targetAudience":"Prospective Applicants","publishedDate":"2026-09-05","signedBy":"Admissions Office","bodyContent":"All prospective applicants for CHEW, MLT, and ND HIM programmes should print their screening slip and verify their UseOneID before the scheduled CBT exam.","pinned":false,"showOnPublicPortal":true,"viewsCount":204}'::jsonb, NOW()),
   ('demo:comms.notices:ntc-demo-01', 'demo', 'comms.notices', '{"id":"ntc-demo-01","memoRef":"DEMO/REG/2026/001","title":"First Semester Continuous Assessment Schedule","category":"Academic Calendar","targetAudience":"All Registered Students & Faculty","publishedDate":"2026-12-01","signedBy":"Office of the Registrar","bodyContent":"All 100L and 200L students are reminded that First Semester Continuous Assessment tests begin next Monday. Please verify your course registration and attendance clearance on your portal.","pinned":true,"showOnPublicPortal":true,"viewsCount":42}'::jsonb, NOW()),
+  ('demo:comms.broadcasts:brd-demo-02', 'demo', 'comms.broadcasts', '{"id":"brd-demo-02","batchRef":"BRD-DEMO-002","title":"2025/2026 Second Semester Resumption Notice","audience":"ALL_REGISTERED_STUDENTS","channel":"EMAIL_ONLY","recipientCount":6,"deliveredCount":6,"deliveryRate":"100%","costKobo":0,"status":"DELIVERED","dispatchedAt":"2026-01-28 08:30","dispatchedBy":"Office of the Registrar","sentBy":"Office of the Registrar"}'::jsonb, NOW()),
+  ('demo:comms.broadcasts:brd-demo-03', 'demo', 'comms.broadcasts', '{"id":"brd-demo-03","batchRef":"BRD-DEMO-003","title":"Clinical Rotation Orientation & Hospital Postings","audience":"ALL_REGISTERED_STUDENTS","channel":"EMAIL_ONLY","recipientCount":6,"deliveredCount":6,"deliveryRate":"100%","costKobo":0,"status":"DELIVERED","dispatchedAt":"2026-04-06 10:00","dispatchedBy":"Dr. Babatunde Cole","sentBy":"Dr. Babatunde Cole"}'::jsonb, NOW()),
+  ('demo:comms.broadcasts:brd-demo-04', 'demo', 'comms.broadcasts', '{"id":"brd-demo-04","batchRef":"BRD-DEMO-004","title":"2026/2027 New Session Fee Schedule & Hostel Portal Open","audience":"ALL_REGISTERED_STUDENTS","channel":"EMAIL_ONLY","recipientCount":6,"deliveredCount":6,"deliveryRate":"100%","costKobo":0,"status":"DELIVERED","dispatchedAt":"2026-09-14 09:15","dispatchedBy":"Mrs. Grace Eze","sentBy":"Mrs. Grace Eze"}'::jsonb, NOW()),
   ('demo:comms.broadcasts:brd-demo-01', 'demo', 'comms.broadcasts', '{"id":"brd-demo-01","batchRef":"BRD-DEMO-001","title":"Tuition Fee Clearance Reminder","audience":"ALL_REGISTERED_STUDENTS","channel":"EMAIL_ONLY","recipientCount":6,"deliveredCount":6,"deliveryRate":"100%","costKobo":0,"status":"DELIVERED","dispatchedAt":"2026-12-02 09:30","dispatchedBy":"Mrs. Grace Eze","sentBy":"Mrs. Grace Eze"}'::jsonb, NOW());
 
   -- Re-seed Staff Leave Request (human-readable leave type)
   INSERT INTO public.operational_records (id, college_id, record_kind, payload, updated_at) VALUES
   ('demo:staff.leaves:lv-demo-01', 'demo', 'staff.leaves', '{"id":"lv-demo-01","staffId":"DEMO/ACAD/0003","staffName":"Mr. Tunde Balogun","departmentName":"Health Information Management","leaveType":"Conference & Study Leave","startDate":"2026-12-15","endDate":"2026-12-18","durationDays":4,"days":4,"reason":"Annual Health Information Professionals Conference","reliefOfficer":"Dr. Chidi Okonkwo","status":"PENDING"}'::jsonb, NOW());
 
-  -- Re-seed Sample Support Ticket
+  -- Re-seed Historical Support Tickets (Resolved Jan–Oct + 1 Open Dec)
   INSERT INTO public.support_tickets (id, ticket_number, college_id, user_id, user_name, user_role, user_email, department, category, priority, status, subject, message, created_at, updated_at)
-  VALUES (
+  VALUES
+  (
+    'tkt-demo-02', 'SUP-DEMO-002', 'demo', 'stu-demo-01', 'Zainab Abdullahi', 'STU',
+    'zainab.abdullahi@demo.onecampusos.com', 'Community Health Department', 'ID_CARD',
+    'NORMAL', 'RESOLVED', 'PVC Student ID Card Collection Confirmation',
+    'I completed my Student ID Card payment via Paystack. Please confirm when I can pick up the physical card at the Registry.',
+    '2026-05-28 10:15:00+01', '2026-05-29 14:00:00+01'
+  ),
+  (
+    'tkt-demo-03', 'SUP-DEMO-003', 'demo', 'stu-demo-03', 'Esther Adewale', 'STU',
+    'esther.adewale@demo.onecampusos.com', 'Medical Laboratory Science', 'CLINICAL_POSTING',
+    'HIGH', 'RESOLVED', 'Hospital Clinical Logbook Preceptor Sign-Off',
+    'My clinical preceptor at Lagos General Hospital has completed my evaluation. Kindly update my clearance certificate.',
+    '2026-08-14 09:30:00+01', '2026-08-15 11:20:00+01'
+  ),
+  (
     'tkt-demo-01', 'SUP-DEMO-001', 'demo', 'stu-demo-04', 'Ibrahim Musa', 'STU',
     'ibrahim.musa@demo.onecampusos.com', 'Medical Laboratory Science', 'TUITION_FEES',
     'NORMAL', 'OPEN', 'Second Installment Payment Confirmation',
     'Hello Bursary Office, I paid my first tuition installment and would like to confirm the deadline for the second installment.',
     NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day'
   );
+
+  -- Re-seed Historical Audit Trail (Jan – Dec 2026, hash-chained)
+  INSERT INTO public.audit_logs (id, college_id, actor_id, actor_role, action, entity_type, entity_id, prev_hash, chain_hash, timestamp) VALUES
+  ('aud-demo-jan', 'demo', 'demo@onecampusos.com', 'SADMIN', 'ACADEMIC_SESSION_CONFIGURED', 'TENANT_SETTINGS', '2025/2026-S2', 'GENESIS', md5('demo:jan:2026'), '2026-01-10 08:45:00+01'),
+  ('aud-demo-mar', 'demo', 'grace.eze@demo.onecampusos.com', 'BURSAR', 'PAYROLL_RUN_LOCKED', 'HRM_PAYROLL', 'PAYROLL-MAR-2026', md5('demo:jan:2026'), md5('demo:mar:2026'), '2026-03-28 16:10:00+01'),
+  ('aud-demo-may', 'demo', 'demo@onecampusos.com', 'SADMIN', 'BROADSHEET_PUBLISHED', 'ACADEMICS', 'CHE 201', md5('demo:mar:2026'), md5('demo:may:2026'), '2026-05-20 14:30:00+01'),
+  ('aud-demo-aug', 'demo', 'demo@onecampusos.com', 'SADMIN', 'ADMISSIONS_PORTAL_OPENED', 'ADMISSIONS', '2026/2027', md5('demo:may:2026'), md5('demo:aug:2026'), '2026-08-05 09:00:00+01'),
+  ('aud-demo-oct', 'demo', 'demo@onecampusos.com', 'SADMIN', 'CANDIDATE_ENROLLED', 'STUDENT_RECORD', 'DEMO/CHE/2026/001', md5('demo:aug:2026'), md5('demo:oct:2026'), '2026-10-12 11:20:00+01'),
+  ('aud-demo-dec', 'demo', 'grace.eze@demo.onecampusos.com', 'BURSAR', 'STUDENT_FEE_PAYMENT_POSTED', 'BURSARY_LEDGER', 'DEMO/MLS/2026/004', md5('demo:oct:2026'), md5('demo:dec:2026'), '2026-12-05 14:25:00+01');
 
   RETURN jsonb_build_object('reset', true, 'collegeId', 'demo', 'timestamp', NOW());
 END;
