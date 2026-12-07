@@ -272,13 +272,61 @@ BEGIN
   );
 
   -- Re-seed Historical Audit Trail (Jan – Dec 2026, hash-chained)
-  INSERT INTO public.audit_logs (id, college_id, actor_id, actor_role, action, entity_type, entity_id, prev_hash, chain_hash, timestamp) VALUES
-  ('aud-demo-jan', 'demo', 'demo@onecampusos.com', 'SADMIN', 'ACADEMIC_SESSION_CONFIGURED', 'TENANT_SETTINGS', '2025/2026-S2', 'GENESIS', md5('demo:jan:2026'), '2026-01-10 08:45:00+01'),
-  ('aud-demo-mar', 'demo', 'grace.eze@demo.onecampusos.com', 'BURSAR', 'PAYROLL_RUN_LOCKED', 'HRM_PAYROLL', 'PAYROLL-MAR-2026', md5('demo:jan:2026'), md5('demo:mar:2026'), '2026-03-28 16:10:00+01'),
-  ('aud-demo-may', 'demo', 'demo@onecampusos.com', 'SADMIN', 'BROADSHEET_PUBLISHED', 'ACADEMICS', 'CHE 201', md5('demo:mar:2026'), md5('demo:may:2026'), '2026-05-20 14:30:00+01'),
-  ('aud-demo-aug', 'demo', 'demo@onecampusos.com', 'SADMIN', 'ADMISSIONS_PORTAL_OPENED', 'ADMISSIONS', '2026/2027', md5('demo:may:2026'), md5('demo:aug:2026'), '2026-08-05 09:00:00+01'),
-  ('aud-demo-oct', 'demo', 'demo@onecampusos.com', 'SADMIN', 'CANDIDATE_ENROLLED', 'STUDENT_RECORD', 'DEMO/CHE/2026/001', md5('demo:aug:2026'), md5('demo:oct:2026'), '2026-10-12 11:20:00+01'),
-  ('aud-demo-dec', 'demo', 'grace.eze@demo.onecampusos.com', 'BURSAR', 'STUDENT_FEE_PAYMENT_POSTED', 'BURSARY_LEDGER', 'DEMO/MLS/2026/004', md5('demo:oct:2026'), md5('demo:dec:2026'), '2026-12-05 14:25:00+01');
+  INSERT INTO public.audit_logs (id, college_id, actor_id, actor_role, action, entity_type, entity_id, ip_address, prev_hash, chain_hash, timestamp) VALUES
+  ('aud-demo-jan', 'demo', 'demo@onecampusos.com', 'SADMIN', 'ACADEMIC_SESSION_CONFIGURED', 'TENANT_SETTINGS', '2025/2026-S2', '102.89.32.14', 'GENESIS', md5('demo:jan:2026'), '2026-01-10 08:45:00+01'),
+  ('aud-demo-mar', 'demo', 'grace.eze@demo.onecampusos.com', 'BURSAR', 'PAYROLL_RUN_LOCKED', 'HRM_PAYROLL', 'PAYROLL-MAR-2026', '102.89.32.18', md5('demo:jan:2026'), md5('demo:mar:2026'), '2026-03-28 16:10:00+01'),
+  ('aud-demo-may', 'demo', 'demo@onecampusos.com', 'SADMIN', 'BROADSHEET_PUBLISHED', 'ACADEMICS', 'CHE 201', '102.89.32.14', md5('demo:mar:2026'), md5('demo:may:2026'), '2026-05-20 14:30:00+01'),
+  ('aud-demo-aug', 'demo', 'demo@onecampusos.com', 'SADMIN', 'ADMISSIONS_PORTAL_OPENED', 'ADMISSIONS', '2026/2027', '102.89.32.21', md5('demo:may:2026'), md5('demo:aug:2026'), '2026-08-05 09:00:00+01'),
+  ('aud-demo-oct', 'demo', 'demo@onecampusos.com', 'SADMIN', 'CANDIDATE_ENROLLED', 'STUDENT_RECORD', 'DEMO/CHE/2026/001', '102.89.32.14', md5('demo:aug:2026'), md5('demo:oct:2026'), '2026-10-12 11:20:00+01'),
+  ('aud-demo-dec', 'demo', 'grace.eze@demo.onecampusos.com', 'BURSAR', 'STUDENT_FEE_PAYMENT_POSTED', 'BURSARY_LEDGER', 'DEMO/MLS/2026/004', '102.89.32.18', md5('demo:oct:2026'), md5('demo:dec:2026'), '2026-12-05 14:25:00+01');
+
+  -- Preserve any custom staff login accounts created in public.profiles for 'demo'
+  INSERT INTO public.operational_records (id, college_id, record_kind, payload, updated_at)
+  SELECT
+    'demo:staff.members:stf-restored-' || left(md5(lower(p.email)), 8),
+    'demo',
+    'staff.members',
+    jsonb_build_object(
+      'id', 'stf-restored-' || left(md5(lower(p.email)), 8),
+      'campusId', 'campus-demo-main',
+      'staffId', 'DEMO/STF/' || upper(left(md5(lower(p.email)), 4)),
+      'fullName', p.full_name,
+      'credentials', COALESCE(p.role, 'Institutional Staff'),
+      'designation', initcap(replace(COALESCE(p.role, 'Staff'), '_', ' ')),
+      'departmentCode', COALESCE(NULLIF(upper(btrim(p.department_code)), ''), 'GENERAL'),
+      'departmentName', CASE upper(COALESCE(p.department_code, ''))
+        WHEN 'CHE' THEN 'Community Health Department'
+        WHEN 'MLS' THEN 'Medical Laboratory Science'
+        WHEN 'HIM' THEN 'Health Information Management'
+        ELSE 'General Administration'
+      END,
+      'employmentType', 'FULL_TIME',
+      'employmentStatus', 'ACTIVE',
+      'licenseBody', 'INSTITUTIONAL',
+      'licenseNumber', 'DEMO/LIC/' || upper(left(md5(lower(p.email)), 5)),
+      'licenseExpiry', '2028-12-31',
+      'licenseStatus', 'VERIFIED_CURRENT',
+      'email', lower(btrim(p.email)),
+      'phone', COALESCE(NULLIF(btrim(p.phone), ''), '+234 800 000 1099'),
+      'basicSalaryKobo', 26000000,
+      'hazardAllowanceKobo', 2500000,
+      'teachingAllowanceKobo', 2000000,
+      'payeTaxKobo', 2100000,
+      'pensionKobo', 2080000
+    ),
+    NOW()
+  FROM public.profiles p
+  WHERE p.college_id = 'demo'
+    AND upper(COALESCE(p.role, '')) NOT IN ('STU', 'STUDENT', 'APPLICANT')
+    AND lower(btrim(p.email)) <> 'demo@onecampusos.com'
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.operational_records r
+      WHERE r.college_id = 'demo'
+        AND r.record_kind = 'staff.members'
+        AND lower(btrim(COALESCE(r.payload ->> 'email', ''))) = lower(btrim(p.email))
+    )
+  ON CONFLICT (id) DO NOTHING;
 
   RETURN jsonb_build_object('reset', true, 'collegeId', 'demo', 'timestamp', NOW());
 END;

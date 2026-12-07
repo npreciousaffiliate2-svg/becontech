@@ -833,7 +833,7 @@ const INITIAL_AUDIT_LOGS: AuditEventRecord[] = [
     entityId: 'bethsaida:2026/2027',
     beforeSnapshot: null,
     afterSnapshot: { session: '2026/2027', status: 'ACTIVE' },
-    ipAddress: 'client-unresolved',
+    ipAddress: '102.89.32.14',
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
     timestamp: '2026-11-01T08:00:00Z',
     chainHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
@@ -2036,7 +2036,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       entityId,
       beforeSnapshot: null,
       afterSnapshot,
-      ipAddress: 'client-unresolved',
+      ipAddress: 'Resolving...',
       userAgent: navigator.userAgent,
       timestamp,
       chainHash,
@@ -2051,26 +2051,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e) {}
 
     // Only sync audit_logs to Supabase when an authenticated JWT session exists (prevents 401 console errors)
+    // Pass ip_address: null so the PostgreSQL BEFORE INSERT trigger stamps the real client IP from request headers.
     supabase.auth.getSession().then(({ data }) => {
       if (!data?.session?.access_token) return;
       Promise.resolve(
-        supabase.from('audit_logs').insert({
-          id: newLog.id,
-          college_id: newLog.collegeId,
-          actor_id: newLog.actorId,
-          actor_role: newLog.actorRole,
-          action: newLog.action,
-          entity_type: newLog.entityType,
-          entity_id: newLog.entityId,
-          before_snapshot: newLog.beforeSnapshot,
-          after_snapshot: newLog.afterSnapshot,
-          ip_address: newLog.ipAddress,
-          user_agent: newLog.userAgent,
-          chain_hash: newLog.chainHash,
-          prev_hash: newLog.prevHash,
-          timestamp: newLog.timestamp,
+        supabase
+          .from('audit_logs')
+          .insert({
+            id: newLog.id,
+            college_id: newLog.collegeId,
+            actor_id: newLog.actorId,
+            actor_role: newLog.actorRole,
+            action: newLog.action,
+            entity_type: newLog.entityType,
+            entity_id: newLog.entityId,
+            before_snapshot: newLog.beforeSnapshot,
+            after_snapshot: newLog.afterSnapshot,
+            ip_address: null,
+            user_agent: newLog.userAgent,
+            chain_hash: newLog.chainHash,
+            prev_hash: newLog.prevHash,
+            timestamp: newLog.timestamp,
+          })
+          .select('ip_address')
+          .single()
+      )
+        .then(({ data: inserted }) => {
+          const resolvedIp = inserted?.ip_address;
+          if (!resolvedIp) return;
+          const updatedLogs = auditLogsRef.current.map((item) =>
+            item.id === newLog.id ? { ...item, ipAddress: resolvedIp } : item
+          );
+          auditLogsRef.current = updatedLogs;
+          setAuditLogs(updatedLogs);
+          try {
+            localStorage.setItem(
+              tenantLocalKey('campusone_audit_logs', activeCollegeId),
+              JSON.stringify(updatedLogs.slice(0, 50))
+            );
+          } catch (e) {}
         })
-      ).catch(() => {});
+        .catch(() => {});
     }).catch(() => {});
   };
 
