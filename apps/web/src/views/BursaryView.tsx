@@ -3,6 +3,8 @@ import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { supabase } from '../lib/supabase.ts';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
+import { RealQrCode } from '../components/common/RealQrCode.tsx';
+import { buildDocumentVerifyUrl } from '../lib/qrCode.ts';
 import {
   Card,
   Button,
@@ -2903,24 +2905,45 @@ export const BursaryView: React.FC = () => {
               </div>
 
               {/* Security Proof & Signatures */}
-              <div className="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-[4px] flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <QrCode className="w-10 h-10 text-slate-800 p-1 border border-slate-300 rounded-[4px] bg-white shrink-0" />
-                  <div>
-                    <p className="font-semibold text-slate-900 text-[11px] flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#13A348]" /> Officially Verified Receipt
-                    </p>
-                    <p className="text-[10px] text-slate-500 font-sans">
-                      Ref: {selectedReceipt.gatewayReference || `PSTK-${schoolProfile?.institutionAcronym || 'SCH'}-8890214`}
-                    </p>
+              {(() => {
+                const receiptVerifyUrl = buildDocumentVerifyUrl({
+                  type: 'receipt',
+                  ref: selectedReceipt.receiptNumber,
+                  hash: selectedReceipt.qrVerificationHash || selectedReceipt.gatewayReference,
+                });
+                return (
+                  <div className="mt-4 p-3 bg-slate-50 border border-slate-200 rounded-[4px] flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <RealQrCode
+                        value={receiptVerifyUrl}
+                        size={64}
+                        title={`Verify receipt ${selectedReceipt.receiptNumber}`}
+                      />
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900 text-[11px] flex items-center gap-1">
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#13A348] shrink-0" /> Officially Verified Receipt
+                        </p>
+                        <p className="text-[10px] text-slate-500 font-sans truncate">
+                          Ref: {selectedReceipt.gatewayReference || selectedReceipt.receiptNumber}
+                        </p>
+                        <a
+                          href={receiptVerifyUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#0F7640] hover:underline mt-0.5"
+                        >
+                          Scan QR or Verify Online <ArrowUpRight className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="text-[10px] text-slate-400 block uppercase font-semibold">Bursary Signature</span>
+                      <div className="w-24 border-b border-slate-700 ml-auto my-0.5"></div>
+                      <span className="font-bold text-slate-800 text-xs block">College Bursar</span>
+                    </div>
                   </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] text-slate-400 block uppercase font-semibold">Bursary Signature</span>
-                  <div className="w-24 border-b border-slate-700 ml-auto my-0.5"></div>
-                  <span className="font-bold text-slate-800 text-xs block">College Bursar</span>
-                </div>
-              </div>
+                );
+              })()}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
@@ -2948,6 +2971,12 @@ export const BursaryView: React.FC = () => {
                     issuedDate: paidDate,
                     schoolProfile,
                     officeSubtitle: 'Bursary & Accounts Office • Official Verified Receipt',
+                    qrVerifyUrl: buildDocumentVerifyUrl({
+                      type: 'receipt',
+                      ref: selectedReceipt.receiptNumber,
+                      hash: selectedReceipt.qrVerificationHash || selectedReceipt.gatewayReference,
+                    }),
+                    qrLabel: 'Scan QR to Verify Official Bursary Receipt',
                     metaItems: [
                       { label: 'Trainee Paid By', value: selectedReceipt.studentName, highlight: true },
                       { label: 'Matriculation Number', value: selectedReceipt.matricNumber, highlight: true },

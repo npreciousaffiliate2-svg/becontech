@@ -4,6 +4,8 @@ import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
 import { supabase } from '../lib/supabase.ts';
 import { callManageSchoolUsers } from '../lib/adminUsersApi.ts';
+import { RealQrCode } from '../components/common/RealQrCode.tsx';
+import { buildDocumentVerifyUrl } from '../lib/qrCode.ts';
 import {
   Card,
   Button,
@@ -1648,7 +1650,21 @@ export const StudentsView: React.FC = () => {
                         </div>
 
                         <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
-                          <Barcode value={matricDisplay} className="scale-90 origin-left" />
+                          <div className="flex items-center gap-2 min-w-0">
+                            <RealQrCode
+                              value={buildDocumentVerifyUrl({ type: 'student', ref: matricDisplay })}
+                              size={42}
+                              title={`Verify student ID ${matricDisplay}`}
+                            />
+                            <div className="min-w-0 leading-tight">
+                              <span className="text-[8px] font-bold uppercase tracking-wider text-[#0F7640] block">
+                                Scan QR
+                              </span>
+                              <span className="text-[9px] text-slate-500 block truncate">
+                                Verify Active ID
+                              </span>
+                            </div>
+                          </div>
                           <div className="text-right shrink-0 flex flex-col items-end leading-none">
                             <span className="text-[8px] text-slate-400 uppercase font-bold tracking-wider leading-none">
                               Expires
@@ -2470,8 +2486,20 @@ export const StudentsView: React.FC = () => {
                     </div>
 
                     <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <Barcode value={matricDisplay} />
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <RealQrCode
+                          value={buildDocumentVerifyUrl({ type: 'student', ref: matricDisplay })}
+                          size={50}
+                          title={`Verify student ID ${matricDisplay}`}
+                        />
+                        <div className="min-w-0 leading-tight">
+                          <span className="text-[9px] font-bold uppercase tracking-wider text-[#0F7640] block">
+                            Scan to Verify
+                          </span>
+                          <span className="text-[10px] text-slate-500 block truncate">
+                            Live Student Registry
+                          </span>
+                        </div>
                       </div>
                       <div className="text-right shrink-0 flex flex-col items-end leading-none">
                         <span className="text-[8px] text-slate-400 uppercase font-bold tracking-wider leading-none">

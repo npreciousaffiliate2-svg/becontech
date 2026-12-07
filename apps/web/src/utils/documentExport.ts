@@ -1,4 +1,5 @@
 import type { SchoolProfile } from '../context/AppContext.tsx';
+import { buildDocumentVerifyUrl, generateQrSvgSync } from '../lib/qrCode.ts';
 
 function resolveBrandColors(schoolProfile?: Partial<SchoolProfile> | null): { primary: string; secondary: string } {
   const safeHex = (val: unknown, fallback: string) => {
@@ -167,6 +168,8 @@ export interface PrintDocumentOptions<T = any> {
   signatures?: PrintSignatureItem[];
   digitalSeal?: DocumentDigitalSeal;
   certificateStyle?: boolean;
+  qrVerifyUrl?: string;
+  qrLabel?: string;
 }
 
 function resolveLogoUrl(logoUrl?: string): string {
@@ -303,6 +306,8 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
     ],
     digitalSeal,
     certificateStyle = false,
+    qrVerifyUrl,
+    qrLabel,
   } = options;
 
   const institutionName = schoolProfile?.institutionName || 'Official School Portal';
@@ -708,6 +713,25 @@ export function printInstitutionalDocument<T = any>(options: PrintDocumentOption
         : ''
     }
 
+    ${
+      (() => {
+        const effectiveQrUrl = qrVerifyUrl || digitalSeal?.verifyUrl || '';
+        if (!effectiveQrUrl) return '';
+        const qrSvg = generateQrSvgSync(effectiveQrUrl, { size: 64, margin: 2 });
+        if (!qrSvg) return '';
+        return `<div style="margin-top:12px; padding:8px 10px; border:1px solid #e2e8f0; background:#f8fafc; border-radius:4px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div style="width:64px; height:64px; flex-shrink:0; border:1px solid #cbd5e1; border-radius:4px; overflow:hidden; background:#ffffff;">${qrSvg}</div>
+              <div style="font-size:9px; color:#334155; line-height:1.45;">
+                <strong style="color:${brandPrimary}; text-transform:uppercase; letter-spacing:0.04em; display:block; margin-bottom:2px;">${escapeHtml(qrLabel || 'Instant QR Document Verification')}</strong>
+                <span>Scan this ISO/IEC 18004 QR code with any smartphone camera to verify authenticity against the live ${escapeHtml(institutionName)} registry.</span>
+                <span style="display:block; margin-top:2px; color:#64748b; word-break:break-all;">${escapeHtml(effectiveQrUrl)}</span>
+              </div>
+            </div>
+          </div>`;
+      })()
+    }
+
     <div class="audit-footer">
       <span>Official Institutional Record &bull; ${escapeHtml(institutionName)}</span>
       <span>Session: ${escapeHtml(schoolProfile?.activeSession || '2026/2027')} (${escapeHtml(schoolProfile?.activeSemester || 'First Semester')})</span>
@@ -933,8 +957,17 @@ export function printGraduationCertificate(options: PrintableGraduationCertifica
         <div class="sig-title">Registrar &amp; Secretary</div>
         <div class="sig-sub">Academic Senate</div>
       </div>
-      <div>
+      <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
         <span class="seal-box">Official Senate Seal</span>
+        ${(() => {
+          const certVerifyUrl = buildDocumentVerifyUrl({ type: 'certificate', ref: matricNumber });
+          const certQrSvg = generateQrSvgSync(certVerifyUrl, { size: 58, margin: 2 });
+          if (!certQrSvg) return '';
+          return `<div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
+            <div style="width:58px; height:58px; border:1px solid #cbd5e1; border-radius:4px; overflow:hidden; background:#ffffff;">${certQrSvg}</div>
+            <span style="font-size:8px; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">Scan to Verify</span>
+          </div>`;
+        })()}
       </div>
       <div class="sig-right">
         <div class="sig-line"></div>
@@ -1023,7 +1056,19 @@ export function printStudentIdCards(
             </div>
           </div>
           <div class="id-footer">
-            <div class="id-barcode" aria-label="Student Verification Barcode">${barcodeBarsHtml}</div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              ${(() => {
+                const verifyUrl = buildDocumentVerifyUrl({ type: 'student', ref: matricDisplay });
+                const qrSvg = generateQrSvgSync(verifyUrl, { size: 38, margin: 1 });
+                return qrSvg
+                  ? `<div style="width:38px; height:38px; border:1px solid #cbd5e1; border-radius:2px; overflow:hidden; background:#ffffff; flex-shrink:0;" aria-label="Student Verification QR Code">${qrSvg}</div>`
+                  : `<div class="id-barcode" aria-label="Student Verification Barcode">${barcodeBarsHtml}</div>`;
+              })()}
+              <div style="font-size:6.5px; color:#475569; line-height:1.25;">
+                <strong style="display:block; color:${brandPrimary}; text-transform:uppercase; letter-spacing:0.04em;">Scan QR</strong>
+                <span>Verify Active ID</span>
+              </div>
+            </div>
             <div class="id-exp">
               <span>EXPIRES</span>
               <strong>31 DEC 2028</strong>

@@ -34,6 +34,7 @@ const PrivacyView = lazyWithRetry(() => import('./views/PrivacyView.tsx').then((
 const AdmissionStatusView = lazyWithRetry(() => import('./views/AdmissionStatusView.tsx').then((m) => ({ default: m.AdmissionStatusView })));
 const PortalHomeView = lazyWithRetry(() => import('./views/PortalHomeView.tsx').then((m) => ({ default: m.PortalHomeView })));
 const ApplyView = lazyWithRetry(() => import('./views/ApplyView.tsx').then((m) => ({ default: m.ApplyView })));
+const VerifyDocumentView = lazyWithRetry(() => import('./views/VerifyDocumentView.tsx').then((m) => ({ default: m.VerifyDocumentView })));
 
 const CORE_PREFETCHERS = [
   () => import('./views/DashboardView.tsx'),
@@ -102,6 +103,7 @@ const SchoolPortalApp: React.FC = () => {
               <Route path="/prospective-students" element={<AdmissionStatusView />} />
               <Route path="/terms" element={<TermsView />} />
               <Route path="/privacy" element={<PrivacyView />} />
+              <Route path="/verify" element={<VerifyDocumentView />} />
 
               {/* Authenticated Application Layout */}
               <Route element={<AppLayout />}>

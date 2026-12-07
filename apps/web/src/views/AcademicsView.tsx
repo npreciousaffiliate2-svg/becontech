@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.tsx';
 import { useSharedRecords } from '../lib/sharedRecords.ts';
+import { buildDocumentVerifyUrl } from '../lib/qrCode.ts';
 import {
   Card,
   Button,
@@ -1475,6 +1476,8 @@ export const AcademicsView: React.FC = () => {
                     referenceNo: refNo,
                     schoolProfile,
                     digitalSeal,
+                    qrVerifyUrl: buildDocumentVerifyUrl({ type: 'transcript', ref: transcriptMatric }),
+                    qrLabel: 'Scan QR to Verify Official Academic Transcript',
                     officeSubtitle: 'Office of the Academic Registrar • Transcripts & Records Division',
                     metaItems: [
                       { label: 'Candidate Full Name', value: matchedRow?.studentName || 'No student selected', highlight: true },
