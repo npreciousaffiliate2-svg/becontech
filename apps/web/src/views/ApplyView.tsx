@@ -355,6 +355,14 @@ export const ApplyView: React.FC = () => {
       });
       return;
     }
+    if (!avatarUrl || !avatarUrl.trim()) {
+      showToast({
+        type: 'danger',
+        title: 'Passport Photograph Required',
+        message: 'Please upload a clear passport photograph for your Examination Docket and Student ID Card before submitting.',
+      });
+      return;
+    }
     if (regPassword.length < 8) {
       showToast({
         type: 'danger',
@@ -728,12 +736,19 @@ export const ApplyView: React.FC = () => {
             </div>
 
             <div className="p-6 space-y-4">
-              <PhotoUploadControl
-                label="Applicant Passport Photograph"
-                name={fullName}
-                value={avatarUrl}
-                onChange={setAvatarUrl}
-              />
+              <div className="space-y-1.5">
+                <PhotoUploadControl
+                  label="Applicant Passport Photograph *"
+                  name={fullName}
+                  value={avatarUrl}
+                  onChange={setAvatarUrl}
+                />
+                {!avatarUrl && (
+                  <p className="text-[11px] text-amber-700 font-medium">
+                    Required: Upload a clear passport photograph (used on your CBT Screening Slip, Exam Docket, and Student ID Card).
+                  </p>
+                )}
+              </div>
 
               <Input
                 label="Applicant Full Name"
