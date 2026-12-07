@@ -47,6 +47,7 @@ import {
 import { escapeHtml, exportToCsv, printInstitutionalDocument } from '../utils/documentExport.ts';
 import { PersonAvatar, PhotoUploadControl, pluralize } from '../components/common/PersonAvatar.tsx';
 import { UseOneIDButton } from '../components/ui/index.ts';
+import { useOneIdService } from '../lib/useOneIdService.ts';
 import { useOneIdMatchesRegisteredPerson } from '../lib/identityMatch.ts';
 import { filterCoursesByRole, resolveHodDepartmentCode } from '../lib/courseScope.ts';
 
@@ -82,6 +83,7 @@ interface PracticeTest {
   avgScore: number;
   status: TestStatus;
   targetBoard: string;
+  requireUseOneId?: boolean;
 }
 
 interface QuestionItem {
@@ -192,6 +194,7 @@ export const LearningView: React.FC = () => {
     durationMinutes: '45',
     passMarkPercentage: '50',
     totalQuestions: '10',
+    requireUseOneId: false,
   });
 
   /* ─── INTERACTIVE LIVE CBT SIMULATOR STATE ─── */
@@ -581,7 +584,8 @@ export const LearningView: React.FC = () => {
     setExitPrompt(false);
     finishingRef.current = false;
     setCbtResult(null);
-    setIsCbtIdentityVerified(false);
+    const needsUseOneIdGate = Boolean(test.requireUseOneId) && Boolean(useOneIdService.getClientId());
+    setIsCbtIdentityVerified(!needsUseOneIdGate);
     setCbtIdentityError(null);
     setIsCbtModalOpen(true);
   };
@@ -1467,9 +1471,14 @@ export const LearningView: React.FC = () => {
 
                 <div className="p-2.5 bg-slate-50 rounded-[4px] border border-slate-100 flex items-center justify-between text-xs text-slate-600">
                   <span>{pluralize(t.totalAttempts || 0, 'Student')} Completed</span>
-                  <span className="font-bold text-slate-800">
-                    Average: {Number.isFinite(t.avgScore) ? `${t.avgScore}%` : '0%'}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={t.requireUseOneId ? 'warning' : 'neutral'} size="sm">
+                      {t.requireUseOneId ? 'UseOneID Proctored' : 'Practice Quiz'}
+                    </Badge>
+                    <span className="font-bold text-slate-800">
+                      Average: {Number.isFinite(t.avgScore) ? `${t.avgScore}%` : '0%'}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="pt-2 flex items-center justify-between gap-2">
@@ -1871,9 +1880,10 @@ export const LearningView: React.FC = () => {
                   avgScore: 0,
                   status: 'ACTIVE',
                   targetBoard: newExamForm.targetBoard,
+                  requireUseOneId: newExamForm.requireUseOneId,
                 };
                 setPracticeTests((prev) => [createdExam, ...prev]);
-                recordAudit('CBT_EXAM_SUITE_CREATED', 'ONLINE_LEARNING', createdExam.courseCode, { title: createdExam.title });
+                recordAudit('CBT_EXAM_SUITE_CREATED', 'ONLINE_LEARNING', createdExam.courseCode, { title: createdExam.title, requireUseOneId: createdExam.requireUseOneId });
                 setIsCreateExamModalOpen(false);
                 setNewExamForm({
                   title: '',
@@ -1882,6 +1892,7 @@ export const LearningView: React.FC = () => {
                   durationMinutes: '45',
                   passMarkPercentage: '50',
                   totalQuestions: '10',
+                  requireUseOneId: false,
                 });
                 showToast({
                   type: 'success',
@@ -1952,6 +1963,32 @@ export const LearningView: React.FC = () => {
               value={newExamForm.totalQuestions}
               onChange={(e) => setNewExamForm({ ...newExamForm, totalQuestions: e.target.value })}
             />
+          </div>
+
+          <div className="p-3 rounded-[4px] border border-slate-200 bg-slate-50 flex items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-bold text-slate-900">
+                High-Stakes Exam — Require UseOneID Identity Verification
+              </p>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Leave off for routine practice quizzes to avoid per-attempt UseOneID verification charges. Enable only for official graded CBT exams or council mock assessments.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={newExamForm.requireUseOneId}
+              onClick={() => setNewExamForm((prev) => ({ ...prev, requireUseOneId: !prev.requireUseOneId }))}
+              className={`shrink-0 w-10 h-5 rounded-[4px] p-0.5 transition-colors duration-200 ${
+                newExamForm.requireUseOneId ? 'bg-[#0F7640]' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`block w-4 h-4 rounded-[3px] bg-white shadow-sm transition-transform duration-200 ${
+                  newExamForm.requireUseOneId ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
           </div>
         </div>
       </Modal>
