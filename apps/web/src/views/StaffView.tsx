@@ -552,24 +552,103 @@ export const StaffView: React.FC = () => {
     setNewStaffAvatarUrl('');
   };
 
-  const handleUpdateStaff = (e: React.FormEvent) => {
+  const handleUpdateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingStaff) return;
-    if (editingStaff.avatarUrl !== undefined) {
+
+    const updated = { ...editingStaff };
+    const previous = staffMembers.find((s) => s.id === updated.id);
+    const stripTitle = (raw?: string) =>
+      String(raw || '')
+        .replace(/^(prof\.?|dr\.?|mr\.?|mrs\.?|ms\.?|miss|engr\.?|pharm\.?|rn|chief)\s+/i, '')
+        .trim()
+        .toLowerCase();
+
+    const prevNameLower = String(previous?.fullName || updated.fullName || '').trim().toLowerCase();
+    const prevBareName = stripTitle(previous?.fullName || updated.fullName);
+    const prevEmailLower = String(previous?.email || updated.email || '').trim().toLowerCase();
+    const nextEmailLower = String(updated.email || '').trim().toLowerCase();
+
+    if (updated.avatarUrl !== undefined) {
       registerPersonAvatar(
-        [editingStaff.fullName, editingStaff.email, editingStaff.staffId],
-        editingStaff.avatarUrl || ''
+        [updated.fullName, updated.email, updated.staffId, previous?.fullName || '', previous?.email || ''].filter(Boolean),
+        updated.avatarUrl || ''
       );
     }
+
+    // 1. Update Staff & HR directory
     setStaffMembers((prev) =>
-      prev.map((s) => (s.id === editingStaff.id ? editingStaff : s))
+      prev.map((s) => (s.id === updated.id ? updated : s))
     );
+
+    // 2. One Brain cascading sync: update Department HOD record if this staff member is HOD
+    (departments || []).forEach((d) => {
+      const deptHodLower = String(d.hod || '').trim().toLowerCase();
+      const deptHodBare = stripTitle(d.hod);
+      const deptEmailLower = String(d.hodEmail || '').trim().toLowerCase();
+      const emailMatches =
+        (prevEmailLower && deptEmailLower === prevEmailLower) ||
+        (nextEmailLower && deptEmailLower === nextEmailLower);
+      const nameMatches =
+        (prevNameLower && (deptHodLower === prevNameLower || deptHodLower.includes(prevNameLower))) ||
+        (prevBareName && deptHodBare === prevBareName);
+
+      if (emailMatches || nameMatches) {
+        updateDepartment(d.id, {
+          hod: updated.fullName.trim(),
+          hodEmail: updated.email.trim(),
+          hodPhone: updated.phone.trim(),
+          hodAvatarUrl: updated.avatarUrl || d.hodAvatarUrl,
+        });
+      }
+    });
+
+    // 3. One Brain cascading sync: update assigned Course lecturer name
+    (courses || []).forEach((c) => {
+      const courseLectLower = String(c.lecturer || '').trim().toLowerCase();
+      const courseLectBare = stripTitle(c.lecturer);
+      if (
+        (prevNameLower && (courseLectLower === prevNameLower || courseLectLower.includes(prevNameLower))) ||
+        (prevBareName && courseLectBare === prevBareName) ||
+        (prevEmailLower && courseLectLower === prevEmailLower)
+      ) {
+        updateCourse(c.code, { lecturer: updated.fullName.trim() });
+      }
+    });
+
+    // 4. One Brain cascading sync: update portal user profile if one exists
+    try {
+      const cid = session?.collegeId || '';
+      const lookupEmail = prevEmailLower || nextEmailLower;
+      if (cid && lookupEmail) {
+        await supabase
+          .from('profiles')
+          .update({
+            full_name: updated.fullName.trim(),
+            phone: updated.phone.trim(),
+            department_code: updated.departmentCode || null,
+            avatar_url: updated.avatarUrl || null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('college_id', cid)
+          .ilike('email', lookupEmail);
+      }
+    } catch {
+      // Non-blocking: staff, HOD, and course records are already updated
+    }
+
+    recordAudit('STAFF_PROFILE_UPDATED', 'STAFF_HR', updated.staffId || updated.id, {
+      fullName: updated.fullName,
+      email: updated.email,
+      departmentCode: updated.departmentCode,
+    });
+
     setIsEditStaffOpen(false);
     setEditingStaff(null);
     showToast({
       type: 'success',
       title: 'Staff Record Updated',
-      message: `${editingStaff.fullName}'s profile has been updated.`,
+      message: `${updated.fullName}'s profile, HOD leadership record, and course assignments have been synced.`,
     });
   };
 
