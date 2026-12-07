@@ -625,6 +625,7 @@ export const StaffView: React.FC = () => {
           .from('profiles')
           .update({
             full_name: updated.fullName.trim(),
+            ...(nextEmailLower ? { email: nextEmailLower } : {}),
             phone: updated.phone.trim(),
             department_code: updated.departmentCode || null,
             avatar_url: updated.avatarUrl || null,
