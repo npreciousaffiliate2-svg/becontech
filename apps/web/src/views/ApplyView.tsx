@@ -488,14 +488,18 @@ export const ApplyView: React.FC = () => {
         options: {
           data: {
             full_name: fullName.trim(),
+            college_id: activeCollegeId,
+            role: 'STU',
             programme: matchedProg.code,
             application_number: finalAppNumber,
           },
         },
       });
       if (data?.user && data?.session) {
+        const scopedProfileId =
+          activeCollegeId === 'bethsaida' ? data.user.id : `${activeCollegeId}:${data.user.id}`;
         await supabase.from('profiles').upsert({
-          id: data.user.id,
+          id: scopedProfileId,
           college_id: activeCollegeId,
           email: regEmail.trim(),
           full_name: fullName.trim(),

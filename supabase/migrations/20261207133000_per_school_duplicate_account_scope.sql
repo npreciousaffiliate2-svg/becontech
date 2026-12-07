@@ -126,3 +126,96 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.check_existing_account(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+
+-- 4. Ensure RLS identity helpers prefer the caller's active school (college_id) when a user belongs to multiple schools
+CREATE OR REPLACE FUNCTION public.current_app_role()
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+DECLARE
+  v_uid text;
+  v_email text;
+  v_cid text;
+  v_role text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN NULL;
+  END IF;
+  v_uid := auth.uid()::text;
+  v_email := public.current_user_email();
+  v_cid := public.current_user_college_id();
+
+  SELECT NULLIF(trim(p.role), '')
+  INTO v_role
+  FROM public.profiles p
+  WHERE (
+      p.auth_user_id::text = v_uid
+      OR p.id::text = v_uid
+      OR (v_email <> '' AND lower(trim(COALESCE(p.email, ''))) = v_email)
+    )
+    AND (v_cid IS NULL OR p.college_id = v_cid)
+  ORDER BY (
+    CASE
+      WHEN p.auth_user_id::text = v_uid THEN 0
+      WHEN p.id::text = v_uid THEN 1
+      ELSE 2
+    END
+  )
+  LIMIT 1;
+
+  IF v_role IS NOT NULL THEN
+    RETURN v_role;
+  END IF;
+
+  RETURN NULLIF(trim(COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', auth.jwt() -> 'user_metadata' ->> 'role', '')), '');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.current_user_full_name()
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+DECLARE
+  v_uid text;
+  v_email text;
+  v_cid text;
+  v_name text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN '';
+  END IF;
+  v_uid := auth.uid()::text;
+  v_email := public.current_user_email();
+  v_cid := public.current_user_college_id();
+
+  SELECT NULLIF(trim(p.full_name), '')
+  INTO v_name
+  FROM public.profiles p
+  WHERE (
+      p.auth_user_id::text = v_uid
+      OR p.id::text = v_uid
+      OR (v_email <> '' AND lower(trim(COALESCE(p.email, ''))) = v_email)
+    )
+    AND (v_cid IS NULL OR p.college_id = v_cid)
+  ORDER BY (
+    CASE
+      WHEN p.auth_user_id::text = v_uid THEN 0
+      WHEN p.id::text = v_uid THEN 1
+      ELSE 2
+    END
+  )
+  LIMIT 1;
+
+  IF v_name IS NOT NULL THEN
+    RETURN v_name;
+  END IF;
+
+  RETURN trim(COALESCE(auth.jwt() -> 'user_metadata' ->> 'full_name', auth.jwt() -> 'user_metadata' ->> 'name', ''));
+END;
+$$;

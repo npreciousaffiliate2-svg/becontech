@@ -1869,11 +1869,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       try {
-        const { data: profile, error } = await supabase
+        const currentTenantId = getActiveCollegeId();
+        let { data: profile, error } = await supabase
           .from('profiles')
           .select('role, status, college_id, department_code, full_name, matric_number')
+          .eq('college_id', currentTenantId)
           .ilike('email', email)
           .maybeSingle();
+
+        if (!error && !profile) {
+          const fallbackRes = await supabase
+            .from('profiles')
+            .select('role, status, college_id, department_code, full_name, matric_number')
+            .ilike('email', email)
+            .limit(1)
+            .maybeSingle();
+          profile = fallbackRes.data;
+          error = fallbackRes.error;
+        }
 
         if (!active) return;
 
@@ -2512,7 +2525,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const { data: authData } = await supabase.auth.getUser();
     const authUser = authData?.user;
     const { id: _ignoredId, college_id: _c, role: _r, email: _e, ...editable } = profilePayload;
-    let query = supabase.from('profiles').update(editable);
+    let query = supabase.from('profiles').update(editable).eq('college_id', getActiveCollegeId());
     if (impersonatedRole || !authUser) {
       query = query.eq('id', session.userId);
     } else {
